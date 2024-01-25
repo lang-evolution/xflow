@@ -16,7 +16,8 @@ This project draws inspiration from:
 * Zig (Compile Time Execution)
 * ZipCPU (CPU Architecture + Verification)
 * Zach Daniel's Ash (High level Data Model + Relationships)
-
+* Firebase
+* RXJS
 
 ## Why a new system?
 
@@ -26,13 +27,14 @@ when they think something might have changed. Products like Firebase and Rethink
 a step in the right direction because they operate on a push based system. After a client
 subscribes to a datastream, they receive fresh data every time something has changed.
 However, systems like Firebase still have the inefficiency and added complexity of subscriptions within subscriptions,
-along with other major downsides. The core problem is that there exists a mix of a push based system (the database)
-and a pull based system (the language the web app was written in) 
+along with other major downsides (like type unsafety).
+The core problem is that there exists a mix of a push based system (the database)
+and a pull based system (the language the web app was written in).
 What is needed is a unified system that is aware of relationships between data.
 The XFlow system will have a high level overview of everything that happens within an app and therefore be able
 to combine everything into a single subscription.
 
-upsides
-never stale data
-simpler logic begause we dont need to guess what changed
-realtime support out of the box
+This new system provides various tangible benefits. First of all, data never becomes stale.
+Second, application logic is simplified because the logic to determine what change is no longer needed.
+Third, realtime apps like chat apps are trivial to implement.
+Fourth, data transmission as well as re-rendering are more efficient due to fine grained knowledge of what changed.
