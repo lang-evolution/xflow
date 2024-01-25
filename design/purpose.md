@@ -57,7 +57,24 @@ Use Existing:
 
 Benefits: Quickest to Implement, Satisfies "Why a new system?"
 
-Downsides: Differential Datalog compiles slowly
+Downsides: Differential Datalog compiles slowly, Migrations
+
+### Medium
+
+Create New
+
+* Compiler / Interpreter for Differential Datalog
+* Migration System for Differential Datalog
+* Fullstack Framework
+
+Use Existing:
+
+* Syntax for Differential Datalog
+* Browser - HTML + CSS
+
+Benefits: Migrations, Faster compile time of Differential Datalog
+
+Downsides: Differential Datalog will still need to mix in some pull-based (ie. conventional) code
 
 ### Largest
 
@@ -65,6 +82,7 @@ Create New:
 
 * Execution Architecture through manually configuring TinyFPGA / OrangeCrab (wire by wire)
 * Ethernet + IPV4 + Display + Keyboard + Mouse Driver
+* New Theory / Formalization based on Timely Dataflow
 * Language - Proof System, Dependant Types, Compile Time Execution, Relationships, Query System,
    Compiles to FPGA Configuration
 * Rendering Engine - Based on FlexBox
@@ -76,6 +94,6 @@ Use Existing:
 * Ethernet Cable to connect Server and Client Machines
 * VGA Cable + Display
 
-Benefits: Complete Control, Extreme Efficiency, High Security
+Benefits: Fun!!!, Complete Control, Extreme Efficiency, High Security, Completely Push Based
 
-Downsides: Incredible amount of work
+Downsides: Incredible amount of work / learning required
