@@ -16,3 +16,23 @@ This project draws inspiration from:
 * Zig (Compile Time Execution)
 * ZipCPU (CPU Architecture + Verification)
 * Zach Daniel's Ash (High level Data Model + Relationships)
+
+
+## Why a new system?
+
+XFlow, as the name suggests, is all about the flow of data through an application.
+Conventional applications operate on a pull based model, requesting new data
+when they think something might have changed. Products like Firebase and RethinkDB are
+a step in the right direction because they operate on a push based system. After a client
+subscribes to a datastream, they receive fresh data every time something has changed.
+However, systems like Firebase still have the inefficiency and added complexity of subscriptions within subscriptions,
+along with other major downsides. The core problem is that there exists a mix of a push based system (the database)
+and a pull based system (the language the web app was written in) 
+What is needed is a unified system that is aware of relationships between data.
+The XFlow system will have a high level overview of everything that happens within an app and therefore be able
+to combine everything into a single subscription.
+
+upsides
+never stale data
+simpler logic begause we dont need to guess what changed
+realtime support out of the box
