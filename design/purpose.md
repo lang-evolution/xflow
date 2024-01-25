@@ -16,6 +16,7 @@ This project draws inspiration from:
 * Zig (Compile Time Execution)
 * ZipCPU (CPU Architecture + Verification)
 * Zach Daniel's Ash (High level Data Model + Relationships)
+* Phoenix Framework
 * Firebase
 * RXJS
 
@@ -27,7 +28,7 @@ when they think something might have changed. Products like Firebase and Rethink
 a step in the right direction because they operate on a push based system. After a client
 subscribes to a datastream, they receive fresh data every time something has changed.
 However, systems like Firebase still have the inefficiency and added complexity of subscriptions within subscriptions,
-along with other major downsides (like type unsafety).
+along with other major downsides (like type unsafety, lack of query language expressivity, etc...).
 The core problem is that there exists a mix of a push based system (the database)
 and a pull based system (the language the web app was written in).
 What is needed is a unified system that is aware of relationships between data.
@@ -35,6 +36,46 @@ The XFlow system will have a high level overview of everything that happens with
 to combine everything into a single subscription.
 
 This new system provides various tangible benefits. First of all, data never becomes stale.
-Second, application logic is simplified because the logic to determine what change is no longer needed.
+Second, application logic is simplified because the logic to determine what changed is no longer needed.
 Third, realtime apps like chat apps are trivial to implement.
 Fourth, data transmission as well as re-rendering are more efficient due to fine grained knowledge of what changed.
+
+
+## Question: What should the Scope of the Project be?
+
+### Smallest
+
+Create New:
+
+* Fullstack Framework
+
+Use Existing:
+
+* Rust
+* Differential Datalog
+* Browser - HTML + CSS
+
+Benefits: Quickest to Implement, Satisfies "Why a new system?"
+
+Downsides: Differential Datalog compiles slowly
+
+### Largest
+
+Create New:
+
+* Execution Architecture through manually configuring TinyFPGA / OrangeCrab (wire by wire)
+* Ethernet + IPV4 + Display + Keyboard + Mouse Driver
+* Language - Proof System, Dependant Types, Compile Time Execution, Relationships, Query System,
+   Compiles to FPGA Configuration
+* Rendering Engine - Based on FlexBox
+* Server and Client Machines
+
+Use Existing:
+
+* TinyFPGA or OrangeCrab (x2 - one Server, one Client)
+* Ethernet Cable to connect Server and Client Machines
+* VGA Cable + Display
+
+Benefits: Complete Control, Extreme Efficiency, High Security
+
+Downsides: Incredible amount of work
