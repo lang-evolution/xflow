@@ -50,13 +50,41 @@ async fn main() -> Result<(), Error> {
         render_ddlog::run_with_config(config, false).unwrap().0,
     ));
 
+    let db_mut = Arc::new(Mutex::new(DeltaMap::<DDValue>::new()));
+
     let listener = TcpListener::bind("127.0.0.1:3000").await?;
 
     loop {
         while let Ok((conn, _)) = listener.accept().await {
             let hddlog_cloned = hddlog_mut.clone();
+            let db_cloned = db_mut.clone();
 
             let mut ws_stream = ServerBuilder::new().accept(conn).await?;
+
+            {
+                let mut delta = db_cloned.lock().unwrap();
+                let new_phrases = delta.get_rel(Relations::PersonOutput as RelId);
+
+                let mut items = Vec::new();
+                for (val, weight) in new_phrases.iter() {
+                    let PersonOutput {
+                        id,
+                        first,
+                        last,
+                        email,
+                    } = PersonOutput::from_ddvalue_ref(val);
+
+                    items.push(CreationResponse::Person {
+                        id: id.to_string(),
+                        first: first.to_string(),
+                        last: last.to_string(),
+                        email: email.to_string(),
+                    });
+                }
+
+                let json = serde_json::to_string(&items).unwrap();
+                ws_stream.send(Message::text(json)).await?;
+            }
 
             tokio::spawn(async move {
                 while let Some(Ok(msg)) = ws_stream.next().await {
@@ -97,12 +125,16 @@ async fn main() -> Result<(), Error> {
                                     email,
                                 } = PersonOutput::from_ddvalue_ref(val);
 
-                                result = serde_json::to_string(&CreationResponse::Person {
+                                result = serde_json::to_string(&vec![CreationResponse::Person {
                                     id: id.to_string(),
                                     first: first.to_string(),
                                     last: last.to_string(),
                                     email: email.to_string(),
-                                }).unwrap();
+                                }])
+                                .unwrap();
+
+                                let mut db = db_cloned.lock().unwrap();
+                                db.update(Relations::PersonOutput as RelId, val, *weight);
                             }
 
                             result

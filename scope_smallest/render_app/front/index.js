@@ -41,10 +41,9 @@ socket.onmessage = function(event) {
     let response = JSON.parse(event.data);
     if (response.error) {
         console.error(response.error);
-    } else if(response.type === 'Person') {
-        let person = response;
-        peopleTable.innerHTML += genPerson(person);
     } else {
-        console.log('invalid response type:', response.type);
+        for (let person of response) {
+            peopleTable.innerHTML += genPerson(person);
+        }
     }
 }
