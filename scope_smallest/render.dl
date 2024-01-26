@@ -1,10 +1,17 @@
-typedef Category = CategoryStarWars
-                 | CategoryOther
+// typedef Category = CategoryStarWars
+//                  | CategoryOther
 
-input relation Word1(word: string, cat: Category)
-input relation Word2(word: string, cat: Category)
+// input relation Word1(word: string, cat: Category)
+// input relation Word2(word: string, cat: Category)
 
-output relation Phrases(phrase: string)
+// output relation Phrases(phrase: string)
 
-// Rule
-Phrases(w1 ++ " " ++ w2) :- Word1(w1, cat), Word2(w2, cat).
+// // Rule
+// Phrases(w1 ++ " " ++ w2) :- Word1(w1, cat), Word2(w2, cat).
+
+
+input relation TextInput(text: string)
+
+output relation TextOutput(text: string)
+
+TextOutput("got - " ++ t0) :- TextInput(t0).
