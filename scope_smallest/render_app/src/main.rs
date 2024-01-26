@@ -98,58 +98,75 @@ async fn main() -> Result<(), Error> {
                     if msg.is_text() {
                         let message = msg.as_text().unwrap().to_string();
 
-                        let result = if let Ok(Request::Create(CreationRequest::Person {
-                            first,
-                            last,
-                            email,
-                        })) = serde_json::from_str::<Request>(&message)
-                        {
-                            let mut hddlog = hddlog_cloned.lock().unwrap();
-                            hddlog.transaction_start().unwrap();
+                        let result = match serde_json::from_str::<Request>(&message) {
+                            Ok(Request::Remove { id }) => {
+                                let mut hddlog = hddlog_cloned.lock().unwrap();
+                                hddlog.transaction_start().unwrap();
 
-                            let id = uuid::Uuid::new_v4().to_string();
+                                let updates = vec![Update::DeleteKey {
+                                    relid: Relations::PersonInput as RelId,
+                                    k: id.into_ddvalue(),
+                                }];
 
-                            let updates = vec![Update::Insert {
-                                relid: Relations::PersonInput as RelId,
-                                v: PersonInput {
-                                    id,
-                                    first,
-                                    last,
-                                    email,
+                                hddlog.apply_updates(&mut updates.into_iter()).unwrap();
+
+                                let mut delta = hddlog.transaction_commit_dump_changes().unwrap();
+                                let new_phrases = delta.get_rel(Relations::PersonOutput as RelId);
+                                for (val, weight) in new_phrases.iter() {
+                                    let mut db = db_cloned.lock().unwrap();
+                                    db.update(Relations::PersonOutput as RelId, val, *weight);
                                 }
-                                .into_ddvalue(),
-                            }];
 
-                            hddlog.apply_updates(&mut updates.into_iter()).unwrap();
-
-                            let mut delta = hddlog.transaction_commit_dump_changes().unwrap();
-                            let new_phrases = delta.get_rel(Relations::PersonOutput as RelId);
-
-                            let mut result = "{\"error\": \"Malformed Request\"}".to_string();
-
-                            for (val, weight) in new_phrases.iter() {
-                                let PersonOutput {
-                                    id,
-                                    first,
-                                    last,
-                                    email,
-                                } = PersonOutput::from_ddvalue_ref(val);
-
-                                result = serde_json::to_string(&vec![CreationResponse::Person {
-                                    id: id.to_string(),
-                                    first: first.to_string(),
-                                    last: last.to_string(),
-                                    email: email.to_string(),
-                                }])
-                                .unwrap();
-
-                                let mut db = db_cloned.lock().unwrap();
-                                db.update(Relations::PersonOutput as RelId, val, *weight);
+                                "{\"removed\": true}".into()
                             }
+                            Ok(Request::Create(CreationRequest::Person { first, last, email })) => {
+                                let mut hddlog = hddlog_cloned.lock().unwrap();
+                                hddlog.transaction_start().unwrap();
 
-                            result
-                        } else {
-                            "{\"error\": \"Malformed Request\"}".to_string()
+                                let id = uuid::Uuid::new_v4().to_string();
+
+                                let updates = vec![Update::Insert {
+                                    relid: Relations::PersonInput as RelId,
+                                    v: PersonInput {
+                                        id,
+                                        first,
+                                        last,
+                                        email,
+                                    }
+                                    .into_ddvalue(),
+                                }];
+
+                                hddlog.apply_updates(&mut updates.into_iter()).unwrap();
+
+                                let mut delta = hddlog.transaction_commit_dump_changes().unwrap();
+                                let new_phrases = delta.get_rel(Relations::PersonOutput as RelId);
+
+                                let mut result = "{\"error\": \"Malformed Request\"}".to_string();
+
+                                for (val, weight) in new_phrases.iter() {
+                                    let PersonOutput {
+                                        id,
+                                        first,
+                                        last,
+                                        email,
+                                    } = PersonOutput::from_ddvalue_ref(val);
+
+                                    result =
+                                        serde_json::to_string(&vec![CreationResponse::Person {
+                                            id: id.to_string(),
+                                            first: first.to_string(),
+                                            last: last.to_string(),
+                                            email: email.to_string(),
+                                        }])
+                                        .unwrap();
+
+                                    let mut db = db_cloned.lock().unwrap();
+                                    db.update(Relations::PersonOutput as RelId, val, *weight);
+                                }
+
+                                result
+                            }
+                            _ => "{\"error\": \"Malformed Request\"}".to_string(),
                         };
 
                         ws_stream.send(Message::text(result)).await?;

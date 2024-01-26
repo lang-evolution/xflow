@@ -26,7 +26,7 @@ peopleForm.onsubmit = (event) => {
 };
 
 let genPerson = ({ id, first, last, email }) => `
-    <tr class="text-xl">
+    <tr class="text-xl" id="person-row-${id}">
         <td class="p-10">${id}</td>
         <td class="p-10">${first}</td>
         <td class="p-10">${last}</td>
@@ -37,6 +37,7 @@ let genPerson = ({ id, first, last, email }) => `
 
 function Remove(id) {
     socket.send(JSON.stringify({ action: 'Remove', id }));
+    document.getElementById('person-row-' + id).remove();
 }
 
 let peopleTable = document.getElementById('people-table');
@@ -44,7 +45,9 @@ let peopleTable = document.getElementById('people-table');
 socket.onmessage = function(event) {
     console.log('got', event.data);
     let response = JSON.parse(event.data);
-    if (response.error) {
+    if (response.removed) {
+       console.log('removal successful'); 
+    } else if (response.error) {
         console.error(response.error);
     } else {
         for (let person of response) {
