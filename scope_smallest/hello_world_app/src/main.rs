@@ -46,10 +46,17 @@ fn main() -> Result<(), String> {
 
     hddlog.apply_updates(&mut updates.into_iter())?;
 
-    let delta = hddlog.transaction_commit_dump_changes()?;
+    let mut delta = hddlog.transaction_commit_dump_changes()?;
 
     println!("After transaction 1");
     dump_delta(&hddlog, &delta);
+
+    let new_phrases = delta.get_rel(Relations::Phrases as RelId);
+
+    for (val, _weight) in new_phrases.iter() {
+        let phrase: &Phrases = Phrases::from_ddvalue_ref(val);
+        println!("New Phrase {}", phrase.phrase);
+    }
 
     Ok(())
 }
