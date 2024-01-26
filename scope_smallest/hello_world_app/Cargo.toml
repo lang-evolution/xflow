@@ -1,5 +1,5 @@
 [package]
-name = "hello_ddlog"
+name = "hello_world_app"
 version = "0.1.0"
 edition = "2021"
 
