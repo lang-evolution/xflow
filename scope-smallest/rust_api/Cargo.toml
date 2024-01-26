@@ -1,0 +1,17 @@
+[package]
+name = "hello_ddlog"
+version = "0.1.0"
+edition = "2021"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[dependencies]
+serde_json = "1.0.64"
+serde = "1.0"
+
+# The generated Rust project contains several crates that must be imported
+# by the client program.
+differential_datalog = { path = "../hello_world_ddlog/differential_datalog" }
+hello_world = { path = "../hello_world_ddlog", features = ["deserialize_any"] }
+ddlog_rt = { path = "../hello_world_ddlog/types/ddlog_rt" }
+types = { path = "../hello_world_ddlog/types" }
