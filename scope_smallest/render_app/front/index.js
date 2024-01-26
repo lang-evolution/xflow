@@ -6,7 +6,9 @@ document.body.innerHTML = `
         <button type="submit" class="w-full text-xl p-6 bg-zinc-600 text-white">Submit</button>
     </form>
 
-    <div class="flex-cols mt-20 border border-zinc-400 divide-y divide-zinc-400 mx-20" id="people-table"></div>
+    <div class="mx-20">
+        <table class="flex-cols w-full mt-20 border border-zinc-400 divide-y divide-zinc-400" id="people-table"></table>
+    </div>
 `;
 
 let socket = new WebSocket('ws://127.0.0.1:3000');
@@ -20,21 +22,24 @@ peopleForm.onsubmit = (event) => {
     let email = document.getElementById('email').value;
 
     console.log('sending person: ', first, last, email);
-    socket.send(JSON.stringify({ type: 'Person', first, last, email, action: 'create' }));
+    socket.send(JSON.stringify({ action: 'Create', type: 'Person', first, last, email }));
 };
 
 let genPerson = ({ id, first, last, email }) => `
-    <div id="output0" class="flex justify-between p-6 text-xl">
-        <div>${id}</div>
-        <div>${first}</div>
-        <div>${last}</div>
-        <div>${email}</div>
-    </div>
+    <tr class="text-xl">
+        <td class="p-10">${id}</td>
+        <td class="p-10">${first}</td>
+        <td class="p-10">${last}</td>
+        <td class="p-10">${email}</td>
+        <td class="p-10"><button onclick="Remove('${id}')" class="p-4 border border-zinc-400">Remove</button></td>
+    </tr>
 `;
 
+function Remove(id) {
+    socket.send(JSON.stringify({ action: 'Remove', id }));
+}
+
 let peopleTable = document.getElementById('people-table');
-peopleTable.innerHTML += genPerson({ id: '0', first: 'Andy', last: 'Dude', email: 'a@a.a' });
-peopleTable.innerHTML += genPerson({ id: '1', first: 'Other', last: 'Dude', email: 'b@a.a' });
 
 socket.onmessage = function(event) {
     console.log('got', event.data);

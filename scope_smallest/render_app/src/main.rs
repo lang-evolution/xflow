@@ -18,6 +18,13 @@ use render_ddlog::typedefs::*;
 use render_ddlog::Relations;
 
 #[derive(Deserialize, Debug)]
+#[serde(tag = "action")]
+enum Request {
+    Remove { id: String },
+    Create(CreationRequest),
+}
+
+#[derive(Deserialize, Debug)]
 #[serde(tag = "type")]
 enum CreationRequest {
     Person {
@@ -91,8 +98,11 @@ async fn main() -> Result<(), Error> {
                     if msg.is_text() {
                         let message = msg.as_text().unwrap().to_string();
 
-                        let result = if let Ok(CreationRequest::Person { first, last, email }) =
-                            serde_json::from_str::<CreationRequest>(&message)
+                        let result = if let Ok(Request::Create(CreationRequest::Person {
+                            first,
+                            last,
+                            email,
+                        })) = serde_json::from_str::<Request>(&message)
                         {
                             let mut hddlog = hddlog_cloned.lock().unwrap();
                             hddlog.transaction_start().unwrap();
