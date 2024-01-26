@@ -8,41 +8,30 @@ use differential_datalog::program::Update;
 use differential_datalog::record::{Record, RelIdentifier, UpdCmd};
 use differential_datalog::DeltaMap;
 use differential_datalog::{DDlog, DDlogDynamic, DDlogInventory};
-use hello_world_ddlog::typedefs::*;
-use hello_world_ddlog::Relations;
+use render_ddlog::typedefs::*;
+use render_ddlog::Relations;
 
-pub fn run_ddlog() -> Result<(), String> {
+pub fn run_ddlog(text_input: String) -> Result<String, String> {
     let config = Config::new().with_timely_workers(1).with_profiling_config(
         ProfilingConfig::SelfProfiling {
             profile_directory: None,
         },
     );
 
-    let (hddlog, init_state) = hello_world_ddlog::run_with_config(config, false)?;
+    let (hddlog, init_state) = render_ddlog::run_with_config(config, false)?;
 
     println!("Initial state");
     dump_delta(&hddlog, &init_state);
 
     hddlog.transaction_start()?;
 
-    let updates = vec![
-        Update::Insert {
-            relid: Relations::Word1 as RelId,
-            v: Word1 {
-                word: "foo".to_string(),
-                cat: Category::CategoryOther,
-            }
-            .into_ddvalue(),
-        },
-        Update::Insert {
-            relid: Relations::Word2 as RelId,
-            v: Word2 {
-                word: "bar".to_string(),
-                cat: Category::CategoryOther,
-            }
-            .into_ddvalue(),
-        },
-    ];
+    let updates = vec![Update::Insert {
+        relid: Relations::TextInput as RelId,
+        v: TextInput {
+            text: text_input,
+        }
+        .into_ddvalue(),
+    }];
 
     hddlog.apply_updates(&mut updates.into_iter())?;
 
@@ -51,14 +40,15 @@ pub fn run_ddlog() -> Result<(), String> {
     println!("After transaction 1");
     dump_delta(&hddlog, &delta);
 
-    let new_phrases = delta.get_rel(Relations::Phrases as RelId);
+    let new_phrases = delta.get_rel(Relations::TextOutput as RelId);
 
     for (val, _weight) in new_phrases.iter() {
-        let phrase: &Phrases = Phrases::from_ddvalue_ref(val);
-        println!("New Phrase {}", phrase.phrase);
+        let text_output: &TextOutput = TextOutput::from_ddvalue_ref(val);
+        return Ok(text_output.text.to_string());
     }
 
-    Ok(())
+    // Ok(())
+    Err("no output found".to_string())
 }
 
 fn dump_delta(ddlog: &HDDlog, delta: &DeltaMap<DDValue>) {

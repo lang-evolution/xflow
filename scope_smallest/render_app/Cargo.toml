@@ -11,10 +11,10 @@ serde = "1.0"
 
 # The generated Rust project contains several crates that must be imported
 # by the client program.
-differential_datalog = { path = "../hello_world_ddlog/differential_datalog" }
-hello_world = { path = "../hello_world_ddlog", features = ["deserialize_any"] }
-ddlog_rt = { path = "../hello_world_ddlog/types/ddlog_rt" }
-types = { path = "../hello_world_ddlog/types" }
+differential_datalog = { path = "../render_ddlog/differential_datalog" }
+render = { path = "../render_ddlog", features = ["deserialize_any"] }
+ddlog_rt = { path = "../render_ddlog/types/ddlog_rt" }
+types = { path = "../render_ddlog/types" }
 tokio-websockets = { version = "0.5.1", features = ["server", "sha1_smol"] }
 tokio = { version = "1", default-features = false, features = ["net", "macros", "rt-multi-thread"] }
 futures-util = { version = "0.3.30", features = ["sink"] }
