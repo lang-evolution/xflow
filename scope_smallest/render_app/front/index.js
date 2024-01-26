@@ -20,7 +20,7 @@ peopleForm.onsubmit = (event) => {
     let email = document.getElementById('email').value;
 
     console.log('sending person: ', first, last, email);
-    socket.send({ person: { first, last, email }, action: 'create' });
+    socket.send(JSON.stringify({ type: 'Person', first, last, email, action: 'create' }));
 };
 
 let genPerson = ({ id, first, last, email }) => `
@@ -37,9 +37,14 @@ peopleTable.innerHTML += genPerson({ id: '0', first: 'Andy', last: 'Dude', email
 peopleTable.innerHTML += genPerson({ id: '1', first: 'Other', last: 'Dude', email: 'b@a.a' });
 
 socket.onmessage = function(event) {
-    let output0 = document.getElementById('output0');
-
     console.log('got', event.data);
-    let { person, diff } = JSON.parse(event.data);
-    peopleTable.innerHTML += genPerson(person);
+    let response = JSON.parse(event.data);
+    if (response.error) {
+        console.error(response.error);
+    } else if(response.type === 'Person') {
+        let person = response;
+        peopleTable.innerHTML += genPerson(person);
+    } else {
+        console.log('invalid response type:', response.type);
+    }
 }

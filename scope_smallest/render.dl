@@ -10,8 +10,15 @@
 // Phrases(w1 ++ " " ++ w2) :- Word1(w1, cat), Word2(w2, cat).
 
 
-input relation TextInput(text: string)
+// input relation TextInput(text: string)
+// 
+// output relation TextOutput(text: string)
+// 
+// TextOutput("got - " ++ t0) :- TextInput(t0).
 
-output relation TextOutput(text: string)
+input relation PersonInput(id: string, first: string, last: string, email: string)
+primary key (x) (x.id)
 
-TextOutput("got - " ++ t0) :- TextInput(t0).
+output relation PersonOutput(id: string, first: string, last: string, email: string)
+
+PersonOutput(id, first, last, email) :- PersonInput(id, first, last, email).

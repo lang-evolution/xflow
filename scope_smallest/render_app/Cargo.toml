@@ -18,3 +18,4 @@ types = { path = "../render_ddlog/types" }
 tokio-websockets = { version = "0.5.1", features = ["server", "sha1_smol"] }
 tokio = { version = "1", default-features = false, features = ["net", "macros", "rt-multi-thread"] }
 futures-util = { version = "0.3.30", features = ["sink"] }
+uuid = { version = "1.7.0", features = ["v4"] }
