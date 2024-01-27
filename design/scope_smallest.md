@@ -19,4 +19,4 @@ partof: REQ-purpose
 * `cd scope-smallest`
 * `./render.sh`
 
-Open (`http://localhost:8000`)[http://localhost:8000] in the browser
+Open [`http://localhost:8000`](http://localhost:8000) in the browser
