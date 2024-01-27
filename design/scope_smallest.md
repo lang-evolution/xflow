@@ -13,3 +13,10 @@ partof: REQ-purpose
 
 * `cd scope-smallest`
 * `./hello_world.sh`
+
+# Running Render DDlog
+
+* `cd scope-smallest`
+* `./render.sh`
+
+Open (`http://localhost:8000`)[http://localhost:8000] in the browser
