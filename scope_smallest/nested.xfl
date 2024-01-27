@@ -1,0 +1,47 @@
+input relation AuthorInput(_id: string, name: string)
+primary key (x) (x.id)
+
+output relation AuthorOutput(_session: string, _id: string, name: string)
+
+
+input relation PostInput(_id: string, author_id: string, body: string)
+primary key (x) (x.id)
+
+output relation PostOutput(_session: string, _id: string, author_id: string, body: string)
+
+PostOutput("", _id, author_id, body) :- PostInput(_id, author_id, body).
+
+
+input relation CommentInput(_id: string, post_id: string, body: string)
+primary key (x) (x.id)
+
+output relation CommentOutput(_session: string, _id: string, post_id: string, body: string)
+
+CommentOutput("", _id, post_id, body) :- CommentInput(_id, post_id, body).
+
+
+
+```PostForm
+<form xfl-form="PostInput">
+    <input hidden xfl-field="author_id" xfl-field-value="author._id" />
+    <input xfl-field="body" />
+</form>
+```
+
+```Author
+
+```
+
+```Home
+<div>
+    <form xfl-form="AuthorInput">
+        <input placeholder="Name" xfl-field="name" />
+        
+        <.DynamicForm PostForm link="_id with author_id" list=".post-form-list" add=".post-form-add" remove=".post-form-remove">
+            <div class="post-form-list"></div>
+            <button class="post-form-add">Add Post</button>
+            <button class="post-form-remove">Remove Post</button>
+        </.DynamicForm>
+    </form>
+</div>
+```
