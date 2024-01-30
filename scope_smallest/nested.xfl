@@ -27,7 +27,6 @@ CommentOutput("", _id, post_id, body) :- CommentInput(_id, post_id, body).
     <input xfl-field="body" />
 </form>
 ```
-
 ```Author
 
 ```
