@@ -49,18 +49,18 @@ AllComments(id, post_id, body) :- Comment(id, post_id, body).
 ```
 
 ```Home
-<form xfl-save="PostForm as Post">
+<form .save="PostForm as Post">
     <% gen_id() as post_id %>
-        <input placeholder="Name" xfl-save="PostName(session, _value)" />
-        <input placeholder="Body" xfl-save="PostBody(session, _value)" />
+        <input placeholder="Name" .save="PostName(session, _value)" />
+        <input placeholder="Body" .save="PostBody(session, _value)" />
         
-        <form xfl-save="(session, post_id, gen_id()) as CommentId, (session, post_id, '') as CommentBody">
+        <form .save="(session, post_id, gen_id()) as CommentId, (session, post_id, '') as CommentBody">
             <button type="submit">New Comment</button>
         </form>
 
         <% for comment_form in CommentForm{ session, post_id } %>
-            <form xfl-save="comment_form as Comment">
-                <input placeholder="Body" xfl-save="CommentBody(session, post_id, _value)" />
+            <form .save="comment_form as Comment">
+                <input placeholder="Body" .save="CommentBody(session, post_id, _value)" />
             </form>
             <form xfl-delete="comment_form">
                 <button type="submit">Remove</button>
