@@ -34,44 +34,64 @@ output relation AllComments(id: string, post_id: string, body: string)
 
 AllComments(id, post_id, body) :- Comment(id, post_id, body).
 
+
+fn gen_model(name: String, fields: [{name: String, type: Type}], relationship_fields: [String]) {
+    for field in fields {
+        input relation {name}_{field.name}(session: string, {field.name}: {field.type}) 
+        primary_key (x) (x.session, for relationship_field in relationship_fields { x.{relationship_field} })
+    } 
+
+    ouput relation {name}_form(session: string, for field in fields { {field.name}: {field.type} })
+
+    {name}_form(session, for field in fields { {field.name}: {field.type} }) :- for field in fields {
+        {name}_{field.name}(session: string, {field.name}: {field.type})
+    }
+
+    input relation {name} (for field in fields { {field.name}: {field.type} }) 
+    primary key (x) (x.id)
+}
+
+gen_model("comment", [{name: "id", type: "String"}, {name: "post_id", type: "String"}, {name: "body", type: "String"}], ["post_id"])
+
+AllComments(id, post_id, body) :- Comment(id, post_id, body).
+
+
 ```Post(post)
 <div>
-    <div><%= post.name %></div>
-    <div><%= post.body %></div>
+    <div .bind="post.name"></div>
+    <div .bind="post.body"></div>
     <div>
         Comments:
         
         <% for comment in AllComments{ post_id: post.id } %>
-            <div><%= comment.body %></div>
+            <div .bind="comment.body"></div>
         <% end %>
     </div>
 </div>
 ```
 
 ```Home
-<form .save="PostForm as Post">
-    <% gen_id() as post_id %>
-        <input placeholder="Name" .save="PostName(session, _value)" />
-        <input placeholder="Body" .save="PostBody(session, _value)" />
-        
-        <form .save="(session, post_id, gen_id()) as CommentId, (session, post_id, '') as CommentBody">
-            <button type="submit">New Comment</button>
+<form .save="PostForm as Post" .bind="gen_id() as post_id">
+    <input placeholder="Name" .save="PostName(session, _value)" />
+    <input placeholder="Body" .save="PostBody(session, _value)" />
+    
+    <form .save="CommentId(session, post_id, gen_id()), CommentBody(session, post_id, '')">
+        <button type="submit">New Comment</button>
+    </form>
+
+    <div .for="comment_form in CommentForm{ session, post_id }"/>
+        <form .save="comment_form as Comment">
+            <input placeholder="Body" .save="CommentBody(session, post_id, _value)" />
         </form>
+        <form xfl-delete="comment_form">
+            <button type="submit">Remove</button>
+        </form>
+    </div>
 
-        <% for comment_form in CommentForm{ session, post_id } %>
-            <form .save="comment_form as Comment">
-                <input placeholder="Body" .save="CommentBody(session, post_id, _value)" />
-            </form>
-            <form xfl-delete="comment_form">
-                <button type="submit">Remove</button>
-            </form>
-        <% end %>
-
-        <button type="submit">Create Post</button>
-    <% end %>
+    <button type="submit">Create Post</button>
 </form>
 
-<% for post in AllPosts %>
+<div .for="post in AllPosts">
     <.Post(post) />
-<% end %>
+</div>
 ```
