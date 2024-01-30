@@ -64,10 +64,10 @@ AllComments(id, post_id, body) :- Comment(id, post_id, body).
 @something - primary key
 
 CommentForm(session, id, post_id, body) :-
-    CommentId(@session: Session, @post_id: UUID, id: UUID),
-    CommentBody(@session: Session, @post_id: UUID, body: String). 
+    CommentId(@session: Session, @post_id: Id, id: Id),
+    CommentBody(@session: Session, @post_id: Id, body: String). 
 
-AllComments(id, post_id, body) :- Comment(@id: UUID, post_id: UUID, body: String).
+AllComments(id, post_id, body) :- Comment(@id: Id, post_id: Id, body: String).
 
 
 ```Post(post)
@@ -85,7 +85,7 @@ AllComments(id, post_id, body) :- Comment(@id: UUID, post_id: UUID, body: String
 ```
 
 ```Home
-<form .save="PostForm as Post" .bind="gen_id() as post_id">
+<form .save="PostForm as Post" .init="gen_id() as post_id">
     <input placeholder="Name" .save="PostName(session, _value)" />
     <input placeholder="Body" .save="PostBody(session, _value)" />
     
