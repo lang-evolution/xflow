@@ -15,6 +15,8 @@ pub fn build(b: *std.Build) void {
     // set a preferred release mode, allowing the user to decide how to optimize.
     const optimize = b.standardOptimizeOption(.{});
 
+    const opts = .{ .target = target, .optimize = optimize };
+
     const lib = b.addStaticLibrary(.{
         .name = "xflow",
         // In this case the main source file is merely a path, however, in more
@@ -23,6 +25,8 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+
+    addDependencies(b, lib, opts);
 
     // This declares intent for the library to be installed into the standard
     // location when the user invokes the "install" step (the default step when
@@ -35,6 +39,8 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+
+    addDependencies(b, exe, opts);
 
     // This declares intent for the executable to be installed into the
     // standard location when the user invokes the "install" step (the default
@@ -72,6 +78,8 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
+    addDependencies(b, lib_unit_tests, opts);
+
     const run_lib_unit_tests = b.addRunArtifact(lib_unit_tests);
 
     const exe_unit_tests = b.addTest(.{
@@ -79,6 +87,8 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+
+    addDependencies(b, exe_unit_tests, opts);
 
     const run_exe_unit_tests = b.addRunArtifact(exe_unit_tests);
 
@@ -88,4 +98,9 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run unit tests");
     test_step.dependOn(&run_lib_unit_tests.step);
     test_step.dependOn(&run_exe_unit_tests.step);
+}
+
+fn addDependencies(b: *std.Build, step: *std.Build.Step.Compile, opts: anytype) void {
+    const mecha = b.dependency("mecha", opts);
+    step.root_module.addImport("mecha", mecha.module("mecha"));
 }
