@@ -34,28 +34,33 @@ output relation AllComments(id: string, post_id: string, body: string)
 
 AllComments(id, post_id, body) :- Comment(id, post_id, body).
 
-
-Globals:
-
-session - the websocket connection
-
-// todo - users
-// todo - dynamic forms
+```Post(post)
+<div>
+    <div><%= post.name %></div>
+    <div><%= post.body %></div>
+    <div>
+        Comments:
+        
+        <% for comment in AllComments{ post_id: post.id } %>
+            <div><%= comment.body %></div>
+        <% end %>
+    </div>
+</div>
+```
 
 ```Home
-
 <form xfl-save="PostForm as Post">
-    <% _gen_id() as post_id %>
+    <% gen_id() as post_id %>
         <input placeholder="Name" xfl-save="PostName(session, _value)" />
         <input placeholder="Body" xfl-save="PostBody(session, _value)" />
         
-        <form xfl-save="(session, post_id, _gen_id) as CommentId, (session, post_id, '') as CommentBody">
+        <form xfl-save="(session, post_id, gen_id()) as CommentId, (session, post_id, '') as CommentBody">
             <button type="submit">New Comment</button>
         </form>
 
         <% for comment_form in CommentForm{ session, post_id } %>
             <form xfl-save="comment_form as Comment">
-                <input placeholder="Body" xfl-save="CommentBody(session, comment_form.post_id, _value)" />
+                <input placeholder="Body" xfl-save="CommentBody(session, post_id, _value)" />
             </form>
             <form xfl-delete="comment_form">
                 <button type="submit">Remove</button>
@@ -67,17 +72,6 @@ session - the websocket connection
 </form>
 
 <% for post in AllPosts %>
-    <div>
-        <div><%= post.name %></div>
-        <div><%= post.body %></div>
-        <div>
-            Comments:
-            
-            <% for comment in AllComments{ post_id: post.id } %>
-                <div><%= comment.body %></div>
-            <% end %>
-        </div>
-    </div>
+    <.Post(post) />
 <% end %>
-
 ```
