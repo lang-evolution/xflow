@@ -5,6 +5,11 @@ const ClauseHead = @import("./clause_head.zig");
 const ClauseEndpoint = @import("./clause_endpoint.zig");
 const mecha = @import("mecha");
 
+pub const valid_name = mecha.oneOf(.{
+    mecha.ascii.alphanumeric,
+    mecha.ascii.char('_'),
+});
+
 const Other = struct {
     g: u8,
     f: u8,
@@ -31,6 +36,11 @@ pub fn parse_many(alloc: std.mem.Allocator, src: []const u8) !mecha.Result([][]c
     return try parser.parse(alloc, src);
 }
 
+pub fn parse(alloc: std.mem.Allocator, src: []const u8) !mecha.Result([]Relation) {
+    const parser = Relation.parse.many(.{ .separator = mecha.discard(mecha.ascii.whitespace.many(.{})) });
+    return try parser.parse(alloc, src);
+}
+
 test {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     const alloc = arena.allocator();
@@ -47,7 +57,9 @@ test {
     //     .endpoints = endpoints,
     // };
 
-    std.debug.print("got: {}\n", .{(try parser_container(alloc, "234")).value});
+    // std.debug.print("got: {}\n", .{(try parser_container(alloc, "234")).value});
+
+    std.debug.print("got: {any}\n", .{(try parse(alloc, "CommentForm()")).value});
 
     // const result = (try parse_many(alloc, "abab")).value;
     // for (result) |item| {
