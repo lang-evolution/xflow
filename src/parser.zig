@@ -5,8 +5,22 @@ const ClauseHead = @import("./clause_head.zig");
 const ClauseEndpoint = @import("./clause_endpoint.zig");
 const mecha = @import("mecha");
 
-pub fn parse(src: []const u8) void {
-    std.debug.print("todo parse: {}", src); 
+const Container = struct {
+    x: u8,
+    y: u8,
+};
+
+pub fn parser_container(alloc: std.mem.Allocator, src: []const u8) !mecha.Result(Container) {
+    const parser = comptime mecha.combine(.{
+        mecha.int(u8, .{ .max_digits = 1 }),
+        mecha.int(u8, .{ .max_digits = 1 }),
+    }).map(mecha.toStruct(Container));
+    return parser.parse(alloc, src);
+}
+
+pub fn parse_many(alloc: std.mem.Allocator, src: []const u8) !mecha.Result([][]const u8) {
+    const parser = comptime mecha.string("ab").many(.{ .collect = true });
+    return try parser.parse(alloc, src);
 }
 
 test {
@@ -25,10 +39,12 @@ test {
     //     .endpoints = endpoints,
     // };
 
-    const parser = mecha.int(u8, .{});
-    const result = try parser.parse(alloc, "2");
+    // std.debug.print("asdf {}", .{try parser_container(alloc, "23")});
 
-    std.debug.print("asdf {}", .{result});
+    const result = (try parse_many(alloc, "abab")).value;
+    for (result) |item| {
+        std.debug.print("got: {s}", .{item});
+    }
 
     // try testing.expectEqual(, undefined);
 }
