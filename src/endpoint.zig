@@ -5,7 +5,7 @@ const parser = @import("./parser.zig");
 const EndpointField = @import("./endpoint_field.zig");
 
 name: []const u8,
-fields: []EndpointField,
+fields: []const EndpointField,
 
 pub fn dontignore() void {}
 
@@ -30,7 +30,15 @@ test {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    // const result = try parse.parse(alloc, "CommentId(@session: Session, id: Id)");
-    const result = try parse.parse(alloc, "CommentId(@a: a, b: ggg)");
-    std.debug.print("result: {any}", .{result.value.fields});
+    const fields = [_]EndpointField{
+        EndpointField{ .primary_key = true, .name = "session", .ty = "Session" },
+        EndpointField{ .primary_key = false, .name = "id", .ty = "Id" },
+    };
+
+    const expected = mecha.Result(Self){
+        .value = Self{ .name = "CommentId", .fields = &fields },
+        .rest = &[_]u8{},
+    };
+    
+    try testing.expectEqualDeep(try parse.parse(alloc, "CommentId(@session: Session, id: Id)"), expected);
 }
