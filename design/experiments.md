@@ -1,4 +1,4 @@
-# SPC-scope_smallest
+# SPC-experiments
 partof: REQ-purpose
 ###
 
@@ -11,12 +11,12 @@ partof: REQ-purpose
 
 # Running Hello World DDlog
 
-* `cd scope-smallest`
+* `cd experiments`
 * `./hello_world.sh`
 
 # Running Render DDlog
 
-* `cd scope-smallest`
+* `cd experiments`
 * `./render.sh`
 
 Open [`http://localhost:8000`](http://localhost:8000) in the browser
