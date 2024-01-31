@@ -17,63 +17,36 @@ pub const comma_surrounded_by_spaces = mecha.combine(.{
     ws,
 });
 
-const Other = struct {
-    g: u8,
-    f: u8,
-};
-
-const Container = struct {
-    x: u8,
-    y: []Other,
-};
-
-pub fn parser_container(alloc: std.mem.Allocator, src: []const u8) !mecha.Result(Container) {
-    const parser = comptime mecha.combine(.{
-        mecha.int(u8, .{ .max_digits = 1 }),
-        mecha.combine(.{
-            mecha.int(u8, .{ .max_digits = 1 }),
-            mecha.int(u8, .{ .max_digits = 1 }),
-        }).map(mecha.toStruct(Other)).many(.{}),
-    }).map(mecha.toStruct(Container));
-    return parser.parse(alloc, src);
-}
-
-pub fn parse_many(alloc: std.mem.Allocator, src: []const u8) !mecha.Result([][]const u8) {
-    const parser = comptime mecha.string("ab").many(.{});
-    return try parser.parse(alloc, src);
-}
-
-pub fn parse(alloc: std.mem.Allocator, src: []const u8) !mecha.Result([]Relation) {
-    const parser = Relation.parse.many(.{ .separator = mecha.discard(mecha.ascii.whitespace.many(.{})) });
-    return try parser.parse(alloc, src);
-}
+pub const parse = Relation.parse.many(.{ .separator = mecha.discard(mecha.ascii.whitespace.many(.{})) });
 
 test {
-    Endpoint.dontignore();
-    
-    // var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
-    // const alloc = arena.allocator();
-    // defer arena.deinit();
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
 
-    // const endpoints = std.ArrayList(ClauseEndpoint).init(alloc);
-    // const clause_head_fields = std.ArrayList([]const u8).init(alloc);
+    const endpoint0 = Endpoint{
+        .name = "A",
+        .fields = &.{},
+    };
 
-    // const relation = Relation{
-    //     .clause_head = ClauseHead{
-    //         .name = "",
-    //         .fields = clause_head_fields,
-    //     },
-    //     .endpoints = endpoints,
-    // };
+    const relation0 = Relation{
+        .head_name = "AB",
+        .head_fields = &.{"ab"},
+        .endpoints = &.{endpoint0},
+    };
 
-    // std.debug.print("got: {}\n", .{(try parser_container(alloc, "234")).value});
+    const endpoint1 = Endpoint{
+        .name = "D",
+        .fields = &.{},
+    };
 
-    // std.debug.print("got: {s}\n", .{(try parse(alloc, "CommentForm( asdf ,abc) :- a,b")).value[0].endpoints});
+    const relation1 = Relation{
+        .head_name = "CD",
+        .head_fields = &.{"cd"},
+        .endpoints = &.{endpoint1},
+    };
 
-    // const result = (try parse_many(alloc, "abab")).value;
-    // for (result) |item| {
-    //     std.debug.print("got: {s}\n", .{item});
-    // }
-
-    // try testing.expectEqual(, undefined);
+    const result = try parse.parse(alloc, "AB(ab) :- A(). \n CD(cd) :- D().");
+    try testing.expectEqualDeep(result.value[0], relation0);
+    try testing.expectEqualDeep(result.value[1], relation1);
 }

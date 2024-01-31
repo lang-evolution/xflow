@@ -30,15 +30,15 @@ test {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    const fields = [_]EndpointField{
+    const fields = .{
         EndpointField{ .primary_key = true, .name = "session", .ty = "Session" },
         EndpointField{ .primary_key = false, .name = "id", .ty = "Id" },
     };
 
     const expected = mecha.Result(Self){
         .value = Self{ .name = "CommentId", .fields = &fields },
-        .rest = &[_]u8{},
+        .rest = "",
     };
-    
+
     try testing.expectEqualDeep(try parse.parse(alloc, "CommentId(@session: Session, id: Id)"), expected);
 }

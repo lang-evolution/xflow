@@ -1,15 +1,11 @@
 const std = @import("std");
 const mecha = @import("mecha");
 const parser = @import("./parser.zig");
-
-// clause_head: ClauseHead,
-// x: u8,
-// endpoints: std.ArrayList(ClauseEndpoint),
+const Endpoint = @import("./endpoint.zig");
 
 head_name: []const u8,
-head_fields: [][]const u8,
-
-endpoints: [][]const u8,
+head_fields: []const []const u8,
+endpoints: []const Endpoint,
 
 const Self = @This();
 
@@ -28,6 +24,9 @@ pub const parse = mecha.combine(.{
     mecha.discard(mecha.ascii.char(':')),
     mecha.discard(mecha.ascii.char('-')),
     ws,
-    mecha.ascii.alphanumeric.many(.{}).many(.{ .separator = parser.comma_surrounded_by_spaces }),
+    Endpoint.parse.many(.{ .separator = parser.comma_surrounded_by_spaces, .min = 1 }),
+    ws,
+    mecha.discard(mecha.ascii.char('.')),
     ws,
 }).map(mecha.toStruct(Self));
+
