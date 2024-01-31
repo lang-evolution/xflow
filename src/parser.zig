@@ -1,13 +1,20 @@
 const std = @import("std");
 const testing = std.testing;
 const Relation = @import("./relation.zig");
-const ClauseHead = @import("./clause_head.zig");
-const ClauseEndpoint = @import("./clause_endpoint.zig");
+const Endpoint = @import("./endpoint.zig");
 const mecha = @import("mecha");
 
 pub const valid_name = mecha.oneOf(.{
     mecha.ascii.alphanumeric,
     mecha.ascii.char('_'),
+});
+
+pub const ws = mecha.discard(mecha.opt(mecha.ascii.whitespace));
+
+pub const comma_surrounded_by_spaces = mecha.combine(.{
+    ws,
+    mecha.discard(mecha.ascii.char(',')),
+    ws,
 });
 
 const Other = struct {
@@ -42,9 +49,11 @@ pub fn parse(alloc: std.mem.Allocator, src: []const u8) !mecha.Result([]Relation
 }
 
 test {
-    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
-    const alloc = arena.allocator();
-    defer arena.deinit();
+    Endpoint.dontignore();
+    
+    // var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    // const alloc = arena.allocator();
+    // defer arena.deinit();
 
     // const endpoints = std.ArrayList(ClauseEndpoint).init(alloc);
     // const clause_head_fields = std.ArrayList([]const u8).init(alloc);
@@ -59,7 +68,7 @@ test {
 
     // std.debug.print("got: {}\n", .{(try parser_container(alloc, "234")).value});
 
-    std.debug.print("got: {any}\n", .{(try parse(alloc, "CommentForm()")).value});
+    // std.debug.print("got: {s}\n", .{(try parse(alloc, "CommentForm( asdf ,abc) :- a,b")).value[0].endpoints});
 
     // const result = (try parse_many(alloc, "abab")).value;
     // for (result) |item| {
