@@ -31,6 +31,6 @@ test {
     defer arena.deinit();
 
     // const result = try parse.parse(alloc, "CommentId(@session: Session, id: Id)");
-    const result = try parse.parse(alloc, "CommentId(a: a, b: ggg)");
+    const result = try parse.parse(alloc, "CommentId(@a: a, b: ggg)");
     std.debug.print("result: {any}", .{result.value.fields});
 }
