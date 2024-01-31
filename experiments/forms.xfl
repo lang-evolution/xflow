@@ -35,28 +35,7 @@ output relation AllComments(id: string, post_id: string, body: string)
 AllComments(id, post_id, body) :- Comment(id, post_id, body).
 
 
-// Generating the Model with a Macro-Like function
-
-fn gen_model(name: String, fields: [{name: String, type: Type}], relationship_fields: [String]) {
-    for field in fields {
-        input relation {name}_{field.name}(session: string, {field.name}: {field.type}) 
-        primary_key (x) (x.session, for relationship_field in relationship_fields { x.{relationship_field} })
-    } 
-
-    ouput relation {name}_form(session: string, for field in fields { {field.name}: {field.type} })
-
-    {name}_form(session, for field in fields { {field.name}: {field.type} }) :- for field in fields {
-        {name}_{field.name}(session: string, {field.name}: {field.type})
-    }
-
-    input relation {name} (for field in fields { {field.name}: {field.type} }) 
-    primary key (x) (x.id)
-}
-
-gen_model("comment", [{name: "id", type: "String"}, {name: "post_id", type: "String"}, {name: "body", type: "String"}], ["post_id"])
-
-AllComments(id, post_id, body) :- Comment(id, post_id, body).
-
+----- EQUIVALENT BUT MORE CONCISE SYNTAX
 
 // Simply inventing a more concise Syntax for the Model
 // Inputs are inferred
@@ -68,6 +47,9 @@ CommentForm(session, id, post_id, body) :-
     CommentBody(@session: Session, @post_id: Id, body: String). 
 
 AllComments(id, post_id, body) :- Comment(@id: Id, post_id: Id, body: String).
+
+
+----- TEMPLATES
 
 
 ```Post(post)
