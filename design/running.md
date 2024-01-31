@@ -1,4 +1,4 @@
-# SPC-scope_medium
+# SPC-running
 partof: REQ-purpose
 ###
 
