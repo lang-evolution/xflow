@@ -5,7 +5,7 @@ pub const valid_name = mecha.oneOf(.{
     mecha.ascii.char('_'),
 });
 
-pub const ws = mecha.discard(mecha.opt(mecha.ascii.whitespace));
+pub const ws = mecha.discard(mecha.ascii.whitespace.many(.{ .collect = false }));
 
 pub const comma_surrounded_by_spaces = mecha.combine(.{
     ws,
