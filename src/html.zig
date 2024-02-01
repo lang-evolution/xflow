@@ -10,9 +10,13 @@ const Self = @This();
 
 name: []const u8,
 attributes: []const HtmlAttribute,
-// children: []const Self,
+children: []const Self,
 
 const ws = shared_combinators.ws;
+
+fn toEmptyChildren(_: void) []const Self {
+    return &.{};
+}
 
 pub const parser = mecha.combine(.{
     ws,
@@ -26,6 +30,7 @@ pub const parser = mecha.combine(.{
     ws,
     mecha.discard(mecha.ascii.char('>')),
     ws,
+    mecha.noop.map(toEmptyChildren),
 }).map(mecha.toStruct(Self));
 
 test {
@@ -37,6 +42,7 @@ test {
         .value = Self{
             .name = "div",
             .attributes = &.{},
+            .children = &.{},
         },
         .rest = "",
     };
@@ -49,6 +55,7 @@ test {
             .attributes = &.{
                 HtmlAttribute{ .name = "class", .value = " class0" },
             },
+            .children = &.{},
         },
         .rest = "",
     };
