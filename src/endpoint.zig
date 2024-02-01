@@ -1,25 +1,23 @@
 const std = @import("std");
 const testing = std.testing;
 const mecha = @import("mecha");
-const parser = @import("./parser.zig");
+const shared_combinators = @import("./shared_combinators.zig");
 const EndpointField = @import("./endpoint_field.zig");
 
 name: []const u8,
 fields: []const EndpointField,
 
-pub fn dontignore() void {}
-
-const ws = parser.ws;
+const ws = shared_combinators.ws;
 
 const Self = @This();
 
-pub const parse = mecha.combine(.{
+pub const parser = mecha.combine(.{
     ws,
     mecha.ascii.alphanumeric.many(.{}),
     ws,
     mecha.discard(mecha.ascii.char('(')),
     ws,
-    EndpointField.parse.many(.{ .separator = parser.comma_surrounded_by_spaces }),
+    EndpointField.parser.many(.{ .separator = shared_combinators.comma_surrounded_by_spaces }),
     ws,
     mecha.discard(mecha.ascii.char(')')),
     ws,
@@ -40,5 +38,5 @@ test {
         .rest = "",
     };
 
-    try testing.expectEqualDeep(try parse.parse(alloc, "CommentId(@session: Session, id: Id)"), expected);
+    try testing.expectEqualDeep(try parser.parse(alloc, "CommentId(@session: Session, id: Id)"), expected);
 }
