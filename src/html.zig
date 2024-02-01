@@ -2,51 +2,44 @@ const std = @import("std");
 const testing = std.testing;
 const mecha = @import("mecha");
 const shared_combinators = @import("./shared_combinators.zig");
+const HtmlAttribute = @import("./html_attribute.zig");
 
 pub fn dontignore() void {}
 
 const Self = @This();
 
 name: []const u8,
-// attributes: []const [2]([]const u8),
+attributes: []const HtmlAttribute,
 // children: []const Self,
 
 const ws = shared_combinators.ws;
-
-pub const tag_name = mecha.oneOf(.{
-    mecha.ascii.alphanumeric,
-    mecha.ascii.char('_'),
-    mecha.ascii.char('-'),
-}).many(.{});
 
 pub const parser = mecha.combine(.{
     ws,
     mecha.discard(mecha.ascii.char('<')),
     ws,
-    tag_name,
+    shared_combinators.tag_or_attribute,
+    ws,
+    HtmlAttribute.parser.many(.{}),
     ws,
     mecha.discard(mecha.ascii.char('/')),
     ws,
     mecha.discard(mecha.ascii.char('>')),
     ws,
-});
+}).map(mecha.toStruct(Self));
 
-test "Simplest" {
+test {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    // const expected = mecha.Result([]u8){
-    //     // .value = Self{
-    //     //     .name = "div",
-    //     //     .attributes = &.{},
-    //     //     .children = &.{},
-    //     // },
-    //     .value = "div",
-    //     .rest = "",
-    // };
+    const expected_simplest = mecha.Result(Self){
+        .value = Self{
+            .name = "div",
+            .attributes = &.{},
+        },
+        .rest = "",
+    };
 
-    const expected = "div";
-
-    try testing.expectEqualDeep((try parser.parse(alloc, @embedFile("parser_examples/html_simplest.html"))).value, expected);
+    try testing.expectEqualDeep(try parser.parse(alloc, @embedFile("parser_examples/html_simplest.html")), expected_simplest);
 }
