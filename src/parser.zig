@@ -3,8 +3,13 @@ const testing = std.testing;
 const Relation = @import("./relation.zig");
 const Endpoint = @import("./endpoint.zig");
 const mecha = @import("mecha");
+const html = @import("./html.zig");
 
 pub const parser = Relation.parser.many(.{ .separator = mecha.discard(mecha.ascii.whitespace.many(.{})) });
+
+test {
+    html.dontignore();
+}
 
 test "Multiple Relations" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
