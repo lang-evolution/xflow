@@ -20,7 +20,7 @@ pub const parser = mecha.combine(.{
     ws,
     shared_combinators.tag_or_attribute,
     ws,
-    HtmlAttribute.parser.many(.{}),
+    HtmlAttribute.parser.many(.{ .separator = ws }),
     ws,
     mecha.discard(mecha.ascii.char('/')),
     ws,
@@ -42,4 +42,16 @@ test {
     };
 
     try testing.expectEqualDeep(try parser.parse(alloc, @embedFile("parser_examples/html_simplest.html")), expected_simplest);
+
+    const expected_attributes = mecha.Result(Self){
+        .value = Self{
+            .name = "div",
+            .attributes = &.{
+                HtmlAttribute{ .name = "class", .value = " class0" },
+            },
+        },
+        .rest = "",
+    };
+
+    try testing.expectEqualDeep(try parser.parse(alloc, @embedFile("parser_examples/html_attributes.html")), expected_attributes);
 }
