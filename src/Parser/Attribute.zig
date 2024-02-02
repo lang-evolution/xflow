@@ -10,10 +10,9 @@ pub fn dontignore() void {}
 
 const State = enum {
     not_started,
-    started_name,
-    finished_name,
-    started_value,
-    finished_value,
+    name,
+    equals,
+    value,
 };
 
 const Attribute = @This();
@@ -21,40 +20,60 @@ const Attribute = @This();
 pub fn parse(parser: *Parser) Parser.ParseResult(Attribute) {
     var offset = parser.offset;
     var state = State.not_started;
+    var start_offset: u64 = 0;
 
     var name: []const u8 = "";
-    // var value = "";
+    var value: []const u8 = "";
+    value = "1";
+
+    var quote_char: u8 = 0;
 
     while (offset < parser.input.len) {
         const c = parser.input[offset];
         switch (state) {
             .not_started => {
                 if (ascii.isAlphanumeric(c)) {
-                    state = State.started_name;
+                    state = State.name;
+                    start_offset = offset;
+                } else if (!ascii.isWhitespace(c)) {
+                    return .{ .failure = .{ offset, "Expected a valid attribute name" } };
                 }
             },
-            .started_name => {
-                if (!ascii.isAlphanumeric(c)) {
-                    name = parser.input[0..offset];
-                    state = State.finished_name;
+            .name => {
+                if (c == '=') {
+                    name = parser.input[start_offset..offset];
+                    state = State.equals;
+                }
+                // else if (!ascii.isWhitespace(c)) {
+                //     return .{ .failure = .{ offset, "Expected '=' char" } };
+                // }
+            },
+            .equals => {
+                if (c == '"' or c == '\'') {
+                    quote_char = c;
+                    start_offset = offset;
+                    state = State.value;
                 }
             },
-            else => {},
+            .value => {
+                if (c == quote_char) {
+                    value = parser.input[start_offset + 1..offset];
+                    return .{ .success = Attribute{ .name = name, .value = value } };
+                }
+            },
         }
-        std.debug.print("{c}\n", .{parser.input[offset]});
         offset += 1;
     }
-    
 
-    std.debug.print("name: {s}\n", .{name});
-    
-
-    return .{ .success = Attribute{ .name = "", .value = "" } };
+    return .{ .success = Attribute{ .name = name, .value = "" } };
 }
 
 test {
-    var parser = Parser.init("class=\"a\"");
-    _ = parse(&parser);
+    var parser = Parser.init("   class=\"asdf\"");
 
-    try testing.expect(true);
+    const expected = Parser.ParseResult(Attribute){
+        .success = .{ .name = "class", .value = "asdf" },
+    };
+
+    try testing.expectEqualDeep(expected, parse(&parser));
 }
