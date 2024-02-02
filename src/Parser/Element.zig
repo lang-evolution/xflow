@@ -39,7 +39,7 @@ pub fn parse(parser: *Parser) Parser.ParseResult(Element) {
     // var children: []const Element = &.{};
 
     var start_offset: u64 = 0;
-    // var end_offset: u64 = 0;
+    var end_offset: u64 = 0;
 
     while (offset < parser.input.len) {
         const c = parser.input[offset];
@@ -57,16 +57,45 @@ pub fn parse(parser: *Parser) Parser.ParseResult(Element) {
             },
             .opening_tag_name => {
                 if (c == '>') {
-                    name = parser.input[start_offset..offset];
+                    name = parser.input[start_offset .. end_offset + 1];
                     state = State.opening_greater_than;
+                } else if (!ascii.isWhitespace(c)) {
+                    end_offset = offset;
+                }
+            },
+            .opening_greater_than => {
+                if (c == '<') {
+                    state = State.closing_less_than;
+                }
+            },
+            .closing_less_than => {
+                if (c == '/') {
+                    state = State.closing_forward_slash;
+                }
+            },
+            .closing_forward_slash => {
+                if (!ascii.isWhitespace(c)) {
+                    start_offset = offset;
+                    state = State.closing_tag_name;
+                }
+            },
+            .closing_tag_name => {
+                if (c == '>') {
+                    const closing_name = parser.input[start_offset .. end_offset + 1];
+                    if (!std.mem.eql(u8, closing_name, name)) {
+                        return .{ .failure = .{ offset, "Opening and closing tags don't match" } };
+                    } else {
+                        return .{ .success = .{ .name = name, .attributes = &.{}, .children = &.{} } };
+                    }
+                    state = State.closing_greater_than;
+                } else if (!ascii.isWhitespace(c)) {
+                    end_offset = offset;
                 }
             },
             else => {},
         }
         offset += 1;
     }
-
-    std.debug.print("tag name: '{s}'", .{name});
 
     const error_message: []const u8 = switch (state) {
         .not_started => "Expected non-whitespace character",
@@ -90,16 +119,15 @@ pub fn parse(parser: *Parser) Parser.ParseResult(Element) {
 }
 
 test "Simplest" {
-    var parser = Parser.init("<div></div>");
-    _ = parse(&parser);
+    var parser = Parser.init("<div  >< / div >");
 
-    // const expected = Parser.ParseResult(Element){
-    //     .success = .{
-    //         .name = "class",
-    //         .attributes = &.{},
-    //         .children = &.{},
-    //     },
-    // };
+    const expected = Parser.ParseResult(Element){
+        .success = .{
+            .name = "div",
+            .attributes = &.{},
+            .children = &.{},
+        },
+    };
 
-    // try testing.expectEqualDeep(expected, parse(&parser));
+    try testing.expectEqualDeep(expected, parse(&parser));
 }
