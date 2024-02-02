@@ -34,13 +34,14 @@ pub fn parse(parser: *Parser) Parser.ParseResult(Element) {
 
     var name: []const u8 = "";
     var attributes = std.ArrayList(Attribute).init(parser.alloc);
-    // var children: []const Element = &.{};
+    var children = std.ArrayList(Element).init(parser.alloc);
 
     var start_offset: u64 = 0;
     var end_offset: u64 = 0;
 
     while (offset < parser.input.len) {
         const c = parser.input[offset];
+
         switch (state) {
             .not_started => {
                 if (c == '<') {
@@ -56,12 +57,15 @@ pub fn parse(parser: *Parser) Parser.ParseResult(Element) {
             .opening_tag_name => {
                 if (ascii.isWhitespace(c)) {
                     state = State.attributes;
-                    name = parser.input[start_offset .. offset];
+                    name = parser.input[start_offset..offset];
+                } else if (c == '>') {
+                    state = State.children;
+                    name = parser.input[start_offset..offset];
                 }
             },
             .attributes => {
                 parser.offset = offset;
-                switch(Attribute.parse(parser)) {
+                switch (Attribute.parse(parser)) {
                     .success => |attribute| {
                         offset = parser.offset;
                         _ = attributes.append(attribute) catch null;
@@ -70,12 +74,20 @@ pub fn parse(parser: *Parser) Parser.ParseResult(Element) {
                 }
 
                 if (c == '>') {
-                    state = State.opening_greater_than;
+                    state = State.children;
                 }
-                
             },
-            .opening_greater_than => {
-                if (c == '<') {
+            .children => {
+                parser.offset = offset;
+                switch (Element.parse(parser)) {
+                    .success => |child| {
+                        offset = parser.offset;
+                        _ = children.append(child) catch null;
+                    },
+                    else => {},
+                }
+
+                if (parser.input[offset] == '<') {
                     state = State.closing_less_than;
                 }
             },
@@ -102,7 +114,7 @@ pub fn parse(parser: *Parser) Parser.ParseResult(Element) {
                             return .{ .success = .{
                                 .name = name,
                                 .attributes = attributes,
-                                .children = std.ArrayList(Element).init(parser.alloc),
+                                .children = children,
                             } };
                         }
                     }
@@ -138,7 +150,7 @@ pub fn parse(parser: *Parser) Parser.ParseResult(Element) {
 }
 
 test "Simplest" {
-    var parser = Parser.init("<div  >< / div >");
+    var parser = Parser.init("<div>< / div >");
 
     const expected = Parser.ParseResult(Element){
         .success = .{
@@ -163,6 +175,28 @@ test "Attributes" {
             .name = "div",
             .attributes = attributes,
             .children = std.ArrayList(Element).init(parser.alloc),
+        },
+    };
+
+    const actual = parse(&parser);
+    try testing.expectEqualDeep(expected, actual);
+}
+
+test "Children" {
+    var parser = Parser.init("<div><span></span></div>");
+
+    var children = std.ArrayList(Element).init(parser.alloc);
+    try children.append(.{
+        .name = "span",
+        .attributes = std.ArrayList(Attribute).init(parser.alloc),
+        .children = std.ArrayList(Element).init(parser.alloc),
+    });
+
+    const expected = Parser.ParseResult(Element){
+        .success = .{
+            .name = "div",
+            .attributes = std.ArrayList(Attribute).init(parser.alloc),
+            .children = children,
         },
     };
 
