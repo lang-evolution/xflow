@@ -37,8 +37,12 @@ pub fn parse(parser: *Parser) Parser.ParseResult(Attribute) {
             },
             .name => {
                 if (c == '=') {
-                    name = parser.input[start_offset .. end_offset + 1];
-                    state = State.equals;
+                    if (end_offset == 0) {
+                        return .{ .failure = .{ offset, "Expected attribute name before '=' character" } };
+                    } else {
+                        name = parser.input[start_offset .. end_offset + 1];
+                        state = State.equals;
+                    }
                 } else if (!ascii.isWhitespace(c)) {
                     end_offset = offset;
                 }
@@ -53,14 +57,14 @@ pub fn parse(parser: *Parser) Parser.ParseResult(Attribute) {
             .value => {
                 if (c == quote_char) {
                     value = parser.input[start_offset + 1 .. offset];
+
+                    parser.offset = offset;
                     return .{ .success = Attribute{ .name = name, .value = value } };
                 }
             },
         }
         offset += 1;
     }
-
-    parser.offset = offset;
 
     const error_message: []const u8 = switch (state) {
         .not_started => "Expected non-whitespace character",

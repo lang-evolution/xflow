@@ -33,7 +33,7 @@ pub fn parse(parser: *Parser) Parser.ParseResult(Element) {
     var state = State.not_started;
 
     var name: []const u8 = "";
-    // var attributes: []const Attribute = &.{};
+    var attributes = std.ArrayList(Attribute).init(parser.alloc);
     // var children: []const Element = &.{};
 
     var start_offset: u64 = 0;
@@ -54,12 +54,25 @@ pub fn parse(parser: *Parser) Parser.ParseResult(Element) {
                 }
             },
             .opening_tag_name => {
-                if (c == '>') {
-                    name = parser.input[start_offset .. end_offset + 1];
-                    state = State.opening_greater_than;
-                } else if (!ascii.isWhitespace(c)) {
-                    end_offset = offset;
+                if (ascii.isWhitespace(c)) {
+                    state = State.attributes;
+                    name = parser.input[start_offset .. offset];
                 }
+            },
+            .attributes => {
+                parser.offset = offset;
+                switch(Attribute.parse(parser)) {
+                    .success => |attribute| {
+                        offset = parser.offset;
+                        _ = attributes.append(attribute) catch null;
+                    },
+                    else => {},
+                }
+
+                if (c == '>') {
+                    state = State.opening_greater_than;
+                }
+                
             },
             .opening_greater_than => {
                 if (c == '<') {
@@ -79,15 +92,19 @@ pub fn parse(parser: *Parser) Parser.ParseResult(Element) {
             },
             .closing_tag_name => {
                 if (c == '>') {
-                    const closing_name = parser.input[start_offset .. end_offset + 1];
-                    if (!std.mem.eql(u8, closing_name, name)) {
-                        return .{ .failure = .{ offset, "Opening and closing tags don't match" } };
+                    if (end_offset == 0) {
+                        return .{ .failure = .{ offset, "Expected tag name before '>' character" } };
                     } else {
-                        return .{ .success = .{
-                            .name = name,
-                            .attributes = std.ArrayList(Attribute).init(parser.alloc),
-                            .children = std.ArrayList(Element).init(parser.alloc),
-                        } };
+                        const closing_name = parser.input[start_offset .. end_offset + 1];
+                        if (!std.mem.eql(u8, closing_name, name)) {
+                            return .{ .failure = .{ offset, "Opening and closing tags don't match" } };
+                        } else {
+                            return .{ .success = .{
+                                .name = name,
+                                .attributes = attributes,
+                                .children = std.ArrayList(Element).init(parser.alloc),
+                            } };
+                        }
                     }
                     state = State.closing_greater_than;
                 } else if (!ascii.isWhitespace(c)) {
@@ -132,4 +149,23 @@ test "Simplest" {
     };
 
     try testing.expectEqualDeep(expected, parse(&parser));
+}
+
+test "Attributes" {
+    var parser = Parser.init("<div class='asdf' other='g' >< / div >");
+
+    var attributes = std.ArrayList(Attribute).init(parser.alloc);
+    try attributes.append(.{ .name = "class", .value = "asdf" });
+    try attributes.append(.{ .name = "other", .value = "g" });
+
+    const expected = Parser.ParseResult(Element){
+        .success = .{
+            .name = "div",
+            .attributes = attributes,
+            .children = std.ArrayList(Element).init(parser.alloc),
+        },
+    };
+
+    const actual = parse(&parser);
+    try testing.expectEqualDeep(expected, actual);
 }

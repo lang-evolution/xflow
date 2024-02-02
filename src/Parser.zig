@@ -18,10 +18,10 @@ pub fn ParseResult(comptime T: type) type {
 const Parser = @This();
 
 pub fn init(input: []const u8) Parser {
-    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
-    const alloc = arena.allocator();
+    const arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    // const alloc = arena.allocator();
 
-    return Parser{ .alloc = alloc, .arena = arena, .input = input, .offset = 0 };
+    return Parser{ .alloc = std.heap.page_allocator, .arena = arena, .input = input, .offset = 0 };
 }
 
 test {
