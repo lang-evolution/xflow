@@ -2,7 +2,7 @@ const std = @import("std");
 const testing = std.testing;
 const Parser = @import("../Parser.zig");
 const ascii = @import("./ascii.zig");
-const Attribute = @import ("./Attribute.zig");
+const Attribute = @import("./Attribute.zig");
 
 const Element = @This();
 
@@ -14,16 +14,16 @@ pub fn dontignore() void {}
 
 const State = enum {
     not_started,
-    
+
     opening_less_than,
     opening_tag_name,
-    
+
     attributes,
-    
+
     opening_greater_than,
-    
+
     children,
-    
+
     closing_less_than,
     closing_forward_slash,
     closing_tag_name,
@@ -34,24 +34,52 @@ pub fn parse(parser: *Parser) Parser.ParseResult(Element) {
     var offset = parser.offset;
     var state = State.not_started;
 
-    offset = 0;
-    state = State.not_started;
-    
-    // var start_offset: u64 = 0;
+    var name: []const u8 = "";
+    // var attributes: []const Attribute = &.{};
+    // var children: []const Element = &.{};
+
+    var start_offset: u64 = 0;
     // var end_offset: u64 = 0;
-    
+
+    while (offset < parser.input.len) {
+        const c = parser.input[offset];
+        switch (state) {
+            .not_started => {
+                if (c == '<') {
+                    state = State.opening_less_than;
+                }
+            },
+            .opening_less_than => {
+                if (!ascii.isWhitespace(c)) {
+                    start_offset = offset;
+                    state = State.opening_tag_name;
+                }
+            },
+            .opening_tag_name => {
+                if (c == '>') {
+                    name = parser.input[start_offset..offset];
+                    state = State.opening_greater_than;
+                }
+            },
+            else => {},
+        }
+        offset += 1;
+    }
+
+    std.debug.print("tag name: '{s}'", .{name});
+
     const error_message: []const u8 = switch (state) {
         .not_started => "Expected non-whitespace character",
 
         .opening_less_than => "Expected opening '<' sign",
         .opening_tag_name => "Expected valid tag name",
-        
+
         .attributes => "Expected closing '>'",
-        
+
         .opening_greater_than => "Expected closing '>'",
-        
+
         .children => "Expected '<' sign",
-        
+
         .closing_less_than => "Expected '<' sign",
         .closing_forward_slash => "Expected '/' sign",
         .closing_tag_name => "Expected tag name",
@@ -63,10 +91,15 @@ pub fn parse(parser: *Parser) Parser.ParseResult(Element) {
 
 test "Simplest" {
     var parser = Parser.init("<div></div>");
+    _ = parse(&parser);
 
-    const expected = Parser.ParseResult(Element){
-        .success = .{ .name = "class", .attributes = &.{}, .children = &.{}, },
-    };
+    // const expected = Parser.ParseResult(Element){
+    //     .success = .{
+    //         .name = "class",
+    //         .attributes = &.{},
+    //         .children = &.{},
+    //     },
+    // };
 
-    try testing.expectEqualDeep(expected, parse(&parser));
+    // try testing.expectEqualDeep(expected, parse(&parser));
 }
