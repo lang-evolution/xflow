@@ -1,0 +1,72 @@
+const std = @import("std");
+const testing = std.testing;
+const Parser = @import("../Parser.zig");
+const ascii = @import("./ascii.zig");
+const Attribute = @import ("./Attribute.zig");
+
+const Element = @This();
+
+name: []const u8,
+attributes: []const Attribute,
+children: []const Element,
+
+pub fn dontignore() void {}
+
+const State = enum {
+    not_started,
+    
+    opening_less_than,
+    opening_tag_name,
+    
+    attributes,
+    
+    opening_greater_than,
+    
+    children,
+    
+    closing_less_than,
+    closing_forward_slash,
+    closing_tag_name,
+    closing_greater_than,
+};
+
+pub fn parse(parser: *Parser) Parser.ParseResult(Element) {
+    var offset = parser.offset;
+    var state = State.not_started;
+
+    offset = 0;
+    state = State.not_started;
+    
+    // var start_offset: u64 = 0;
+    // var end_offset: u64 = 0;
+    
+    const error_message: []const u8 = switch (state) {
+        .not_started => "Expected non-whitespace character",
+
+        .opening_less_than => "Expected opening '<' sign",
+        .opening_tag_name => "Expected valid tag name",
+        
+        .attributes => "Expected closing '>'",
+        
+        .opening_greater_than => "Expected closing '>'",
+        
+        .children => "Expected '<' sign",
+        
+        .closing_less_than => "Expected '<' sign",
+        .closing_forward_slash => "Expected '/' sign",
+        .closing_tag_name => "Expected tag name",
+        .closing_greater_than => "Expected '>' sign",
+    };
+
+    return .{ .failure = .{ offset, error_message } };
+}
+
+test "Simplest" {
+    var parser = Parser.init("<div></div>");
+
+    const expected = Parser.ParseResult(Element){
+        .success = .{ .name = "class", .attributes = &.{}, .children = &.{}, },
+    };
+
+    try testing.expectEqualDeep(expected, parse(&parser));
+}
