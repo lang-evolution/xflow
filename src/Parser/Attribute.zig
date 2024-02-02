@@ -15,7 +15,7 @@ const State = enum {
 
 const Attribute = @This();
 
-pub fn parse(parser: *Parser) Parser.ParseResult(Attribute) {
+pub fn parse(parser: *Parser) Parser.Result(Attribute) {
     var offset = parser.offset;
     var state = State.not_started;
     var start_offset: u64 = 0;
@@ -79,7 +79,7 @@ pub fn parse(parser: *Parser) Parser.ParseResult(Attribute) {
 test "Correct" {
     var parser = Parser.init("   class  = \"asdf\"  ");
 
-    const expected = Parser.ParseResult(Attribute){
+    const expected = Parser.Result(Attribute){
         .success = .{ .name = "class", .value = "asdf" },
     };
 
@@ -89,7 +89,7 @@ test "Correct" {
 test "Missing Equals" {
     var parser = Parser.init("   class");
 
-    const expected = Parser.ParseResult(Attribute){
+    const expected = Parser.Result(Attribute){
         .failure = .{ 8, "Expected '=' character" },
     };
 

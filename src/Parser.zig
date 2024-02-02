@@ -8,7 +8,7 @@ alloc: std.mem.Allocator,
 input: []const u8,
 offset: u64,
 
-pub fn ParseResult(comptime T: type) type {
+pub fn Result(comptime T: type) type {
     return union(enum) {
         success: T,
         failure: struct { u64, []const u8 },

@@ -28,7 +28,7 @@ const State = enum {
     closing_greater_than,
 };
 
-pub fn parse(parser: *Parser) Parser.ParseResult(Element) {
+pub fn parse(parser: *Parser) Parser.Result(Element) {
     var offset = parser.offset;
     var state = State.not_started;
 
@@ -152,7 +152,7 @@ pub fn parse(parser: *Parser) Parser.ParseResult(Element) {
 test "Simplest" {
     var parser = Parser.init("<div>< / div >");
 
-    const expected = Parser.ParseResult(Element){
+    const expected = Parser.Result(Element){
         .success = .{
             .name = "div",
             .attributes = std.ArrayList(Attribute).init(parser.alloc),
@@ -170,7 +170,7 @@ test "Attributes" {
     try attributes.append(.{ .name = "class", .value = "asdf" });
     try attributes.append(.{ .name = "other", .value = "g" });
 
-    const expected = Parser.ParseResult(Element){
+    const expected = Parser.Result(Element){
         .success = .{
             .name = "div",
             .attributes = attributes,
@@ -192,7 +192,7 @@ test "Children" {
         .children = std.ArrayList(Element).init(parser.alloc),
     });
 
-    const expected = Parser.ParseResult(Element){
+    const expected = Parser.Result(Element){
         .success = .{
             .name = "div",
             .attributes = std.ArrayList(Attribute).init(parser.alloc),
