@@ -6,8 +6,6 @@ const ascii = @import("./ascii.zig");
 name: []const u8,
 value: []const u8,
 
-pub fn dontignore() void {}
-
 const State = enum {
     not_started,
     name,

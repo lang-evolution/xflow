@@ -10,8 +10,6 @@ name: []const u8,
 attributes: std.ArrayList(Attribute),
 children: std.ArrayList(Element),
 
-pub fn dontignore() void {}
-
 const State = enum {
     not_started,
 

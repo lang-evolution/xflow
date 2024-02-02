@@ -24,11 +24,6 @@ pub fn init(input: []const u8) Parser {
     return Parser{ .alloc = alloc, .arena = arena, .input = input, .offset = 0 };
 }
 
-pub fn parse(self: Parser, src: []const u8) ParseResult(Attribute) {
-    return Attribute.parse(self, src);
-}
-
 test {
-    Attribute.dontignore();
-    Element.dontignore();
+    testing.refAllDeclsRecursive(@This());
 }
