@@ -7,8 +7,8 @@ const Attribute = @import("./Attribute.zig");
 const Element = @This();
 
 name: []const u8,
-attributes: []const Attribute,
-children: []const Element,
+attributes: std.ArrayList(Attribute),
+children: std.ArrayList(Element),
 
 pub fn dontignore() void {}
 
@@ -85,7 +85,11 @@ pub fn parse(parser: *Parser) Parser.ParseResult(Element) {
                     if (!std.mem.eql(u8, closing_name, name)) {
                         return .{ .failure = .{ offset, "Opening and closing tags don't match" } };
                     } else {
-                        return .{ .success = .{ .name = name, .attributes = &.{}, .children = &.{} } };
+                        return .{ .success = .{
+                            .name = name,
+                            .attributes = std.ArrayList(Attribute).init(parser.alloc),
+                            .children = std.ArrayList(Element).init(parser.alloc),
+                        } };
                     }
                     state = State.closing_greater_than;
                 } else if (!ascii.isWhitespace(c)) {
@@ -124,8 +128,8 @@ test "Simplest" {
     const expected = Parser.ParseResult(Element){
         .success = .{
             .name = "div",
-            .attributes = &.{},
-            .children = &.{},
+            .attributes = std.ArrayList(Attribute).init(parser.alloc),
+            .children = std.ArrayList(Element).init(parser.alloc),
         },
     };
 

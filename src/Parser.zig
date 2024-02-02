@@ -3,6 +3,8 @@ const testing = std.testing;
 pub const Attribute = @import("./Parser/Attribute.zig");
 pub const Element = @import("./Parser/Element.zig");
 
+arena: std.heap.ArenaAllocator,
+alloc: std.mem.Allocator,
 input: []const u8,
 offset: u64,
 
@@ -16,7 +18,10 @@ pub fn ParseResult(comptime T: type) type {
 const Parser = @This();
 
 pub fn init(input: []const u8) Parser {
-    return Parser{ .input = input, .offset = 0 };
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    const alloc = arena.allocator();
+
+    return Parser{ .alloc = alloc, .arena = arena, .input = input, .offset = 0 };
 }
 
 pub fn parse(self: Parser, src: []const u8) ParseResult(Attribute) {
