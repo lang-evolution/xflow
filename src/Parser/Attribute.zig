@@ -21,10 +21,10 @@ pub fn parse(parser: *Parser) Parser.ParseResult(Attribute) {
     var offset = parser.offset;
     var state = State.not_started;
     var start_offset: u64 = 0;
+    var end_offset: u64 = 0;
 
     var name: []const u8 = "";
     var value: []const u8 = "";
-    value = "1";
 
     var quote_char: u8 = 0;
 
@@ -32,21 +32,18 @@ pub fn parse(parser: *Parser) Parser.ParseResult(Attribute) {
         const c = parser.input[offset];
         switch (state) {
             .not_started => {
-                if (ascii.isAlphanumeric(c)) {
+                if (!ascii.isWhitespace(c)) {
                     state = State.name;
                     start_offset = offset;
-                } else if (!ascii.isWhitespace(c)) {
-                    return .{ .failure = .{ offset, "Expected a valid attribute name" } };
                 }
             },
             .name => {
                 if (c == '=') {
-                    name = parser.input[start_offset..offset];
+                    name = parser.input[start_offset .. end_offset + 1];
                     state = State.equals;
+                } else if (!ascii.isWhitespace(c)) {
+                    end_offset = offset;
                 }
-                // else if (!ascii.isWhitespace(c)) {
-                //     return .{ .failure = .{ offset, "Expected '=' char" } };
-                // }
             },
             .equals => {
                 if (c == '"' or c == '\'') {
@@ -57,7 +54,7 @@ pub fn parse(parser: *Parser) Parser.ParseResult(Attribute) {
             },
             .value => {
                 if (c == quote_char) {
-                    value = parser.input[start_offset + 1..offset];
+                    value = parser.input[start_offset + 1 .. offset];
                     return .{ .success = Attribute{ .name = name, .value = value } };
                 }
             },
@@ -65,14 +62,33 @@ pub fn parse(parser: *Parser) Parser.ParseResult(Attribute) {
         offset += 1;
     }
 
-    return .{ .success = Attribute{ .name = name, .value = "" } };
+    parser.offset = offset;
+
+    const error_message: []const u8 = switch (state) {
+        .not_started => "Expected non-whitespace character",
+        .name => "Expected '=' character",
+        .equals => "Expected opening double or single quotes",
+        .value => "Expected closing double or single quotes",
+    };
+
+    return .{ .failure = .{ offset, error_message } };
 }
 
-test {
-    var parser = Parser.init("   class=\"asdf\"");
+test "Correct" {
+    var parser = Parser.init("   class  = \"asdf\"  ");
 
     const expected = Parser.ParseResult(Attribute){
         .success = .{ .name = "class", .value = "asdf" },
+    };
+
+    try testing.expectEqualDeep(expected, parse(&parser));
+}
+
+test "Missing Equals" {
+    var parser = Parser.init("   class");
+
+    const expected = Parser.ParseResult(Attribute){
+        .failure = .{ 8, "Expected '=' character" },
     };
 
     try testing.expectEqualDeep(expected, parse(&parser));
