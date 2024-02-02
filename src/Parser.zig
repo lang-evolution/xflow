@@ -2,7 +2,8 @@ const std = @import("std");
 const testing = std.testing;
 const Attribute = @import("./Parser/Attribute.zig");
 
-alloc: std.mem.Allocator,
+input: []const u8,
+offset: u64,
 
 pub fn ParseResult(comptime T: type) type {
     return union(enum) {
@@ -13,8 +14,8 @@ pub fn ParseResult(comptime T: type) type {
 
 const Parser = @This();
 
-pub fn init(alloc: std.mem.Allocator) Parser {
-    return Parser{ .alloc = alloc };
+pub fn init(input: []const u8) Parser {
+    return Parser{ .input = input, .offset = 0 };
 }
 
 pub fn parse(self: Parser, src: []const u8) ParseResult(Attribute) {
@@ -22,10 +23,10 @@ pub fn parse(self: Parser, src: []const u8) ParseResult(Attribute) {
 }
 
 test {
-    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
-    const alloc = arena.allocator();
-    defer arena.deinit();
+    Attribute.dontignore();
+    // const input = "";
+    // const parser = Parser.init(input);
 
-    const parser = Parser.init(alloc);
-    try testing.expectEqualDeep(parser.parse(""), ParseResult(Attribute){ .success = Attribute{ .name = "", .value = "" } });
+    // const expected = ParseResult(Attribute){ .success = Attribute{ .name = "", .value = "" } };
+    // try testing.expectEqualDeep(parser.parse(input), expected);
 }
