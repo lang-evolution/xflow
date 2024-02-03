@@ -19,6 +19,19 @@ const State = enum {
     head_param_type,
     head_param_comma,
     head_closing_bracket,
+
+    head_colon,
+    head_minus,
+
+    clause_name,
+    clause_opening_bracket,
+    clause_param_primary,
+    clause_param_name,
+    clause_param_colon,
+    clause_param_type,
+    clause_param_comma,
+    clause_closing_bracket,
+    
     end_dot,
 };
 
