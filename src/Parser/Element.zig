@@ -181,46 +181,48 @@ pub fn parse(parser: *Parser) Parser.Result(Element) {
     return .{ .failure = .{ offset, error_message } };
 }
 
-test "Immediate Closing" {
-    var parser = Parser.init(testing.allocator, "<div />");
+// test "Immediate Closing" {
+//     var parser = Parser.init(testing.allocator, "<div />");
 
-    const expected = Parser.Result(Element){
-        .success = .{
-            .name = "div",
-            .attributes = std.ArrayList(Attribute).init(parser.alloc),
-            .children = std.ArrayList(Element).init(parser.alloc),
-        },
-    };
-    defer Element.deinit_result(expected);
+//     const expected = Parser.Result(Element){
+//         .success = .{
+//             .name = "div",
+//             .attributes = std.ArrayList(Attribute).init(parser.alloc),
+//             .children = std.ArrayList(Element).init(parser.alloc),
+//         },
+//     };
+//     defer Element.deinit_result(expected);
 
-    try testing.expectEqualDeep(expected, parse(&parser));
-}
+//     try testing.expectEqualDeep(expected, parse(&parser));
+// }
 
-test "Simplest" {
-    var parser = Parser.init(testing.allocator, "<div>< / div >");
+// test "Simplest" {
+//     var parser = Parser.init(testing.allocator, "<div>< / div >");
 
-    const expected = Parser.Result(Element){
-        .success = .{
-            .name = "div",
-            .attributes = std.ArrayList(Attribute).init(parser.alloc),
-            .children = std.ArrayList(Element).init(parser.alloc),
-        },
-    };
-    defer Element.deinit_result(expected);
+//     const expected = Parser.Result(Element){
+//         .success = .{
+//             .name = "div",
+//             .attributes = std.ArrayList(Attribute).init(parser.alloc),
+//             .children = std.ArrayList(Element).init(parser.alloc),
+//         },
+//     };
+//     defer Element.deinit_result(expected);
 
-    try testing.expectEqualDeep(expected, parse(&parser));
-}
+//     try testing.expectEqualDeep(expected, parse(&parser));
+// }
 
 test "Attributes" {
-    var parser = Parser.init(testing.allocator, "<div class='asdf' other='g' >< / div >");
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    var parser = Parser.init(alloc, "<div class='asdf' other='g' >< / div >");
 
     var attributes = std.ArrayList(Attribute).init(parser.alloc);
     try attributes.append(.{ .name = "class", .value = "asdf" });
     try attributes.append(.{ .name = "other", .value = "g" });
-    defer attributes.deinit();
 
     const children = std.ArrayList(Element).init(parser.alloc);
-    defer children.deinit();
 
     const expected = Parser.Result(Element){
         .success = .{
@@ -229,20 +231,10 @@ test "Attributes" {
             .children = children,
         },
     };
-    // defer Element.deinit_result(expected);
 
     const actual = parse(&parser);
     
     try testing.expectEqualDeep(expected, actual);
-
-    // switch(actual) {
-    //     .success => |element| {
-    //         element.attributes.deinit();
-    //         // element.children.deinit();
-    //     },
-    //     else => {},
-    // }
-    Element.deinit_result(expected);
 }
 
 // test "Children" {

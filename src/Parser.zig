@@ -19,17 +19,17 @@ const Parser = @This();
 
 // TODO cleanup memory leak
 pub fn init(alloc: std.mem.Allocator, input: []const u8) Parser {
-    // const arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
-    // const alloc = arena.allocator();
-
     return Parser{
-        // .alloc = std.heap.page_allocator,
         .alloc = alloc,
         // .arena = arena,
         .input = input,
         .offset = 0,
     };
 }
+
+// pub fn deinit(self: Parser) void {
+//    // self.arena.deinit(); 
+// }
 
 test {
     testing.refAllDeclsRecursive(@This());
