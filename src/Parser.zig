@@ -15,6 +15,13 @@ pub fn Result(comptime T: type) type {
     };
 }
 
+pub fn print_result_error(comptime T: type, result: Result(T)) void {
+    switch(result) {
+        .failure => |err| std.debug.print("offset: {}, message: {s}\n", .{err[0], err[1]}),
+        else => {},
+    }
+}
+
 const Parser = @This();
 
 pub fn init(alloc: std.mem.Allocator, input: []const u8) Parser {
