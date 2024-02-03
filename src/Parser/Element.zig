@@ -29,21 +29,6 @@ const State = enum {
     closing_greater_than,
 };
 
-pub fn deinit_result(self: Parser.Result(Element)) void {
-    switch (self) {
-        .success => |element| element.deinit(),
-        else => {},
-    }
-}
-
-pub fn deinit(self: Element) void {
-    self.attributes.deinit();
-    for (self.children.items) |child| {
-        child.deinit();
-    }
-    self.children.deinit();
-}
-
 pub fn parse(parser: *Parser) Parser.Result(Element) {
     var offset = parser.offset;
     var state = State.not_started;
@@ -195,7 +180,6 @@ test "Immediate Closing" {
             .children = std.ArrayList(Element).init(parser.alloc),
         },
     };
-    defer Element.deinit_result(expected);
 
     try testing.expectEqualDeep(expected, parse(&parser));
 }
@@ -214,7 +198,6 @@ test "Simplest" {
             .children = std.ArrayList(Element).init(parser.alloc),
         },
     };
-    defer Element.deinit_result(expected);
 
     try testing.expectEqualDeep(expected, parse(&parser));
 }
@@ -266,7 +249,6 @@ test "Children" {
             .children = children,
         },
     };
-    defer Element.deinit_result(expected);
 
     const actual = parse(&parser);
     try testing.expectEqualDeep(expected, actual);
