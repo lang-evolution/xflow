@@ -13,12 +13,13 @@ const Relation = @This();
 const State = enum {
     not_started,
     head_name,
-    opening_bracket,
+    head_opening_bracket,
     head_param_name,
     head_param_colon,
     head_param_type,
     head_param_comma,
-    closing_bracket,
+    head_closing_bracket,
+    end_space,
 };
 
 pub fn valid_relation_name(c: u8) bool {
@@ -29,9 +30,11 @@ pub fn valid_param_name(c: u8) bool {
     return ascii.isAlphanumeric(c) or c == '_';
 }
 
-pub fn parse(alloc: std.mem.Allocator, input: []const u8) Parser.Result(Relation) {
+pub fn parse(alloc: std.mem.Allocator, input: []const u8) Parser.Result(std.ArrayList(Relation)) {
     var offset: u64 = 0;
     var state = State.not_started;
+
+    var relations = std.ArrayList(Relation).init(alloc);
 
     var head_name: []const u8 = "";
     var head_param_name: []const u8 = "";
@@ -64,17 +67,17 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Parser.Result(Relation
                     }
                 } else if (c == '(') {
                     head_name = input[start_offset .. end_offset + 1];
-                    state = State.opening_bracket;
+                    state = State.head_opening_bracket;
                 } else if (ascii.isWhitespace(c)) {
                     block_finished = true;
                 } else {
                     return .{ .failure = .{ offset, "Invalid character" } };
                 }
             },
-            .opening_bracket => {
+            .head_opening_bracket => {
                 if (c == ')') {
-                    // TODO jump to clauses
-                    return .{ .success = .{ .head_name = head_name, .head_params = head_params } };
+                    state = State.end_space;
+                    _ = relations.append(.{ .head_name = head_name, .head_params = head_params }) catch null;
                 } else if (valid_relation_name(c)) {
                     start_offset = offset;
                     state = State.head_param_name;
@@ -118,15 +121,23 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Parser.Result(Relation
                 } else if (c == ')') {
                     const head_param_type = input[start_offset .. end_offset + 1];
                     _ = head_params.append(.{ head_param_name, head_param_type }) catch null;
-                    return .{ .success = .{ .head_name = head_name, .head_params = head_params } };
+                    _ = relations.append(.{ .head_name = head_name, .head_params = head_params }) catch null;
+                    state = State.end_space;
                 } else if (c == ',') {
                     const head_param_type = input[start_offset .. end_offset + 1];
                     _ = head_params.append(.{ head_param_name, head_param_type }) catch null;
-                    state = State.opening_bracket;
+                    state = State.head_opening_bracket;
                 } else if (ascii.isWhitespace(c)) {
                     block_finished = true;
                 } else {
                     return .{ .failure = .{ offset, "Invalid character" } };
+                }
+            },
+            .end_space => {
+                if (ascii.isWhitespace(c)) {
+                    state = State.not_started;
+                } else {
+                    return .{ .failure = .{ offset, "Expected whitespace" } };
                 }
             },
 
@@ -136,8 +147,14 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Parser.Result(Relation
         offset += 1;
     }
 
-    // TODO should return an arraylist of relations
-    return .{ .failure = .{ offset, "Reached end of file while in the middle of parsing an object" } };
+    switch (state) {
+        .not_started, .end_space => {
+            return .{ .success = relations };
+        },
+        else => {
+            return .{ .failure = .{ offset, "Reached end of file while in the middle of parsing an object" } };
+        },
+    }
 }
 
 test "Wrong Relation Head Name" {
@@ -145,7 +162,7 @@ test "Wrong Relation Head Name" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    const expected = Parser.Result(Relation){
+    const expected = Parser.Result(std.ArrayList(Relation)){
         .failure = .{ 4, "Invalid character" },
     };
 
@@ -158,7 +175,7 @@ test "Wrong Characters After Space" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    const expected = Parser.Result(Relation){
+    const expected = Parser.Result(std.ArrayList(Relation)){
         .failure = .{ 5, "Expected '('" },
     };
 
@@ -171,17 +188,41 @@ test "Empty" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    const head_params = std.ArrayList(Param).init(alloc);
+    var relations = std.ArrayList(Relation).init(alloc);
 
-    const expected = Parser.Result(Relation){
-        .success = .{
-            .head_name = "Asdf",
-            .head_params = head_params,
-        },
-    };
+    try relations.append(.{
+        .head_name = "Asdf",
+        .head_params = std.ArrayList(Param).init(alloc),
+    });
+
+    const expected = Parser.Result(std.ArrayList(Relation)){ .success = relations };
 
     const actual = parse(alloc, "Asdf  ()");
-    Parser.print_result_error(Relation, actual);
+    Parser.print_result_error(std.ArrayList(Relation), actual);
+    try testing.expectEqualDeep(expected, actual);
+}
+
+test "Multiple Empty" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    var relations = std.ArrayList(Relation).init(alloc);
+
+    try relations.append(.{
+        .head_name = "Asdf",
+        .head_params = std.ArrayList(Param).init(alloc),
+    });
+
+    try relations.append(.{
+        .head_name = "Other",
+        .head_params = std.ArrayList(Param).init(alloc),
+    });
+
+    const expected = Parser.Result(std.ArrayList(Relation)){ .success = relations };
+
+    const actual = parse(alloc, "Asdf  ()\nOther()");
+    Parser.print_result_error(std.ArrayList(Relation), actual);
     try testing.expectEqualDeep(expected, actual);
 }
 
@@ -194,14 +235,16 @@ test "Params" {
     try head_params.append(.{ "abc", "a123" });
     try head_params.append(.{ "other", "g22" });
 
-    const expected = Parser.Result(Relation){
-        .success = .{
-            .head_name = "Asdf",
-            .head_params = head_params,
-        },
-    };
+    var relations = std.ArrayList(Relation).init(alloc);
+
+    try relations.append(.{
+        .head_name = "Asdf",
+        .head_params = head_params,
+    });
+
+    const expected = Parser.Result(std.ArrayList(Relation)){ .success = relations };
 
     const actual = parse(alloc, "Asdf  (abc : a123, other :g22)");
-    Parser.print_result_error(Relation, actual);
+    Parser.print_result_error(std.ArrayList(Relation), actual);
     try testing.expectEqualDeep(expected, actual);
 }
