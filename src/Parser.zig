@@ -2,6 +2,7 @@ const std = @import("std");
 const testing = std.testing;
 pub const Attribute = @import("./Parser/Attribute.zig");
 pub const Element = @import("./Parser/Element.zig");
+pub const Relation = @import("./Parser/Relation.zig");
 
 alloc: std.mem.Allocator,
 input: []const u8,
