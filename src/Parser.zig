@@ -18,12 +18,13 @@ pub fn Result(comptime T: type) type {
 const Parser = @This();
 
 // TODO cleanup memory leak
-pub fn init(input: []const u8) Parser {
+pub fn init(alloc: std.mem.Allocator, input: []const u8) Parser {
     // const arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     // const alloc = arena.allocator();
 
     return Parser{
-        .alloc = std.heap.page_allocator,
+        // .alloc = std.heap.page_allocator,
+        .alloc = alloc,
         // .arena = arena,
         .input = input,
         .offset = 0,

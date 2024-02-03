@@ -77,7 +77,7 @@ pub fn parse(parser: *Parser) Parser.Result(Attribute) {
 }
 
 test "Correct" {
-    var parser = Parser.init("   class  = \"asdf\"  ");
+    var parser = Parser.init(testing.allocator, "   class  = \"asdf\"  ");
 
     const expected = Parser.Result(Attribute){
         .success = .{ .name = "class", .value = "asdf" },
@@ -87,7 +87,7 @@ test "Correct" {
 }
 
 test "Missing Equals" {
-    var parser = Parser.init("   class");
+    var parser = Parser.init(testing.allocator, "   class");
 
     const expected = Parser.Result(Attribute){
         .failure = .{ 8, "Expected '=' character" },
