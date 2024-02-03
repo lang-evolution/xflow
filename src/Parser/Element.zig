@@ -181,35 +181,43 @@ pub fn parse(parser: *Parser) Parser.Result(Element) {
     return .{ .failure = .{ offset, error_message } };
 }
 
-// test "Immediate Closing" {
-//     var parser = Parser.init(testing.allocator, "<div />");
+test "Immediate Closing" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
 
-//     const expected = Parser.Result(Element){
-//         .success = .{
-//             .name = "div",
-//             .attributes = std.ArrayList(Attribute).init(parser.alloc),
-//             .children = std.ArrayList(Element).init(parser.alloc),
-//         },
-//     };
-//     defer Element.deinit_result(expected);
+    var parser = Parser.init(alloc, "<div />");
 
-//     try testing.expectEqualDeep(expected, parse(&parser));
-// }
+    const expected = Parser.Result(Element){
+        .success = .{
+            .name = "div",
+            .attributes = std.ArrayList(Attribute).init(parser.alloc),
+            .children = std.ArrayList(Element).init(parser.alloc),
+        },
+    };
+    defer Element.deinit_result(expected);
 
-// test "Simplest" {
-//     var parser = Parser.init(testing.allocator, "<div>< / div >");
+    try testing.expectEqualDeep(expected, parse(&parser));
+}
 
-//     const expected = Parser.Result(Element){
-//         .success = .{
-//             .name = "div",
-//             .attributes = std.ArrayList(Attribute).init(parser.alloc),
-//             .children = std.ArrayList(Element).init(parser.alloc),
-//         },
-//     };
-//     defer Element.deinit_result(expected);
+test "Simplest" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
 
-//     try testing.expectEqualDeep(expected, parse(&parser));
-// }
+    var parser = Parser.init(alloc, "<div>< / div >");
+
+    const expected = Parser.Result(Element){
+        .success = .{
+            .name = "div",
+            .attributes = std.ArrayList(Attribute).init(parser.alloc),
+            .children = std.ArrayList(Element).init(parser.alloc),
+        },
+    };
+    defer Element.deinit_result(expected);
+
+    try testing.expectEqualDeep(expected, parse(&parser));
+}
 
 test "Attributes" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
@@ -233,29 +241,33 @@ test "Attributes" {
     };
 
     const actual = parse(&parser);
-    
+
     try testing.expectEqualDeep(expected, actual);
 }
 
-// test "Children" {
-//     var parser = Parser.init(testing.allocator, "<div><span></span></div>");
+test "Children" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
 
-//     var children = std.ArrayList(Element).init(parser.alloc);
-//     try children.append(.{
-//         .name = "span",
-//         .attributes = std.ArrayList(Attribute).init(parser.alloc),
-//         .children = std.ArrayList(Element).init(parser.alloc),
-//     });
+    var parser = Parser.init(alloc, "<div><span></span></div>");
 
-//     const expected = Parser.Result(Element){
-//         .success = .{
-//             .name = "div",
-//             .attributes = std.ArrayList(Attribute).init(parser.alloc),
-//             .children = children,
-//         },
-//     };
-//     defer Element.deinit_result(expected);
+    var children = std.ArrayList(Element).init(parser.alloc);
+    try children.append(.{
+        .name = "span",
+        .attributes = std.ArrayList(Attribute).init(parser.alloc),
+        .children = std.ArrayList(Element).init(parser.alloc),
+    });
 
-//     const actual = parse(&parser);
-//     try testing.expectEqualDeep(expected, actual);
-// }
+    const expected = Parser.Result(Element){
+        .success = .{
+            .name = "div",
+            .attributes = std.ArrayList(Attribute).init(parser.alloc),
+            .children = children,
+        },
+    };
+    defer Element.deinit_result(expected);
+
+    const actual = parse(&parser);
+    try testing.expectEqualDeep(expected, actual);
+}
