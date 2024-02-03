@@ -15,6 +15,7 @@ const State = enum {
 
     opening_less_than,
     opening_tag_name,
+    immediate_closing,
 
     attributes,
 
@@ -55,12 +56,16 @@ pub fn parse(parser: *Parser) Parser.Result(Element) {
                 }
             },
             .opening_tag_name => {
+                const name_so_far = parser.input[start_offset..offset];
                 if (ascii.isWhitespace(c)) {
                     state = State.attributes;
-                    name = parser.input[start_offset..offset];
+                    name = name_so_far;
                 } else if (c == '>') {
                     state = State.children;
-                    name = parser.input[start_offset..offset];
+                    name = name_so_far;
+                } else if (c == '/') {
+                    state = State.immediate_closing;
+                    name = name_so_far;
                 }
             },
             .attributes => {
@@ -75,6 +80,17 @@ pub fn parse(parser: *Parser) Parser.Result(Element) {
 
                 if (c == '>') {
                     state = State.children;
+                } else if (c == '/') {
+                    state = State.immediate_closing;
+                }
+            },
+            .immediate_closing => {
+                if (c == '>') {
+                    return .{ .success = .{
+                        .name = name,
+                        .attributes = attributes,
+                        .children = children,
+                    } };
                 }
             },
             .children => {
@@ -133,6 +149,7 @@ pub fn parse(parser: *Parser) Parser.Result(Element) {
 
         .opening_less_than => "Expected opening '<' sign",
         .opening_tag_name => "Expected valid tag name",
+        .immediate_closing => "Expected closing '>'",
 
         .attributes => "Expected closing '>'",
 
@@ -147,6 +164,20 @@ pub fn parse(parser: *Parser) Parser.Result(Element) {
     };
 
     return .{ .failure = .{ offset, error_message } };
+}
+
+test "Immediate Closing" {
+    var parser = Parser.init("<div />");
+
+    const expected = Parser.Result(Element){
+        .success = .{
+            .name = "div",
+            .attributes = std.ArrayList(Attribute).init(parser.alloc),
+            .children = std.ArrayList(Element).init(parser.alloc),
+        },
+    };
+
+    try testing.expectEqualDeep(expected, parse(&parser));
 }
 
 test "Simplest" {
