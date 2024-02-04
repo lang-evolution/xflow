@@ -1,12 +1,6 @@
 const std = @import("std");
 const testing = std.testing;
-pub const Attribute = @import("./Parser/Attribute.zig");
-pub const Element = @import("./Parser/Element.zig");
-pub const Relation = @import("./Parser/Relation.zig");
-
-alloc: std.mem.Allocator,
-input: []const u8,
-offset: u64,
+const ascii = @import("./Parser/ascii.zig");
 
 pub fn Result(comptime T: type) type {
     return union(enum) {
@@ -16,22 +10,364 @@ pub fn Result(comptime T: type) type {
 }
 
 pub fn print_result_error(comptime T: type, result: Result(T)) void {
-    switch(result) {
-        .failure => |err| std.debug.print("offset: {}, message: {s}\n", .{err[0], err[1]}),
+    switch (result) {
+        .failure => |err| std.debug.print("offset: {}, message: {s}\n", .{ err[0], err[1] }),
         else => {},
     }
 }
 
-const Parser = @This();
+const HeadParam = struct { []const u8, []const u8 };
+const ClauseParam = struct { bool, []const u8, []const u8 };
+const Clause = struct { name: []const u8, params: std.ArrayList(ClauseParam) };
 
-pub fn init(alloc: std.mem.Allocator, input: []const u8) Parser {
-    return Parser{
-        .alloc = alloc,
-        .input = input,
-        .offset = 0,
-    };
+head_name: []const u8,
+head_params: std.ArrayList(HeadParam),
+clauses: std.ArrayList(Clause),
+
+const Relation = @This();
+
+const State = enum {
+    not_started,
+    head_name,
+    head_opening_bracket,
+    head_param_name,
+    head_param_colon,
+    head_param_type,
+    head_closing_bracket,
+
+    head_colon,
+    head_minus,
+
+    clause_name,
+    clause_opening_bracket,
+    clause_param_primary,
+    clause_param_name,
+    clause_param_colon,
+    clause_param_type,
+    clause_param_comma,
+    clause_closing_bracket,
+};
+
+pub fn valid_relation_name(c: u8) bool {
+    return ascii.isAlphanumeric(c) or c == '_';
+}
+
+pub fn valid_param_name(c: u8) bool {
+    return ascii.isAlphanumeric(c) or c == '_';
+}
+
+pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(Relation)) {
+    var offset: u64 = 0;
+    var state = State.not_started;
+
+    var relations = std.ArrayList(Relation).init(alloc);
+
+    var head_name: []const u8 = "";
+    var head_param_name: []const u8 = "";
+    var head_params = std.ArrayList(HeadParam).init(alloc);
+
+    var clause_name: []const u8 = "";
+    var clause_param_primary = false;
+    var clause_param_name: []const u8 = "";
+    var clause_params = std.ArrayList(ClauseParam).init(alloc);
+
+    var clauses = std.ArrayList(Clause).init(alloc);
+
+    var start_offset: u64 = 0;
+    var end_offset: u64 = 0;
+
+    var block_finished = false;
+
+    while (offset < input.len) {
+        const c = input[offset];
+
+        switch (state) {
+            .not_started => {
+                if (valid_relation_name(c)) {
+                    start_offset = offset;
+                    end_offset = offset;
+                    state = State.head_name;
+                    block_finished = false;
+                } else if (!ascii.isWhitespace(c)) {
+                    return .{ .failure = .{ offset, "Expected relation name" } };
+                }
+            },
+            .head_name => {
+                if (valid_relation_name(c)) {
+                    if (block_finished) {
+                        return .{ .failure = .{ offset, "Expected '('" } };
+                    } else {
+                        end_offset = offset;
+                    }
+                } else if (c == '(') {
+                    head_name = input[start_offset .. end_offset + 1];
+                    state = State.head_opening_bracket;
+                } else if (ascii.isWhitespace(c)) {
+                    block_finished = true;
+                } else {
+                    return .{ .failure = .{ offset, "Expected '('" } };
+                }
+            },
+            .head_opening_bracket => {
+                if (c == ')') {
+                    state = State.head_closing_bracket;
+                } else if (valid_relation_name(c)) {
+                    start_offset = offset;
+                    end_offset = offset;
+                    state = State.head_param_name;
+                    block_finished = false;
+                } else if (!ascii.isWhitespace(c)) {
+                    return .{ .failure = .{ offset, "Expected param name" } };
+                }
+            },
+            .head_param_name => {
+                if (valid_param_name(c)) {
+                    if (block_finished) {
+                        return .{ .failure = .{ offset, "Expected ':'" } };
+                    } else {
+                        end_offset = offset;
+                    }
+                } else if (c == ':') {
+                    head_param_name = input[start_offset .. end_offset + 1];
+                    state = State.head_param_colon;
+                } else if (ascii.isWhitespace(c)) {
+                    block_finished = true;
+                } else {
+                    return .{ .failure = .{ offset, "Expected ':'" } };
+                }
+            },
+            .head_param_colon => {
+                if (valid_param_name(c)) {
+                    start_offset = offset;
+                    end_offset = offset;
+                    state = State.head_param_type;
+                    block_finished = false;
+                } else if (!ascii.isWhitespace(c)) {
+                    return .{ .failure = .{ offset, "Expected param type" } };
+                }
+            },
+            .head_param_type => {
+                if (valid_param_name(c)) {
+                    if (block_finished) {
+                        return .{ .failure = .{ offset, "Expected ',' or ')'" } };
+                    } else {
+                        end_offset = offset;
+                    }
+                } else if (c == ')') {
+                    const head_param_type = input[start_offset .. end_offset + 1];
+                    _ = head_params.append(.{ head_param_name, head_param_type }) catch null;
+                    state = State.head_closing_bracket;
+                } else if (c == ',') {
+                    const head_param_type = input[start_offset .. end_offset + 1];
+                    _ = head_params.append(.{ head_param_name, head_param_type }) catch null;
+                    state = State.head_opening_bracket;
+                } else if (ascii.isWhitespace(c)) {
+                    block_finished = true;
+                } else {
+                    return .{ .failure = .{ offset, "Expected ',' or ')'" } };
+                }
+            },
+            .head_closing_bracket => {
+                if (c == ':') {
+                    state = State.head_colon;
+                } else if (!ascii.isWhitespace(c)) {
+                    return .{ .failure = .{ offset, "Expected ':'" } };
+                }
+            },
+            .head_colon => {
+                if (c == '-') {
+                    state = State.head_minus;
+                } else {
+                    return .{ .failure = .{ offset, "Expected '-'" } };
+                }
+            },
+            .head_minus => {
+                if (valid_relation_name(c)) {
+                    start_offset = offset;
+                    end_offset = offset;
+                    state = State.clause_name;
+                    block_finished = false;
+                } else if (!ascii.isWhitespace(c)) {
+                    return .{ .failure = .{ offset, "Expected '-'" } };
+                }
+            },
+
+            .clause_name => {
+                if (valid_relation_name(c)) {
+                    if (block_finished) {
+                        return .{ .failure = .{ offset, "Expected '('" } };
+                    } else {
+                        end_offset = offset;
+                    }
+                } else if (c == '(') {
+                    clause_name = input[start_offset .. end_offset + 1];
+                    state = State.clause_opening_bracket;
+                } else if (ascii.isWhitespace(c)) {
+                    block_finished = true;
+                } else {
+                    return .{ .failure = .{ offset, "Expected '('" } };
+                }
+            },
+            .clause_opening_bracket => {
+                if (c == ')') {
+                    state = State.clause_closing_bracket;
+                    _ = clauses.append(.{ .name = clause_name, .params = clause_params }) catch null;
+                } else if (c == '@') {
+                    clause_param_primary = true;
+                    state = State.clause_param_primary;
+                } else if (valid_relation_name(c)) {
+                    clause_param_primary = false;
+                    start_offset = offset;
+                    end_offset = offset;
+                    state = State.clause_param_name;
+                    block_finished = false;
+                } else if (!ascii.isWhitespace(c)) {
+                    return .{ .failure = .{ offset, "Expected param name" } };
+                }
+            },
+            .clause_param_primary => {
+                if (valid_relation_name(c)) {
+                    start_offset = offset;
+                    end_offset = offset;
+                    state = State.clause_param_name;
+                    block_finished = false;
+                } else if (!ascii.isWhitespace(c)) {
+                    return .{ .failure = .{ offset, "Expected param name" } };
+                }
+            },
+            .clause_param_name => {
+                if (valid_param_name(c)) {
+                    if (block_finished) {
+                        return .{ .failure = .{ offset, "Expected ':'" } };
+                    } else {
+                        end_offset = offset;
+                    }
+                } else if (c == ':') {
+                    clause_param_name = input[start_offset .. end_offset + 1];
+                    state = State.clause_param_colon;
+                } else if (ascii.isWhitespace(c)) {
+                    block_finished = true;
+                } else {
+                    return .{ .failure = .{ offset, "Expected ':'" } };
+                }
+            },
+            .clause_param_colon => {
+                if (valid_param_name(c)) {
+                    start_offset = offset;
+                    end_offset = offset;
+                    state = State.clause_param_type;
+                    block_finished = false;
+                } else if (!ascii.isWhitespace(c)) {
+                    return .{ .failure = .{ offset, "Expected param type" } };
+                }
+            },
+            .clause_param_type => {
+                if (valid_param_name(c)) {
+                    if (block_finished) {
+                        return .{ .failure = .{ offset, "Expected ',' or ')'" } };
+                    } else {
+                        end_offset = offset;
+                    }
+                } else if (c == ')') {
+                    const clause_param_type = input[start_offset .. end_offset + 1];
+                    _ = clause_params.append(.{ clause_param_primary, clause_param_name, clause_param_type }) catch null;
+                    _ = clauses.append(.{ .name = clause_name, .params = clause_params }) catch null;
+                    state = State.clause_closing_bracket;
+                } else if (c == ',') {
+                    const clause_param_type = input[start_offset .. end_offset + 1];
+                    _ = clause_params.append(.{ clause_param_primary, clause_param_name, clause_param_type }) catch null;
+                    state = State.clause_opening_bracket;
+                } else if (ascii.isWhitespace(c)) {
+                    block_finished = true;
+                } else {
+                    return .{ .failure = .{ offset, "Expected ',' or ')'" } };
+                }
+            },
+            .clause_closing_bracket => {
+                if (c == ',') {
+                    state = State.clause_name;
+                } else if (c == '.') {
+                    state = State.not_started;
+                    _ = relations.append(.{ .head_name = head_name, .head_params = head_params, .clauses = clauses }) catch null;
+                    clauses = std.ArrayList(Clause).init(alloc);
+                    head_params = std.ArrayList(HeadParam).init(alloc);
+                    clause_params = std.ArrayList(ClauseParam).init(alloc);
+                } else if (!ascii.isWhitespace(c)) {
+                    return .{ .failure = .{ offset, "Expected '.' or a clause name" } };
+                }
+            },
+            else => {},
+        }
+
+        offset += 1;
+    }
+
+    if (state == State.not_started) {
+        return .{ .success = relations };
+    } else {
+        const end_of_file_error = switch (state) {
+            .not_started => unreachable,
+            .head_name => "Expected '('",
+            .head_opening_bracket => "Expected ')' or params",
+            .head_param_name => "Expected ':'",
+            .head_param_colon => "Expected param type",
+            .head_param_type => "Expected ',' or ')'",
+            .head_closing_bracket => "Expected ':-'",
+            .head_colon => "Expected '-",
+            .head_minus => "Expected clause name",
+            .clause_name => "Expected '('",
+            .clause_opening_bracket => "Expected ')' or params",
+            .clause_param_primary => "Expected params",
+            .clause_param_name => "Expected ':'",
+            .clause_param_colon => "Expected param type",
+            .clause_param_type => "Expected ','",
+            .clause_param_comma => "Expected ')'",
+            .clause_closing_bracket => "Expected '.'",
+        };
+
+        return .{ .failure = .{ offset, end_of_file_error } };
+    }
 }
 
 test {
-    testing.refAllDeclsRecursive(@This());
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    var relations = std.ArrayList(Relation).init(alloc);
+
+    var head_params0 = std.ArrayList(HeadParam).init(alloc);
+    try head_params0.append(.{ "a", "a123" });
+    try head_params0.append(.{ "other", "g22" });
+
+    var clauses0 = std.ArrayList(Clause).init(alloc);
+    var clause_params0 = std.ArrayList(ClauseParam).init(alloc);
+    try clause_params0.append(.{ true, "a", "b" });
+    try clause_params0.append(.{ false, "gg", "f11" });
+
+    try clauses0.append(.{ .name = "B", .params = clause_params0 });
+
+    var clauses1 = std.ArrayList(Clause).init(alloc);
+    var clause_params1 = std.ArrayList(ClauseParam).init(alloc);
+    try clause_params1.append(.{ false, "g", "g1" });
+
+    try clauses1.append(.{ .name = "C", .params = clause_params1 });
+
+    try relations.append(.{
+        .head_name = "A",
+        .head_params = head_params0,
+        .clauses = clauses0,
+    });
+
+    try relations.append(.{
+        .head_name = "G",
+        .head_params = std.ArrayList(HeadParam).init(alloc),
+        .clauses = clauses1,
+    });
+
+    const expected = Result(std.ArrayList(Relation)){ .success = relations };
+
+    const actual = parse(alloc, "A(a: a123, other :g22) :- B(@a: b, gg :f11). G() :- C(g: g1).");
+    print_result_error(std.ArrayList(Relation), actual);
+    try testing.expectEqualDeep(expected, actual);
 }
