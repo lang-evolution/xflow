@@ -1,6 +1,5 @@
 const std = @import("std");
 const testing = std.testing;
-const ascii = @import("./Parser/ascii.zig");
 
 pub fn Result(comptime T: type) type {
     return union(enum) {
@@ -48,12 +47,28 @@ const State = enum {
     clause_closing_bracket,
 };
 
+pub fn is_alphanumeric(c: u8) bool {
+    return switch (c) {
+        '0'...'9', 'A'...'Z', 'a'...'z' => true,
+        else => false,
+    };
+}
+
+pub fn is_whitespace(c: u8) bool {
+    return for (whitespace) |other| {
+        if (c == other)
+            break true;
+    } else false;
+}
+
+pub const whitespace = [_]u8{ ' ', '\t', '\n', '\r' };
+
 pub fn valid_relation_name(c: u8) bool {
-    return ascii.isAlphanumeric(c) or c == '_';
+    return is_alphanumeric(c) or c == '_';
 }
 
 pub fn valid_param_name(c: u8) bool {
-    return ascii.isAlphanumeric(c) or c == '_';
+    return is_alphanumeric(c) or c == '_';
 }
 
 pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(Relation)) {
@@ -88,7 +103,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
                     end_offset = offset;
                     state = State.head_name;
                     block_finished = false;
-                } else if (!ascii.isWhitespace(c)) {
+                } else if (!is_whitespace(c)) {
                     return .{ .failure = .{ offset, "Expected relation name" } };
                 }
             },
@@ -102,7 +117,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
                 } else if (c == '(') {
                     head_name = input[start_offset .. end_offset + 1];
                     state = State.head_opening_bracket;
-                } else if (ascii.isWhitespace(c)) {
+                } else if (is_whitespace(c)) {
                     block_finished = true;
                 } else {
                     return .{ .failure = .{ offset, "Expected '('" } };
@@ -116,7 +131,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
                     end_offset = offset;
                     state = State.head_param_name;
                     block_finished = false;
-                } else if (!ascii.isWhitespace(c)) {
+                } else if (!is_whitespace(c)) {
                     return .{ .failure = .{ offset, "Expected param name" } };
                 }
             },
@@ -130,7 +145,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
                 } else if (c == ':') {
                     head_param_name = input[start_offset .. end_offset + 1];
                     state = State.head_param_colon;
-                } else if (ascii.isWhitespace(c)) {
+                } else if (is_whitespace(c)) {
                     block_finished = true;
                 } else {
                     return .{ .failure = .{ offset, "Expected ':'" } };
@@ -142,7 +157,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
                     end_offset = offset;
                     state = State.head_param_type;
                     block_finished = false;
-                } else if (!ascii.isWhitespace(c)) {
+                } else if (!is_whitespace(c)) {
                     return .{ .failure = .{ offset, "Expected param type" } };
                 }
             },
@@ -161,7 +176,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
                     const head_param_type = input[start_offset .. end_offset + 1];
                     _ = head_params.append(.{ head_param_name, head_param_type }) catch null;
                     state = State.head_opening_bracket;
-                } else if (ascii.isWhitespace(c)) {
+                } else if (is_whitespace(c)) {
                     block_finished = true;
                 } else {
                     return .{ .failure = .{ offset, "Expected ',' or ')'" } };
@@ -170,7 +185,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
             .head_closing_bracket => {
                 if (c == ':') {
                     state = State.head_colon;
-                } else if (!ascii.isWhitespace(c)) {
+                } else if (!is_whitespace(c)) {
                     return .{ .failure = .{ offset, "Expected ':'" } };
                 }
             },
@@ -187,7 +202,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
                     end_offset = offset;
                     state = State.clause_name;
                     block_finished = false;
-                } else if (!ascii.isWhitespace(c)) {
+                } else if (!is_whitespace(c)) {
                     return .{ .failure = .{ offset, "Expected '-'" } };
                 }
             },
@@ -202,7 +217,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
                 } else if (c == '(') {
                     clause_name = input[start_offset .. end_offset + 1];
                     state = State.clause_opening_bracket;
-                } else if (ascii.isWhitespace(c)) {
+                } else if (is_whitespace(c)) {
                     block_finished = true;
                 } else {
                     return .{ .failure = .{ offset, "Expected '('" } };
@@ -221,7 +236,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
                     end_offset = offset;
                     state = State.clause_param_name;
                     block_finished = false;
-                } else if (!ascii.isWhitespace(c)) {
+                } else if (!is_whitespace(c)) {
                     return .{ .failure = .{ offset, "Expected param name" } };
                 }
             },
@@ -231,7 +246,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
                     end_offset = offset;
                     state = State.clause_param_name;
                     block_finished = false;
-                } else if (!ascii.isWhitespace(c)) {
+                } else if (!is_whitespace(c)) {
                     return .{ .failure = .{ offset, "Expected param name" } };
                 }
             },
@@ -245,7 +260,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
                 } else if (c == ':') {
                     clause_param_name = input[start_offset .. end_offset + 1];
                     state = State.clause_param_colon;
-                } else if (ascii.isWhitespace(c)) {
+                } else if (is_whitespace(c)) {
                     block_finished = true;
                 } else {
                     return .{ .failure = .{ offset, "Expected ':'" } };
@@ -257,7 +272,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
                     end_offset = offset;
                     state = State.clause_param_type;
                     block_finished = false;
-                } else if (!ascii.isWhitespace(c)) {
+                } else if (!is_whitespace(c)) {
                     return .{ .failure = .{ offset, "Expected param type" } };
                 }
             },
@@ -277,7 +292,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
                     const clause_param_type = input[start_offset .. end_offset + 1];
                     _ = clause_params.append(.{ clause_param_primary, clause_param_name, clause_param_type }) catch null;
                     state = State.clause_opening_bracket;
-                } else if (ascii.isWhitespace(c)) {
+                } else if (is_whitespace(c)) {
                     block_finished = true;
                 } else {
                     return .{ .failure = .{ offset, "Expected ',' or ')'" } };
@@ -292,7 +307,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
                     clauses = std.ArrayList(Clause).init(alloc);
                     head_params = std.ArrayList(HeadParam).init(alloc);
                     clause_params = std.ArrayList(ClauseParam).init(alloc);
-                } else if (!ascii.isWhitespace(c)) {
+                } else if (!is_whitespace(c)) {
                     return .{ .failure = .{ offset, "Expected '.' or a clause name" } };
                 }
             },
