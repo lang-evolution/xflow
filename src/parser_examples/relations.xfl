@@ -1,2 +1,2 @@
-AB(ab) :- A().
-CD(cd) :- D().
+A(a: a123, other :g22) :- B(@a: b, gg :f11).
+G() :- C(g: g1).

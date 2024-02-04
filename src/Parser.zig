@@ -1,29 +1,41 @@
 const std = @import("std");
 const testing = std.testing;
 
-pub fn Result(comptime T: type) type {
-    return union(enum) {
-        success: T,
-        failure: struct { u64, []const u8 },
-    };
-}
+const Result = union(enum) {
+    success: std.ArrayList(AstItem),
+    // Offset, Message
+    failure: struct { u64, []const u8 },
+};
 
-pub fn print_result_error(comptime T: type, result: Result(T)) void {
+pub fn print_result_error(result: Result) void {
     switch (result) {
         .failure => |err| std.debug.print("offset: {}, message: {s}\n", .{ err[0], err[1] }),
         else => {},
     }
 }
 
-const HeadParam = struct { []const u8, []const u8 };
-const ClauseParam = struct { bool, []const u8, []const u8 };
-const Clause = struct { name: []const u8, params: std.ArrayList(ClauseParam) };
+pub const HeadParam = struct { []const u8, []const u8 };
+pub const ClauseParam = struct { bool, []const u8, []const u8 };
+pub const Clause = struct { name: []const u8, params: std.ArrayList(ClauseParam) };
 
-head_name: []const u8,
-head_params: std.ArrayList(HeadParam),
-clauses: std.ArrayList(Clause),
+pub const Relation = struct {
+    head_name: []const u8,
+    head_params: std.ArrayList(HeadParam),
+    clauses: std.ArrayList(Clause),
+};
 
-const Relation = @This();
+pub const Attribute = struct { []const u8, []const u8 };
+
+pub const Element = struct {
+    name: []const u8,
+    attributes: std.ArrayList(Attribute),
+    children: std.ArrayList(Element),
+};
+
+pub const AstItem = union(enum) {
+    relation: Relation,
+    element: Element,
+};
 
 const State = enum {
     not_started,
@@ -43,8 +55,12 @@ const State = enum {
     clause_param_name,
     clause_param_colon,
     clause_param_type,
-    clause_param_comma,
     clause_closing_bracket,
+
+    el_opening_lt,
+    el_opening_tag_name,
+    el_opening_immediate_closing,
+    // el_opening_gt,
 };
 
 pub fn is_alphanumeric(c: u8) bool {
@@ -71,9 +87,13 @@ pub fn valid_param_name(c: u8) bool {
     return is_alphanumeric(c) or c == '_';
 }
 
+pub fn valid_element_name(c: u8) bool {
+    return is_alphanumeric(c) or c == '_' or c == '-' or c == '.';
+}
+
 fn state_error(state: State) []const u8 {
     return switch (state) {
-        .not_started => "Expected relation name",
+        .not_started => "Expected relation name or '<'",
         .head_name => "Expected '('",
         .head_opening_bracket => "Expected ')' or params",
         .head_param_name => "Expected ':'",
@@ -88,16 +108,19 @@ fn state_error(state: State) []const u8 {
         .clause_param_name => "Expected ':'",
         .clause_param_colon => "Expected param type",
         .clause_param_type => "Expected ',' or '.'",
-        .clause_param_comma => "Expected ')'",
         .clause_closing_bracket => "Expected '.' or ','",
+        .el_opening_lt => "Expected tag name",
+        .el_opening_tag_name => "Expected '/'",
+        .el_opening_immediate_closing => "Expected '>'",
+        // .el_opening_gt => "TODO",
     };
 }
 
-pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(Relation)) {
+pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
     var offset: u64 = 0;
     var state = State.not_started;
 
-    var relations = std.ArrayList(Relation).init(alloc);
+    var ast_item = std.ArrayList(AstItem).init(alloc);
 
     var head_name: []const u8 = "";
     var head_param_name: []const u8 = "";
@@ -109,6 +132,8 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
     var clause_params = std.ArrayList(ClauseParam).init(alloc);
 
     var clauses = std.ArrayList(Clause).init(alloc);
+
+    var tag_name: []const u8 = "";
 
     var start_offset: u64 = 0;
     var end_offset: u64 = 0;
@@ -127,6 +152,8 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
             .not_started => {
                 if (valid_relation_name(c)) {
                     state = State.head_name;
+                } else if (c == '<') {
+                    state = State.el_opening_lt;
                 } else if (!is_whitespace(c)) {
                     return failure;
                 }
@@ -309,7 +336,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
                     state = State.clause_name;
                 } else if (c == '.') {
                     state = State.not_started;
-                    _ = relations.append(.{ .head_name = head_name, .head_params = head_params, .clauses = clauses }) catch null;
+                    _ = ast_item.append(.{ .relation = .{ .head_name = head_name, .head_params = head_params, .clauses = clauses } }) catch null;
                     clauses = std.ArrayList(Clause).init(alloc);
                     head_params = std.ArrayList(HeadParam).init(alloc);
                     clause_params = std.ArrayList(ClauseParam).init(alloc);
@@ -317,7 +344,43 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
                     return failure;
                 }
             },
-            else => {},
+            .el_opening_lt => {
+                if (valid_relation_name(c)) {
+                    state = State.el_opening_tag_name;
+                } else if (!is_whitespace(c)) {
+                    return failure;
+                }
+            },
+            .el_opening_tag_name => {
+                if (valid_param_name(c)) {
+                    if (block_finished) {
+                        return failure;
+                    } else {
+                        end_offset = offset;
+                    }
+                } else if (c == '/') {
+                    tag_name = input[start_offset .. end_offset + 1];
+                    state = State.el_opening_immediate_closing;
+                } else if (c == '>') {
+                    // TODO
+                } else if (is_whitespace(c)) {
+                    block_finished = true;
+                } else {
+                    return failure;
+                }
+            },
+            .el_opening_immediate_closing => {
+                if (c == '>') {
+                    state = State.not_started;
+                    _ = ast_item.append(.{ .element = .{
+                        .name = tag_name,
+                        .attributes = std.ArrayList(Attribute).init(alloc),
+                        .children = std.ArrayList(Element).init(alloc),
+                    } }) catch null;
+                } else if (!is_whitespace(c)) {
+                    return failure;
+                }
+            },
         }
 
         if (prev_state != state) {
@@ -331,18 +394,18 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
     }
 
     if (state == State.not_started) {
-        return .{ .success = relations };
+        return .{ .success = ast_item };
     } else {
         return failure;
     }
 }
 
-test {
+test "Relations" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    var relations = std.ArrayList(Relation).init(alloc);
+    var ast_items = std.ArrayList(AstItem).init(alloc);
 
     var head_params0 = std.ArrayList(HeadParam).init(alloc);
     try head_params0.append(.{ "a", "a123" });
@@ -361,21 +424,39 @@ test {
 
     try clauses1.append(.{ .name = "C", .params = clause_params1 });
 
-    try relations.append(.{
+    try ast_items.append(.{ .relation = .{
         .head_name = "A",
         .head_params = head_params0,
         .clauses = clauses0,
-    });
+    } });
 
-    try relations.append(.{
+    try ast_items.append(.{ .relation = .{
         .head_name = "G",
         .head_params = std.ArrayList(HeadParam).init(alloc),
         .clauses = clauses1,
-    });
+    } });
 
-    const expected = Result(std.ArrayList(Relation)){ .success = relations };
+    const expected = Result{ .success = ast_items };
 
-    const actual = parse(alloc, "A(a: a123, other :g22) :- B(@a: b, gg :f11). G() :- C(g: g1).");
-    print_result_error(std.ArrayList(Relation), actual);
+    const actual = parse(alloc, @embedFile("parser_examples/relations.xfl"));
+    print_result_error(actual);
+    try testing.expectEqualDeep(expected, actual);
+}
+
+test "HTML Simplest" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    var ast_items = std.ArrayList(AstItem).init(alloc);
+    try ast_items.append(.{.element = .{
+        .name = "div",
+        .attributes = std.ArrayList(Attribute).init(alloc),
+        .children = std.ArrayList(Element).init(alloc),
+    }});
+    const expected = Result{ .success = ast_items };
+
+    const actual = parse(alloc, @embedFile("parser_examples/html_simplest.html"));
+    print_result_error(actual);
     try testing.expectEqualDeep(expected, actual);
 }
