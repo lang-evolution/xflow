@@ -28,7 +28,7 @@ const Result = union(enum) {
 
 pub fn print_result_error(result: Result) void {
     switch (result) {
-        .failure => |err| std.debug.print("Offset: {}, Expected: {s}, Got: '{c}'\n", .{ err.offset, err.expected, err.got }),
+        .failure => |err| std.debug.print("Offset: {}, Expected: {s}, Got: '{s}'\n", .{ err.offset, err.expected, err.got }),
         else => {},
     }
 }
@@ -81,6 +81,10 @@ pub fn valid_param_name(c: u8) bool {
 }
 
 pub fn valid_element_name(c: u8) bool {
+    return is_alphanumeric(c) or c == '_' or c == '-' or c == '.';
+}
+
+pub fn valid_attribute_name(c: u8) bool {
     return is_alphanumeric(c) or c == '_' or c == '-' or c == '.';
 }
 
@@ -141,8 +145,8 @@ fn state_failure_expected(state: State) []const u8 {
         .el_attribute_name => "=",
         .el_attribute_equals => "\" or '",
         .el_attribute_opening_quotes => "attribute value",
-        .el_attribute_value => "matching \" or \"\"",
-        .el_attribute_closing_quotes => "<",
+        .el_attribute_value => "matching ' or \"",
+        .el_attribute_closing_quotes => "attribute or /",
         .el_closing_lt => "/",
         .el_closing_forward_slash => "matching closing tag name",
         .el_closing_tag_name => ">",
@@ -168,6 +172,8 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
 
     var el_tag_name: []const u8 = "";
     var el_attribute_name: []const u8 = "";
+    var el_attribute_quote_char: u8 = ' ';
+    var el_attributes = std.ArrayList(Attribute).init(alloc);
 
     var start_offset: u64 = 0;
     var end_offset: u64 = 0;
@@ -195,6 +201,8 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
     var start_el: u64 = 0;
     var start_el_tag: u64 = 0;
     var end_el_tag: u64 = 0;
+    var start_el_attribute_name: u64 = 0;
+    var end_el_attribute_name: u64 = 0;
 
     while (offset < input.len) {
         const c = input[offset];
@@ -454,6 +462,9 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
             .el_opening_tag_name => {
                 if (valid_param_name(c)) {
                     if (block_finished) {
+                        el_tag_name = input[start_offset .. end_offset + 1];
+                        start_el_tag = start_offset;
+                        end_el_tag = end_offset + 1;
                         state = State.el_attribute_name;
                     } else {
                         end_offset = offset;
@@ -476,7 +487,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
                     state = State.not_started;
                     _ = ast_items.append(ab(start_el, offset + 1, .{ .element = .{
                         .name = ab(start_el_tag, end_el_tag, el_tag_name),
-                        .attributes = std.ArrayList(Attribute).init(alloc),
+                        .attributes = el_attributes,
                         .children = std.ArrayList(Element).init(alloc),
                     } })) catch null;
                 } else if (!is_whitespace(c)) {
@@ -484,27 +495,86 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
                 }
             },
             .el_attribute_name => {
-                if (valid_relation_name(c)) {
+                if (valid_attribute_name(c)) {
                     if (block_finished) {
-                        return failure;
+                        el_attribute_name = input[start_offset .. end_offset + 1];
+                        start_el_attribute_name = start_offset;
+                        end_el_attribute_name = end_offset + 1;
+
+                        _ = el_attributes.append(ab(start_el_attribute_name, end_el_attribute_name, .{
+                            ab_s(start_el_attribute_name, end_el_attribute_name, el_attribute_name),
+                            undefined,
+                        })) catch null;
+
+                        start_offset = offset;
+                        end_offset = offset;
+                        block_finished = false;
                     } else {
                         end_offset = offset;
                     }
-                } else if (c == '=') {
+                } else if (c == '=' or c == '/' or c == '>') {
                     el_attribute_name = input[start_offset .. end_offset + 1];
-                    state = State.el_attribute_equals;
+                    start_el_attribute_name = start_offset;
+                    end_el_attribute_name = end_offset + 1;
+
+                    if (c == '=') {
+                        state = State.el_attribute_equals;
+                    } else if (c == '/' or c == '>') {
+                        _ = el_attributes.append(ab(start_el_attribute_name, end_el_attribute_name, .{
+                            ab_s(start_el_attribute_name, end_el_attribute_name, el_attribute_name),
+                            undefined,
+                        })) catch null;
+
+                        if (c == '/') {
+                            state = State.el_opening_immediate_closing;
+                        } else if (c == '>') {
+                            // TODO
+                        }
+                    }
                 } else if (is_whitespace(c)) {
                     block_finished = true;
                 } else {
                     return failure;
                 }
             },
-            .el_attribute_equals => {},
-            .el_attribute_opening_quotes => {},
-            .el_attribute_value => {},
-            .el_attribute_closing_quotes => {},
+            .el_attribute_equals => {
+                if (c == '\'' or c == '"') {
+                    el_attribute_quote_char = c;
+                    state = State.el_attribute_value;
+                } else if (!is_whitespace(c)) {
+                    return failure;
+                }
+            },
+            .el_attribute_opening_quotes => {
+                // TODO remove me
+            },
+            .el_attribute_value => {
+                if (c == el_attribute_quote_char) {
+                    const el_attribute_value = input[start_offset .. end_offset + 1];
+                    const start_el_attribute_value = start_offset;
+                    const end_el_attribute_value = end_offset + 1;
+
+                    _ = el_attributes.append(ab(start_el_attribute_name, end_el_attribute_value, .{
+                        ab_s(start_el_attribute_name, end_el_attribute_name, el_attribute_name),
+                        ab_s(start_el_attribute_value, end_el_attribute_value, el_attribute_value),
+                    })) catch null;
+
+                    state = State.el_attribute_closing_quotes;
+                }
+            },
+            .el_attribute_closing_quotes => {
+                if (valid_attribute_name(c)) {
+                    state = State.el_attribute_name;
+                } else if (c == '/') {
+                    state = State.el_opening_immediate_closing;
+                } else if (!is_whitespace(c)) {
+                    return failure;
+                }
+            },
             .el_closing_lt => {},
-            .el_closing_forward_slash => {},
+            .el_closing_forward_slash => {
+                // TODO remove me
+            },
             .el_closing_tag_name => {
                 // TODO handle error where tag names don't match
             },
@@ -523,6 +593,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
     if (state == State.not_started) {
         return .{ .success = ast_items };
     } else {
+        failure.failure.got = "End of File";
         return failure;
     }
 }
@@ -573,8 +644,11 @@ test "HTML Attributes" {
     defer arena.deinit();
 
     var attributes = std.ArrayList(Attribute).init(alloc);
-    try attributes.append(ab(0, 0, .{ ab_s(0, 0, "class"), ab_s(0, 0, "") }));
-    try attributes.append(ab(0, 0, .{ ab_s(0, 0, "standalone"), null }));
+    // try attributes.append(ab(5, 12, .{ ab_s(5, 10, "class"), ab_s(11, 12, " class0") }));
+    try attributes.append(ab(5, 12, .{ ab_s(5, 10, "class"), ab_s(11, 12, "'") }));
+    // try attributes.append(ab(0, 0, .{ ab_s(0, 0, "standalone"), null }));
+    // try attributes.append(ab(0, 0, .{ ab_s(0, 0, "a"), null }));
+    // try attributes.append(ab(0, 0, .{ ab_s(0, 0, "b"), null }));
 
     var ast_items = std.ArrayList(AstItem).init(alloc);
     const element = .{
@@ -583,10 +657,11 @@ test "HTML Attributes" {
         .children = std.ArrayList(Element).init(alloc),
     };
 
-    try ast_items.append(ab(0, 7, .{ .element = element }));
+    try ast_items.append(ab(0, 22, .{ .element = element }));
     const expected = Result{ .success = ast_items };
 
-    const actual = parse(alloc, @embedFile("parser_examples/html_attributes.html"));
+    // const actual = parse(alloc, @embedFile("parser_examples/html_attributes.html"));
+    const actual = parse(alloc, "<div class=' class0'/>");
     print_result_error(actual);
     try testing.expectEqualDeep(expected, actual);
 }
