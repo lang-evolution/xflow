@@ -550,9 +550,9 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
             },
             .el_attribute_value => {
                 if (c == el_attribute_quote_char) {
-                    const el_attribute_value = input[start_offset .. end_offset + 1];
-                    const start_el_attribute_value = start_offset;
-                    const end_el_attribute_value = end_offset + 1;
+                    const el_attribute_value = input[start_offset + 1 .. offset];
+                    const start_el_attribute_value = start_offset + 1;
+                    const end_el_attribute_value = offset;
 
                     _ = el_attributes.append(ab(start_el_attribute_name, end_el_attribute_value, .{
                         ab_s(start_el_attribute_name, end_el_attribute_name, el_attribute_name),
@@ -644,11 +644,10 @@ test "HTML Attributes" {
     defer arena.deinit();
 
     var attributes = std.ArrayList(Attribute).init(alloc);
-    // try attributes.append(ab(5, 12, .{ ab_s(5, 10, "class"), ab_s(11, 12, " class0") }));
-    try attributes.append(ab(5, 12, .{ ab_s(5, 10, "class"), ab_s(11, 12, "'") }));
-    // try attributes.append(ab(0, 0, .{ ab_s(0, 0, "standalone"), null }));
-    // try attributes.append(ab(0, 0, .{ ab_s(0, 0, "a"), null }));
-    // try attributes.append(ab(0, 0, .{ ab_s(0, 0, "b"), null }));
+    try attributes.append(ab(5, 19, .{ ab_s(5, 10, "class"), ab_s(12, 19, " class0") }));
+    try attributes.append(ab(21, 31, .{ ab_s(21, 31, "standalone"), null }));
+    try attributes.append(ab(32, 33, .{ ab_s(32, 33, "a"), null }));
+    try attributes.append(ab(34, 35, .{ ab_s(34, 35, "b"), null }));
 
     var ast_items = std.ArrayList(AstItem).init(alloc);
     const element = .{
@@ -657,11 +656,10 @@ test "HTML Attributes" {
         .children = std.ArrayList(Element).init(alloc),
     };
 
-    try ast_items.append(ab(0, 22, .{ .element = element }));
+    try ast_items.append(ab(0, 37, .{ .element = element }));
     const expected = Result{ .success = ast_items };
 
-    // const actual = parse(alloc, @embedFile("parser_examples/html_attributes.html"));
-    const actual = parse(alloc, "<div class=' class0'/>");
+    const actual = parse(alloc, @embedFile("parser_examples/html_attributes.html"));
     print_result_error(actual);
     try testing.expectEqualDeep(expected, actual);
 }
