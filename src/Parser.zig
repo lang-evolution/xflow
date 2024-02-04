@@ -159,15 +159,14 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
     var prev_state = State.not_started;
     var failure = .{ .failure = .{ offset, state_error(state) } };
 
-    // start offsets
+    // OffsetRanges for Ast Blocks
+    var start_rel: u64 = 0;
     var start_head_name: u64 = 0;
+    var end_head_name: u64 = 0;
 
-    var start_head_param: u64 = 0;
     var start_el: u64 = 0;
     var start_el_tag: u64 = 0;
     var end_el_tag: u64 = 0;
-
-    // const empty_offset_range = .{ .start = 0, .end = 0 };
 
     while (offset < input.len) {
         const c = input[offset];
@@ -178,7 +177,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
             .not_started => {
                 if (valid_relation_name(c)) {
                     state = State.head_name;
-                    start_head_name = offset;
+                    start_rel = offset;
                 } else if (c == '<') {
                     state = State.el_opening_lt;
                     start_el = offset;
@@ -195,6 +194,8 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
                     }
                 } else if (c == '(') {
                     head_name = input[start_offset .. end_offset + 1];
+                    start_head_name = start_offset;
+                    end_head_name = end_offset + 1;
                     state = State.head_opening_bracket;
                 } else if (is_whitespace(c)) {
                     block_finished = true;
@@ -207,7 +208,6 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
                     state = State.head_closing_bracket;
                 } else if (valid_relation_name(c)) {
                     state = State.head_param_name;
-                    start_head_param = offset;
                 } else if (!is_whitespace(c)) {
                     return failure;
                 }
@@ -365,9 +365,9 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
                     state = State.clause_name;
                 } else if (c == '.') {
                     state = State.not_started;
-                    _ = ast_items.append(ab(start_head_name, offset + 1, .{
+                    _ = ast_items.append(ab(start_rel, offset + 1, .{
                         .relation = .{
-                            .head_name = ab(0, 0, head_name),
+                            .head_name = ab(start_head_name, end_head_name, head_name),
                             .head_params = head_params,
                             .clauses = clauses,
                         },
@@ -462,13 +462,13 @@ test "Relations" {
     try clauses1.append(ab(0, 0, .{ .name = ab_s(0, 0, "C"), .params = clause_params1 }));
 
     try ast_items.append(ab(0, 44, .{ .relation = .{
-        .head_name = ab_s(0, 0, "A"),
+        .head_name = ab_s(0, 1, "A"),
         .head_params = head_params0,
         .clauses = clauses0,
     } }));
 
     try ast_items.append(ab(45, 61, .{ .relation = .{
-        .head_name = ab_s(0, 0, "G"),
+        .head_name = ab_s(45, 46, "G"),
         .head_params = std.ArrayList(HeadParam).init(alloc),
         .clauses = clauses1,
     } }));
