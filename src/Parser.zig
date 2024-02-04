@@ -168,6 +168,11 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
     var start_clause: u64 = 0;
     var start_clause_name: u64 = 0;
     var end_clause_name: u64 = 0;
+    var start_clause_param: u64 = 0;
+    var start_clause_param_name: u64 = 0;
+    var end_clause_param_name: u64 = 0;
+    var start_clause_param_primary: u64 = 0;
+    var end_clause_param_primary: u64 = 0;
 
     var start_el: u64 = 0;
     var start_el_tag: u64 = 0;
@@ -324,9 +329,15 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
                 } else if (c == '@') {
                     clause_param_primary = true;
                     state = State.clause_param_primary;
+                    start_clause_param = offset;
+                    start_clause_param_primary = offset;
+                    end_clause_param_primary = offset + 1;
                 } else if (valid_relation_name(c)) {
                     clause_param_primary = false;
                     state = State.clause_param_name;
+                    start_clause_param = offset;
+                    start_clause_param_primary = offset;
+                    end_clause_param_primary = offset;
                 } else if (!is_whitespace(c)) {
                     return failure;
                 }
@@ -347,6 +358,8 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
                     }
                 } else if (c == ':') {
                     clause_param_name = input[start_offset .. end_offset + 1];
+                    start_clause_param_name = start_offset;
+                    end_clause_param_name = end_offset + 1;
                     state = State.clause_param_colon;
                 } else if (is_whitespace(c)) {
                     block_finished = true;
@@ -370,9 +383,20 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
                     }
                 } else if (c == ')' or c == ',') {
                     const clause_param_type = input[start_offset .. end_offset + 1];
-                    _ = clause_params.append(.{ .{ 0, 0 }, .{ .{ .{ 0, 0 }, clause_param_primary }, .{ .{ 0, 0 }, clause_param_name }, .{ .{ 0, 0 }, clause_param_type } } }) catch null;
+                    const start_clause_param_type = start_offset;
+                    const end_clause_param_type = end_offset + 1;
+
+                    const end_clause_param = end_offset + 1;
+                    _ = clause_params.append(ab(start_clause_param, end_clause_param, .{
+                        ab(start_clause_param_primary, end_clause_param_primary, clause_param_primary),
+                        ab(start_clause_param_name, end_clause_param_name, clause_param_name),
+                        ab(start_clause_param_type, end_clause_param_type, clause_param_type),
+                    })) catch null;
                     if (c == ')') {
-                        _ = clauses.append(ab(0, 0, .{ .name = .{ .{ 0, 0 }, clause_name }, .params = clause_params })) catch null;
+                        _ = clauses.append(ab(start_clause_name, end_offset + 1, .{
+                            .name = .{ .{ start_clause_name, end_clause_name }, clause_name },
+                            .params = clause_params,
+                        })) catch null;
                         state = State.clause_closing_bracket;
                     } else if (c == ',') {
                         state = State.clause_opening_bracket;
@@ -473,10 +497,10 @@ test "Relations" {
 
     var clauses0 = std.ArrayList(Clause).init(alloc);
     var clause_params0 = std.ArrayList(ClauseParam).init(alloc);
-    try clause_params0.append(ab(0, 0, .{ ab(0, 0, true), ab_s(0, 0, "a"), ab_s(0, 0, "b") }));
-    try clause_params0.append(ab(0, 0, .{ ab(0, 0, false), ab_s(0, 0, "gg"), ab_s(0, 0, "f11") }));
+    try clause_params0.append(ab(28, 33, .{ ab(28, 29, true), ab_s(29, 30, "a"), ab_s(32, 33, "b") }));
+    try clause_params0.append(ab(35, 42, .{ ab(35, 35, false), ab_s(35, 37, "gg"), ab_s(39, 42, "f11") }));
 
-    try clauses0.append(ab(0, 0, .{ .name = ab_s(0, 0, "B"), .params = clause_params0 }));
+    try clauses0.append(ab(26, 42, .{ .name = ab_s(26, 27, "B"), .params = clause_params0 }));
 
     var clauses1 = std.ArrayList(Clause).init(alloc);
     try clauses1.append(ab(52, 55, .{ .name = ab_s(52, 53, "C"), .params = std.ArrayList(ClauseParam).init(alloc) }));
