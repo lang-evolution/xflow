@@ -3,10 +3,13 @@ const testing = std.testing;
 const Parser = @import("../Parser.zig");
 const ascii = @import("./ascii.zig");
 
-const Param = struct { []const u8, []const u8 };
+const HeadParam = struct { []const u8, []const u8 };
+const ClauseParam = struct { bool, []const u8, []const u8 };
+const Clause = struct { name: []const u8, params: ClauseParam };
 
 head_name: []const u8,
-head_params: std.ArrayList(Param),
+head_params: std.ArrayList(HeadParam),
+clauses: std.ArrayList(Clause),
 
 const Relation = @This();
 
@@ -51,7 +54,9 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Parser.Result(std.Arra
 
     var head_name: []const u8 = "";
     var head_param_name: []const u8 = "";
-    var head_params = std.ArrayList(Param).init(alloc);
+    var head_params = std.ArrayList(HeadParam).init(alloc);
+
+    const clauses = std.ArrayList(Clause).init(alloc);
 
     var start_offset: u64 = 0;
     var end_offset: u64 = 0;
@@ -91,7 +96,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Parser.Result(std.Arra
             .head_opening_bracket => {
                 if (c == ')') {
                     state = State.end_dot;
-                    _ = relations.append(.{ .head_name = head_name, .head_params = head_params }) catch null;
+                    _ = relations.append(.{ .head_name = head_name, .head_params = head_params, .clauses = clauses }) catch null;
                 } else if (valid_relation_name(c)) {
                     start_offset = offset;
                     end_offset = offset;
@@ -137,7 +142,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Parser.Result(std.Arra
                 } else if (c == ')') {
                     const head_param_type = input[start_offset .. end_offset + 1];
                     _ = head_params.append(.{ head_param_name, head_param_type }) catch null;
-                    _ = relations.append(.{ .head_name = head_name, .head_params = head_params }) catch null;
+                    _ = relations.append(.{ .head_name = head_name, .head_params = head_params, .clauses = clauses }) catch null;
                     state = State.end_dot;
                 } else if (c == ',') {
                     const head_param_type = input[start_offset .. end_offset + 1];
@@ -239,7 +244,8 @@ test "Empty" {
 
     try relations.append(.{
         .head_name = "Asdf",
-        .head_params = std.ArrayList(Param).init(alloc),
+        .head_params = std.ArrayList(HeadParam).init(alloc),
+        .clauses = std.ArrayList(Clause).init(alloc),
     });
 
     const expected = Parser.Result(std.ArrayList(Relation)){ .success = relations };
@@ -258,12 +264,14 @@ test "Multiple Empty" {
 
     try relations.append(.{
         .head_name = "Asdf",
-        .head_params = std.ArrayList(Param).init(alloc),
+        .head_params = std.ArrayList(HeadParam).init(alloc),
+        .clauses = std.ArrayList(Clause).init(alloc),
     });
 
     try relations.append(.{
         .head_name = "Other",
-        .head_params = std.ArrayList(Param).init(alloc),
+        .head_params = std.ArrayList(HeadParam).init(alloc),
+        .clauses = std.ArrayList(Clause).init(alloc),
     });
 
     const expected = Parser.Result(std.ArrayList(Relation)){ .success = relations };
@@ -278,7 +286,7 @@ test "Params" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    var head_params = std.ArrayList(Param).init(alloc);
+    var head_params = std.ArrayList(HeadParam).init(alloc);
     try head_params.append(.{ "a", "a123" });
     try head_params.append(.{ "other", "g22" });
 
@@ -287,6 +295,7 @@ test "Params" {
     try relations.append(.{
         .head_name = "A",
         .head_params = head_params,
+        .clauses = std.ArrayList(Clause).init(alloc),
     });
 
     const expected = Parser.Result(std.ArrayList(Relation)){ .success = relations };
