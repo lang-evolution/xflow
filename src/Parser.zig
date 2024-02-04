@@ -663,3 +663,32 @@ test "HTML Attributes" {
     print_result_error(actual);
     try testing.expectEqualDeep(expected, actual);
 }
+
+test "HTML Children" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    var children = std.ArrayList(Element).init(alloc);
+
+    const child0 = .{
+        .name = ab_s(1, 4, "span"),
+        .attributes = std.ArrayList(Attribute).init(alloc),
+        .children = std.ArrayList(Element).init(alloc),
+    };
+    try children.append(child0);
+    
+    const element = .{
+        .name = ab_s(1, 4, "div"),
+        .attributes = std.ArrayList(Attribute).init(alloc),
+        .children = children,
+    };
+    
+    var ast_items = std.ArrayList(AstItem).init(alloc);
+    try ast_items.append(ab(0, 37, .{ .element = element }));
+    const expected = Result{ .success = ast_items };
+    
+    const actual = parse(alloc, @embedFile("parser_examples/html_children.html"));
+    print_result_error(actual);
+    try testing.expectEqualDeep(expected, actual);
+}
