@@ -19,13 +19,16 @@ fn ab_s(start: u64, end: u64, x: []const u8) AB([]const u8) {
 
 const Result = union(enum) {
     success: std.ArrayList(AstItem),
-    // Offset, Message
-    failure: struct { u64, []const u8 },
+    failure: struct {
+        offset: u64,
+        expected: []const u8,
+        got: u8,
+    },
 };
 
 pub fn print_result_error(result: Result) void {
     switch (result) {
-        .failure => |err| std.debug.print("offset: {}, message: {s}\n", .{ err[0], err[1] }),
+        .failure => |err| std.debug.print("offset: {}, Expected: {s}, got: '{c}'\n", .{ err.offset, err.expected, err.got }),
         else => {},
     }
 }
@@ -40,10 +43,11 @@ pub const Relation = struct {
     clauses: std.ArrayList(Clause),
 };
 
-pub const Attribute = AB(struct { AB([]const u8), AB([]const u8) });
+pub const Attribute = AB(struct { AB([]const u8), ?AB([]const u8) });
 
 pub const Element = struct {
-    name: AB([]const u8),
+    opening_tag: AB([]const u8),
+    closing_tag: ?AB([]const u8),
     attributes: std.ArrayList(Attribute),
     children: std.ArrayList(Element),
 };
@@ -76,7 +80,12 @@ const State = enum {
     el_opening_lt,
     el_opening_tag_name,
     el_opening_immediate_closing,
-    // el_opening_gt,
+    // el_attribute_name,
+    // el_attribute_equals,
+    // el_attribute_value,
+    // el_closing_lt,
+    // el_closing_forward_slash,
+    // el_closing_tag_name,
 };
 
 pub fn is_alphanumeric(c: u8) bool {
@@ -107,28 +116,33 @@ pub fn valid_element_name(c: u8) bool {
     return is_alphanumeric(c) or c == '_' or c == '-' or c == '.';
 }
 
-fn state_error(state: State) []const u8 {
+fn state_failure_expected(state: State) []const u8 {
     return switch (state) {
-        .not_started => "Expected relation name or '<'",
-        .head_name => "Expected '('",
-        .head_opening_bracket => "Expected ')' or params",
-        .head_param_name => "Expected ':'",
-        .head_param_colon => "Expected param type",
-        .head_param_type => "Expected ',' or ')'",
-        .head_closing_bracket => "Expected ':-'",
-        .head_colon => "Expected '-",
-        .head_minus => "Expected clause name",
-        .clause_name => "Expected '('",
-        .clause_opening_bracket => "Expected ')' or params",
-        .clause_param_primary => "Expected params",
-        .clause_param_name => "Expected ':'",
-        .clause_param_colon => "Expected param type",
-        .clause_param_type => "Expected ',' or '.'",
-        .clause_closing_bracket => "Expected '.' or ','",
-        .el_opening_lt => "Expected tag name",
-        .el_opening_tag_name => "Expected '/'",
-        .el_opening_immediate_closing => "Expected '>'",
-        // .el_opening_gt => "TODO",
+        .not_started => "relation name or '<'",
+        .head_name => "'('",
+        .head_opening_bracket => "')' or params",
+        .head_param_name => "':'",
+        .head_param_colon => "param type",
+        .head_param_type => "',' or ')'",
+        .head_closing_bracket => "':-'",
+        .head_colon => "'-",
+        .head_minus => "clause name",
+        .clause_name => "'('",
+        .clause_opening_bracket => "')' or params",
+        .clause_param_primary => "params",
+        .clause_param_name => "':'",
+        .clause_param_colon => "param type",
+        .clause_param_type => "',' or '.'",
+        .clause_closing_bracket => "'.' or ','",
+        .el_opening_lt => "tag name",
+        .el_opening_tag_name => "'/'",
+        .el_opening_immediate_closing => "'>'",
+        // .el_attribute_name => "'='",
+        // .el_attribute_equals => "",
+        // .el_attribute_value => "",
+        // .el_closing_lt => "",
+        // .el_closing_forward_slash => "",
+        // .el_closing_tag_name => "",
     };
 }
 
@@ -157,7 +171,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
     var block_finished = false;
 
     var prev_state = State.not_started;
-    var failure = .{ .failure = .{ offset, state_error(state) } };
+    var failure: Result = .{ .failure = .{ .offset = offset, .expected = state_failure_expected(state), .got = ' ' } };
 
     // OffsetRanges for Ast Blocks
     var start_rel: u64 = 0;
@@ -181,7 +195,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
     while (offset < input.len) {
         const c = input[offset];
 
-        failure = .{ .failure = .{ offset, state_error(state) } };
+        failure = .{ .failure = .{ .offset = offset, .expected = state_failure_expected(state), .got = c } };
 
         switch (state) {
             .not_started => {
@@ -457,7 +471,8 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
                 if (c == '>') {
                     state = State.not_started;
                     _ = ast_items.append(ab(start_el, offset + 1, .{ .element = .{
-                        .name = ab(start_el_tag, end_el_tag, tag_name),
+                        .opening_tag = ab(start_el_tag, end_el_tag, tag_name),
+                        .closing_tag = null,
                         .attributes = std.ArrayList(Attribute).init(alloc),
                         .children = std.ArrayList(Element).init(alloc),
                     } })) catch null;
@@ -524,22 +539,28 @@ test "Relations" {
     try testing.expectEqualDeep(expected, actual);
 }
 
-test "HTML Simplest" {
+test "HTML Attributes" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     const alloc = arena.allocator();
     defer arena.deinit();
 
+    const attributes = std.ArrayList(Attribute).init(alloc);
+    // try attributes.append(ab(0, 0, .{ ab_s(0, 0, "class"), ab_s(0, 0, "") }));
+    // try attributes.append(ab(0, 0, .{ ab_s(0, 0, "standalone"), null }));
+
     var ast_items = std.ArrayList(AstItem).init(alloc);
     const element = .{
-        .name = ab_s(1, 4, "div"),
-        .attributes = std.ArrayList(Attribute).init(alloc),
+        .opening_tag = ab_s(1, 4, "div"),
+        .closing_tag = null,
+        .attributes = attributes,
         .children = std.ArrayList(Element).init(alloc),
     };
 
     try ast_items.append(ab(0, 7, .{ .element = element }));
     const expected = Result{ .success = ast_items };
 
-    const actual = parse(alloc, @embedFile("parser_examples/html_simplest.html"));
+    const actual = parse(alloc, @embedFile("parser_examples/html_attributes.html"));
+    // const actual = parse(alloc, @embedFile("parser_examples/html_simplest.html"));
     print_result_error(actual);
     try testing.expectEqualDeep(expected, actual);
 }
