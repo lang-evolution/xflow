@@ -306,137 +306,52 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Parser.Result(std.Arra
             return .{ .failure = .{ offset, "Expected ',' or ')'" } };
         },
         .head_closing_bracket => {
-            return .{ .failure = .{ offset, "Expected '.'" } };
+            return .{ .failure = .{ offset, "Expected ':-'" } };
         },
-
+        .head_colon => {
+            return .{ .failure = .{ offset, "Expected '-" } };
+        },
+        .head_minus => {
+            return .{ .failure = .{ offset, "Expected clause name" } };
+        },
         .clause_name => {
             return .{ .failure = .{ offset, "Expected '('" } };
         },
         .clause_opening_bracket => {
             return .{ .failure = .{ offset, "Expected ')' or params" } };
         },
-        // TODO add descriptive errors
-        else => {
-            return .{ .failure = .{ offset, "Unknown Error" } };
+        .clause_param_primary => {
+            return .{ .failure = .{ offset, "Expected params" } };
+        },
+        .clause_param_name => {
+            return .{ .failure = .{ offset, "Expected ':'" } };
+        },
+        .clause_param_colon => {
+            return .{ .failure = .{ offset, "Expected param type" } };
+        },
+        .clause_param_type => {
+            return .{ .failure = .{ offset, "Expected ','" } };
+        },
+        .clause_param_comma => {
+            return .{ .failure = .{ offset, "Expected ')'" } };
+        },
+        .clause_closing_bracket => {
+            return .{ .failure = .{ offset, "Expected '.'" } };
         },
     }
 }
 
-// test "Wrong Relation Head Name" {
-//     var arena = std.heap.ArenaAllocator.init(testing.allocator);
-//     const alloc = arena.allocator();
-//     defer arena.deinit();
-
-//     const expected = Parser.Result(std.ArrayList(Relation)){
-//         .failure = .{ 4, "Expected '('" },
-//     };
-
-//     const actual = parse(alloc, "Asdf$$ ().");
-//     try testing.expectEqualDeep(expected, actual);
-// }
-
-// test "Wrong Characters After Space" {
-//     var arena = std.heap.ArenaAllocator.init(testing.allocator);
-//     const alloc = arena.allocator();
-//     defer arena.deinit();
-
-//     const expected = Parser.Result(std.ArrayList(Relation)){
-//         .failure = .{ 5, "Expected '('" },
-//     };
-
-//     const actual = parse(alloc, "Asdf a ().");
-//     try testing.expectEqualDeep(expected, actual);
-// }
-
-// test "Relation ends prematurely" {
-//     var arena = std.heap.ArenaAllocator.init(testing.allocator);
-//     const alloc = arena.allocator();
-//     defer arena.deinit();
-
-//     const expected = Parser.Result(std.ArrayList(Relation)){
-//         .failure = .{ 5, "Expected ')' or params" },
-//     };
-
-//     const actual = parse(alloc, "Asdf(");
-//     try testing.expectEqualDeep(expected, actual);
-// }
-
-// test "Empty" {
-//     var arena = std.heap.ArenaAllocator.init(testing.allocator);
-//     const alloc = arena.allocator();
-//     defer arena.deinit();
-
-//     var relations = std.ArrayList(Relation).init(alloc);
-
-//     try relations.append(.{
-//         .head_name = "Asdf",
-//         .head_params = std.ArrayList(HeadParam).init(alloc),
-//         .clauses = std.ArrayList(Clause).init(alloc),
-//     });
-
-//     const expected = Parser.Result(std.ArrayList(Relation)){ .success = relations };
-
-//     const actual = parse(alloc, "Asdf  () . ");
-//     Parser.print_result_error(std.ArrayList(Relation), actual);
-//     try testing.expectEqualDeep(expected, actual);
-// }
-
-// test "Multiple Empty" {
-//     var arena = std.heap.ArenaAllocator.init(testing.allocator);
-//     const alloc = arena.allocator();
-//     defer arena.deinit();
-
-//     var relations = std.ArrayList(Relation).init(alloc);
-
-//     try relations.append(.{
-//         .head_name = "Asdf",
-//         .head_params = std.ArrayList(HeadParam).init(alloc),
-//         .clauses = std.ArrayList(Clause).init(alloc),
-//     });
-
-//     try relations.append(.{
-//         .head_name = "Other",
-//         .head_params = std.ArrayList(HeadParam).init(alloc),
-//         .clauses = std.ArrayList(Clause).init(alloc),
-//     });
-
-//     const expected = Parser.Result(std.ArrayList(Relation)){ .success = relations };
-
-//     const actual = parse(alloc, "Asdf  ().\nOther().");
-//     Parser.print_result_error(std.ArrayList(Relation), actual);
-//     try testing.expectEqualDeep(expected, actual);
-// }
-
-// test "Params" {
-//     var arena = std.heap.ArenaAllocator.init(testing.allocator);
-//     const alloc = arena.allocator();
-//     defer arena.deinit();
-
-//     var head_params = std.ArrayList(HeadParam).init(alloc);
-//     try head_params.append(.{ "a", "a123" });
-//     try head_params.append(.{ "other", "g22" });
-
-//     var relations = std.ArrayList(Relation).init(alloc);
-
-//     try relations.append(.{
-//         .head_name = "A",
-//         .head_params = head_params,
-//         .clauses = std.ArrayList(Clause).init(alloc),
-//     });
-
-//     const expected = Parser.Result(std.ArrayList(Relation)){ .success = relations };
-
-//     const actual = parse(alloc, "A  (a : a123, other :g22).");
-//     Parser.print_result_error(std.ArrayList(Relation), actual);
-//     try testing.expectEqualDeep(expected, actual);
-// }
-
-test "Clauses" {
+test {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     const alloc = arena.allocator();
     defer arena.deinit();
 
     var relations = std.ArrayList(Relation).init(alloc);
+
+    var head_params = std.ArrayList(HeadParam).init(alloc);
+    try head_params.append(.{ "a", "a123" });
+    try head_params.append(.{ "other", "g22" });
+
     var clauses = std.ArrayList(Clause).init(alloc);
     var clause_params = std.ArrayList(ClauseParam).init(alloc);
     try clause_params.append(.{ true, "a", "b" });
@@ -446,13 +361,13 @@ test "Clauses" {
 
     try relations.append(.{
         .head_name = "A",
-        .head_params = std.ArrayList(HeadParam).init(alloc),
+        .head_params = head_params,
         .clauses = clauses,
     });
 
     const expected = Parser.Result(std.ArrayList(Relation)){ .success = relations };
 
-    const actual = parse(alloc, "A() :- B(@a: b, gg: f11).");
+    const actual = parse(alloc, "A(a: a123, other :g22) :- B(@a: b, gg :f11).");
     Parser.print_result_error(std.ArrayList(Relation), actual);
     try testing.expectEqualDeep(expected, actual);
 }
