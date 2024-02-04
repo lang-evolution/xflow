@@ -65,6 +65,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Parser.Result(std.Arra
             .not_started => {
                 if (valid_relation_name(c)) {
                     start_offset = offset;
+                    end_offset = offset;
                     state = State.head_name;
                     block_finished = false;
                 } else if (!ascii.isWhitespace(c)) {
@@ -93,6 +94,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Parser.Result(std.Arra
                     _ = relations.append(.{ .head_name = head_name, .head_params = head_params }) catch null;
                 } else if (valid_relation_name(c)) {
                     start_offset = offset;
+                    end_offset = offset;
                     state = State.head_param_name;
                     block_finished = false;
                 } else if (!ascii.isWhitespace(c)) {
@@ -118,6 +120,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Parser.Result(std.Arra
             .head_param_colon => {
                 if (valid_param_name(c)) {
                     start_offset = offset;
+                    end_offset = offset;
                     state = State.head_param_type;
                     block_finished = false;
                 } else if (!ascii.isWhitespace(c)) {
@@ -277,19 +280,19 @@ test "Params" {
     defer arena.deinit();
 
     var head_params = std.ArrayList(Param).init(alloc);
-    try head_params.append(.{ "abc", "a123" });
+    try head_params.append(.{ "a", "a" });
     try head_params.append(.{ "other", "g22" });
 
     var relations = std.ArrayList(Relation).init(alloc);
 
     try relations.append(.{
-        .head_name = "Asdf",
+        .head_name = "A",
         .head_params = head_params,
     });
 
     const expected = Parser.Result(std.ArrayList(Relation)){ .success = relations };
 
-    const actual = parse(alloc, "Asdf  (abc : a123, other :g22).");
+    const actual = parse(alloc, "A  (a : a, other :g22).");
     Parser.print_result_error(std.ArrayList(Relation), actual);
     try testing.expectEqualDeep(expected, actual);
 }
