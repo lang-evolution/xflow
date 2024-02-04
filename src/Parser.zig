@@ -71,6 +71,28 @@ pub fn valid_param_name(c: u8) bool {
     return is_alphanumeric(c) or c == '_';
 }
 
+fn state_error(state: State) []const u8 {
+    return switch (state) {
+        .not_started => "Expected relation name",
+        .head_name => "Expected '('",
+        .head_opening_bracket => "Expected ')' or params",
+        .head_param_name => "Expected ':'",
+        .head_param_colon => "Expected param type",
+        .head_param_type => "Expected ',' or ')'",
+        .head_closing_bracket => "Expected ':-'",
+        .head_colon => "Expected '-",
+        .head_minus => "Expected clause name",
+        .clause_name => "Expected '('",
+        .clause_opening_bracket => "Expected ')' or params",
+        .clause_param_primary => "Expected params",
+        .clause_param_name => "Expected ':'",
+        .clause_param_colon => "Expected param type",
+        .clause_param_type => "Expected ',' or '.'",
+        .clause_param_comma => "Expected ')'",
+        .clause_closing_bracket => "Expected '.' or ','",
+    };
+}
+
 pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(Relation)) {
     var offset: u64 = 0;
     var state = State.not_started;
@@ -94,22 +116,25 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
     var block_finished = false;
 
     var prev_state = State.not_started;
+    var failure = .{ .failure = .{ offset, state_error(state) } };
 
     while (offset < input.len) {
         const c = input[offset];
+
+        failure = .{ .failure = .{ offset, state_error(state) } };
 
         switch (state) {
             .not_started => {
                 if (valid_relation_name(c)) {
                     state = State.head_name;
                 } else if (!is_whitespace(c)) {
-                    return .{ .failure = .{ offset, "Expected relation name" } };
+                    return failure;
                 }
             },
             .head_name => {
                 if (valid_relation_name(c)) {
                     if (block_finished) {
-                        return .{ .failure = .{ offset, "Expected '('" } };
+                        return failure;
                     } else {
                         end_offset = offset;
                     }
@@ -119,7 +144,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
                 } else if (is_whitespace(c)) {
                     block_finished = true;
                 } else {
-                    return .{ .failure = .{ offset, "Expected '('" } };
+                    return failure;
                 }
             },
             .head_opening_bracket => {
@@ -128,13 +153,13 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
                 } else if (valid_relation_name(c)) {
                     state = State.head_param_name;
                 } else if (!is_whitespace(c)) {
-                    return .{ .failure = .{ offset, "Expected param name" } };
+                    return failure;
                 }
             },
             .head_param_name => {
                 if (valid_param_name(c)) {
                     if (block_finished) {
-                        return .{ .failure = .{ offset, "Expected ':'" } };
+                        return failure;
                     } else {
                         end_offset = offset;
                     }
@@ -144,20 +169,20 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
                 } else if (is_whitespace(c)) {
                     block_finished = true;
                 } else {
-                    return .{ .failure = .{ offset, "Expected ':'" } };
+                    return failure;
                 }
             },
             .head_param_colon => {
                 if (valid_param_name(c)) {
                     state = State.head_param_type;
                 } else if (!is_whitespace(c)) {
-                    return .{ .failure = .{ offset, "Expected param type" } };
+                    return failure;
                 }
             },
             .head_param_type => {
                 if (valid_param_name(c)) {
                     if (block_finished) {
-                        return .{ .failure = .{ offset, "Expected ',' or ')'" } };
+                        return failure;
                     } else {
                         end_offset = offset;
                     }
@@ -172,35 +197,35 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
                 } else if (is_whitespace(c)) {
                     block_finished = true;
                 } else {
-                    return .{ .failure = .{ offset, "Expected ',' or ')'" } };
+                    return failure;
                 }
             },
             .head_closing_bracket => {
                 if (c == ':') {
                     state = State.head_colon;
                 } else if (!is_whitespace(c)) {
-                    return .{ .failure = .{ offset, "Expected ':'" } };
+                    return failure;
                 }
             },
             .head_colon => {
                 if (c == '-') {
                     state = State.head_minus;
                 } else {
-                    return .{ .failure = .{ offset, "Expected '-'" } };
+                    return failure;
                 }
             },
             .head_minus => {
                 if (valid_relation_name(c)) {
                     state = State.clause_name;
                 } else if (!is_whitespace(c)) {
-                    return .{ .failure = .{ offset, "Expected '-'" } };
+                    return failure;
                 }
             },
 
             .clause_name => {
                 if (valid_relation_name(c)) {
                     if (block_finished) {
-                        return .{ .failure = .{ offset, "Expected '('" } };
+                        return failure;
                     } else {
                         end_offset = offset;
                     }
@@ -210,7 +235,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
                 } else if (is_whitespace(c)) {
                     block_finished = true;
                 } else {
-                    return .{ .failure = .{ offset, "Expected '('" } };
+                    return failure;
                 }
             },
             .clause_opening_bracket => {
@@ -224,20 +249,20 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
                     clause_param_primary = false;
                     state = State.clause_param_name;
                 } else if (!is_whitespace(c)) {
-                    return .{ .failure = .{ offset, "Expected param name" } };
+                    return failure;
                 }
             },
             .clause_param_primary => {
                 if (valid_relation_name(c)) {
                     state = State.clause_param_name;
                 } else if (!is_whitespace(c)) {
-                    return .{ .failure = .{ offset, "Expected param name" } };
+                    return failure;
                 }
             },
             .clause_param_name => {
                 if (valid_param_name(c)) {
                     if (block_finished) {
-                        return .{ .failure = .{ offset, "Expected ':'" } };
+                        return failure;
                     } else {
                         end_offset = offset;
                     }
@@ -247,20 +272,20 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
                 } else if (is_whitespace(c)) {
                     block_finished = true;
                 } else {
-                    return .{ .failure = .{ offset, "Expected ':'" } };
+                    return failure;
                 }
             },
             .clause_param_colon => {
                 if (valid_param_name(c)) {
                     state = State.clause_param_type;
                 } else if (!is_whitespace(c)) {
-                    return .{ .failure = .{ offset, "Expected param type" } };
+                    return failure;
                 }
             },
             .clause_param_type => {
                 if (valid_param_name(c)) {
                     if (block_finished) {
-                        return .{ .failure = .{ offset, "Expected ',' or ')'" } };
+                        return failure;
                     } else {
                         end_offset = offset;
                     }
@@ -276,7 +301,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
                 } else if (is_whitespace(c)) {
                     block_finished = true;
                 } else {
-                    return .{ .failure = .{ offset, "Expected ',' or ')'" } };
+                    return failure;
                 }
             },
             .clause_closing_bracket => {
@@ -289,7 +314,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
                     head_params = std.ArrayList(HeadParam).init(alloc);
                     clause_params = std.ArrayList(ClauseParam).init(alloc);
                 } else if (!is_whitespace(c)) {
-                    return .{ .failure = .{ offset, "Expected '.' or a clause name" } };
+                    return failure;
                 }
             },
             else => {},
@@ -308,27 +333,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
     if (state == State.not_started) {
         return .{ .success = relations };
     } else {
-        const end_of_file_error = switch (state) {
-            .not_started => unreachable,
-            .head_name => "Expected '('",
-            .head_opening_bracket => "Expected ')' or params",
-            .head_param_name => "Expected ':'",
-            .head_param_colon => "Expected param type",
-            .head_param_type => "Expected ',' or ')'",
-            .head_closing_bracket => "Expected ':-'",
-            .head_colon => "Expected '-",
-            .head_minus => "Expected clause name",
-            .clause_name => "Expected '('",
-            .clause_opening_bracket => "Expected ')' or params",
-            .clause_param_primary => "Expected params",
-            .clause_param_name => "Expected ':'",
-            .clause_param_colon => "Expected param type",
-            .clause_param_type => "Expected ','",
-            .clause_param_comma => "Expected ')'",
-            .clause_closing_bracket => "Expected '.'",
-        };
-
-        return .{ .failure = .{ offset, end_of_file_error } };
+        return failure;
     }
 }
 
