@@ -8,6 +8,15 @@ fn AB(comptime T: type) type {
     return struct { OffsetRange, T };
 }
 
+fn ab(start: u64, end: u64, x: anytype) AB(@TypeOf(x)) {
+    return AB(@TypeOf(x)){ .{ start, end }, x };
+}
+
+// Because the above crashes when called with strings
+fn ab_s(start: u64, end: u64, x: []const u8) AB([]const u8) {
+    return AB([]const u8){ .{ start, end }, x };
+}
+
 const Result = union(enum) {
     success: std.ArrayList(AstItem),
     // Offset, Message
@@ -399,11 +408,11 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
             .el_opening_immediate_closing => {
                 if (c == '>') {
                     state = State.not_started;
-                    _ = ast_item.append(.{ .{ so_el, offset + 1 }, .{ .element = .{
-                        .name = .{ .{ start_el_tag, end_el_tag }, tag_name },
+                    _ = ast_item.append(ab(so_el, offset + 1, .{ .element = .{
+                        .name = ab(start_el_tag, end_el_tag, tag_name),
                         .attributes = std.ArrayList(Attribute).init(alloc),
                         .children = std.ArrayList(Element).init(alloc),
-                    } } }) catch null;
+                    } })) catch null;
                 } else if (!is_whitespace(c)) {
                     return failure;
                 }
@@ -477,15 +486,12 @@ test "HTML Simplest" {
 
     var ast_items = std.ArrayList(AstItem).init(alloc);
     const element = .{
-        .name = .{ .{ 1, 4 }, "div" },
+        .name = ab_s(1, 4, "div"),
         .attributes = std.ArrayList(Attribute).init(alloc),
         .children = std.ArrayList(Element).init(alloc),
     };
 
-    try ast_items.append(.{
-        .{ 0, 7 },
-        .{ .element = element },
-    });
+    try ast_items.append(ab(0, 7, .{ .element = element }));
     const expected = Result{ .success = ast_items };
 
     const actual = parse(alloc, @embedFile("parser_examples/html_simplest.html"));
