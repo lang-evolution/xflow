@@ -20,18 +20,18 @@ const State = enum {
     head_param_comma,
     head_closing_bracket,
 
-    head_colon,
-    head_minus,
+    // head_colon,
+    // head_minus,
 
-    clause_name,
-    clause_opening_bracket,
-    clause_param_primary,
-    clause_param_name,
-    clause_param_colon,
-    clause_param_type,
-    clause_param_comma,
-    clause_closing_bracket,
-    
+    // clause_name,
+    // clause_opening_bracket,
+    // clause_param_primary,
+    // clause_param_name,
+    // clause_param_colon,
+    // clause_param_type,
+    // clause_param_comma,
+    // clause_closing_bracket,
+
     end_dot,
 };
 
@@ -164,8 +164,26 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Parser.Result(std.Arra
         .not_started, .end_dot => {
             return .{ .success = relations };
         },
-        else => {
-            return .{ .failure = .{ offset, "Reached end of file while in the middle of parsing an object" } };
+        .head_name => {
+            return .{ .failure = .{ offset, "Expected '('" } };
+        },
+        .head_opening_bracket => {
+            return .{ .failure = .{ offset, "Expected ')' or params" } };
+        },
+        .head_param_name => {
+            return .{ .failure = .{ offset, "Expected ':'" } };
+        },
+        .head_param_colon => {
+            return .{ .failure = .{ offset, "Expected param type" } };
+        },
+        .head_param_type => {
+            return .{ .failure = .{ offset, "Expected ','" } };
+        },
+        .head_param_comma => {
+            return .{ .failure = .{ offset, "Expected ')'" } };
+        },
+        .head_closing_bracket => {
+            return .{ .failure = .{ offset, "Expected '.'" } };
         },
     }
 }
@@ -193,6 +211,20 @@ test "Wrong Characters After Space" {
     };
 
     const actual = parse(alloc, "Asdf a ().");
+    try testing.expectEqualDeep(expected, actual);
+}
+
+test "Relation ends prematurely" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    const expected = Parser.Result(std.ArrayList(Relation)){
+        .failure = .{ 5, "Expected ')' or params" },
+    };
+
+    const actual = parse(alloc, "Asdf(");
+    Parser.print_result_error(std.ArrayList(Relation), actual);
     try testing.expectEqualDeep(expected, actual);
 }
 
