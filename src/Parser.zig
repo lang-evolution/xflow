@@ -22,13 +22,13 @@ const Result = union(enum) {
     failure: struct {
         offset: u64,
         expected: []const u8,
-        got: u8,
+        got: []const u8,
     },
 };
 
 pub fn print_result_error(result: Result) void {
     switch (result) {
-        .failure => |err| std.debug.print("offset: {}, Expected: {s}, got: '{c}'\n", .{ err.offset, err.expected, err.got }),
+        .failure => |err| std.debug.print("Offset: {}, Expected: {s}, Got: '{c}'\n", .{ err.offset, err.expected, err.got }),
         else => {},
     }
 }
@@ -46,8 +46,7 @@ pub const Relation = struct {
 pub const Attribute = AB(struct { AB([]const u8), ?AB([]const u8) });
 
 pub const Element = struct {
-    opening_tag: AB([]const u8),
-    closing_tag: ?AB([]const u8),
+    name: AB([]const u8),
     attributes: std.ArrayList(Attribute),
     children: std.ArrayList(Element),
 };
@@ -56,37 +55,6 @@ pub const AstItem = AB(union(enum) {
     relation: Relation,
     element: Element,
 });
-
-const State = enum {
-    not_started,
-    head_name,
-    head_opening_bracket,
-    head_param_name,
-    head_param_colon,
-    head_param_type,
-    head_closing_bracket,
-
-    head_colon,
-    head_minus,
-
-    clause_name,
-    clause_opening_bracket,
-    clause_param_primary,
-    clause_param_name,
-    clause_param_colon,
-    clause_param_type,
-    clause_closing_bracket,
-
-    el_opening_lt,
-    el_opening_tag_name,
-    el_opening_immediate_closing,
-    // el_attribute_name,
-    // el_attribute_equals,
-    // el_attribute_value,
-    // el_closing_lt,
-    // el_closing_forward_slash,
-    // el_closing_tag_name,
-};
 
 pub fn is_alphanumeric(c: u8) bool {
     return switch (c) {
@@ -116,33 +84,68 @@ pub fn valid_element_name(c: u8) bool {
     return is_alphanumeric(c) or c == '_' or c == '-' or c == '.';
 }
 
+const State = enum {
+    not_started,
+    head_name,
+    head_opening_bracket,
+    head_param_name,
+    head_param_colon,
+    head_param_type,
+    head_closing_bracket,
+
+    head_colon,
+    head_minus,
+
+    clause_name,
+    clause_opening_bracket,
+    clause_param_primary,
+    clause_param_name,
+    clause_param_colon,
+    clause_param_type,
+    clause_closing_bracket,
+
+    el_opening_lt,
+    el_opening_tag_name,
+    el_opening_immediate_closing,
+    el_attribute_name,
+    el_attribute_equals,
+    el_attribute_opening_quotes,
+    el_attribute_value,
+    el_attribute_closing_quotes,
+    el_closing_lt,
+    el_closing_forward_slash,
+    el_closing_tag_name,
+};
+
 fn state_failure_expected(state: State) []const u8 {
     return switch (state) {
-        .not_started => "relation name or '<'",
-        .head_name => "'('",
-        .head_opening_bracket => "')' or params",
-        .head_param_name => "':'",
+        .not_started => "relation name or <",
+        .head_name => "(",
+        .head_opening_bracket => ") or params",
+        .head_param_name => ":",
         .head_param_colon => "param type",
-        .head_param_type => "',' or ')'",
-        .head_closing_bracket => "':-'",
-        .head_colon => "'-",
+        .head_param_type => ", or )",
+        .head_closing_bracket => ":-",
+        .head_colon => "-",
         .head_minus => "clause name",
-        .clause_name => "'('",
-        .clause_opening_bracket => "')' or params",
+        .clause_name => "(",
+        .clause_opening_bracket => ") or params",
         .clause_param_primary => "params",
-        .clause_param_name => "':'",
+        .clause_param_name => ":",
         .clause_param_colon => "param type",
-        .clause_param_type => "',' or '.'",
-        .clause_closing_bracket => "'.' or ','",
+        .clause_param_type => ", or .",
+        .clause_closing_bracket => ". or ,",
         .el_opening_lt => "tag name",
-        .el_opening_tag_name => "'/'",
-        .el_opening_immediate_closing => "'>'",
-        // .el_attribute_name => "'='",
-        // .el_attribute_equals => "",
-        // .el_attribute_value => "",
-        // .el_closing_lt => "",
-        // .el_closing_forward_slash => "",
-        // .el_closing_tag_name => "",
+        .el_opening_tag_name => "/",
+        .el_opening_immediate_closing => ">",
+        .el_attribute_name => "=",
+        .el_attribute_equals => "\" or '",
+        .el_attribute_opening_quotes => "attribute value",
+        .el_attribute_value => "matching \" or \"\"",
+        .el_attribute_closing_quotes => "<",
+        .el_closing_lt => "/",
+        .el_closing_forward_slash => "matching closing tag name",
+        .el_closing_tag_name => ">",
     };
 }
 
@@ -163,7 +166,8 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
 
     var clauses = std.ArrayList(Clause).init(alloc);
 
-    var tag_name: []const u8 = "";
+    var el_tag_name: []const u8 = "";
+    var el_attribute_name: []const u8 = "";
 
     var start_offset: u64 = 0;
     var end_offset: u64 = 0;
@@ -171,7 +175,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
     var block_finished = false;
 
     var prev_state = State.not_started;
-    var failure: Result = .{ .failure = .{ .offset = offset, .expected = state_failure_expected(state), .got = ' ' } };
+    var failure: Result = .{ .failure = .{ .offset = offset, .expected = state_failure_expected(state), .got = "End of File" } };
 
     // OffsetRanges for Ast Blocks
     var start_rel: u64 = 0;
@@ -195,7 +199,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
     while (offset < input.len) {
         const c = input[offset];
 
-        failure = .{ .failure = .{ .offset = offset, .expected = state_failure_expected(state), .got = c } };
+        failure = .{ .failure = .{ .offset = offset, .expected = state_failure_expected(state), .got = &[1]u8{c} } };
 
         switch (state) {
             .not_started => {
@@ -450,12 +454,12 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
             .el_opening_tag_name => {
                 if (valid_param_name(c)) {
                     if (block_finished) {
-                        return failure;
+                        state = State.el_attribute_name;
                     } else {
                         end_offset = offset;
                     }
                 } else if (c == '/') {
-                    tag_name = input[start_offset .. end_offset + 1];
+                    el_tag_name = input[start_offset .. end_offset + 1];
                     start_el_tag = start_offset;
                     end_el_tag = end_offset + 1;
                     state = State.el_opening_immediate_closing;
@@ -471,14 +475,38 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
                 if (c == '>') {
                     state = State.not_started;
                     _ = ast_items.append(ab(start_el, offset + 1, .{ .element = .{
-                        .opening_tag = ab(start_el_tag, end_el_tag, tag_name),
-                        .closing_tag = null,
+                        .name = ab(start_el_tag, end_el_tag, el_tag_name),
                         .attributes = std.ArrayList(Attribute).init(alloc),
                         .children = std.ArrayList(Element).init(alloc),
                     } })) catch null;
                 } else if (!is_whitespace(c)) {
                     return failure;
                 }
+            },
+            .el_attribute_name => {
+                if (valid_relation_name(c)) {
+                    if (block_finished) {
+                        return failure;
+                    } else {
+                        end_offset = offset;
+                    }
+                } else if (c == '=') {
+                    el_attribute_name = input[start_offset .. end_offset + 1];
+                    state = State.el_attribute_equals;
+                } else if (is_whitespace(c)) {
+                    block_finished = true;
+                } else {
+                    return failure;
+                }
+            },
+            .el_attribute_equals => {},
+            .el_attribute_opening_quotes => {},
+            .el_attribute_value => {},
+            .el_attribute_closing_quotes => {},
+            .el_closing_lt => {},
+            .el_closing_forward_slash => {},
+            .el_closing_tag_name => {
+                // TODO handle error where tag names don't match
             },
         }
 
@@ -544,14 +572,13 @@ test "HTML Attributes" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    const attributes = std.ArrayList(Attribute).init(alloc);
-    // try attributes.append(ab(0, 0, .{ ab_s(0, 0, "class"), ab_s(0, 0, "") }));
-    // try attributes.append(ab(0, 0, .{ ab_s(0, 0, "standalone"), null }));
+    var attributes = std.ArrayList(Attribute).init(alloc);
+    try attributes.append(ab(0, 0, .{ ab_s(0, 0, "class"), ab_s(0, 0, "") }));
+    try attributes.append(ab(0, 0, .{ ab_s(0, 0, "standalone"), null }));
 
     var ast_items = std.ArrayList(AstItem).init(alloc);
     const element = .{
-        .opening_tag = ab_s(1, 4, "div"),
-        .closing_tag = null,
+        .name = ab_s(1, 4, "div"),
         .attributes = attributes,
         .children = std.ArrayList(Element).init(alloc),
     };
@@ -560,7 +587,6 @@ test "HTML Attributes" {
     const expected = Result{ .success = ast_items };
 
     const actual = parse(alloc, @embedFile("parser_examples/html_attributes.html"));
-    // const actual = parse(alloc, @embedFile("parser_examples/html_simplest.html"));
     print_result_error(actual);
     try testing.expectEqualDeep(expected, actual);
 }
