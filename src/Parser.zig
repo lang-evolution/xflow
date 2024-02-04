@@ -93,16 +93,15 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
 
     var block_finished = false;
 
+    var prev_state = State.not_started;
+
     while (offset < input.len) {
         const c = input[offset];
 
         switch (state) {
             .not_started => {
                 if (valid_relation_name(c)) {
-                    start_offset = offset;
-                    end_offset = offset;
                     state = State.head_name;
-                    block_finished = false;
                 } else if (!is_whitespace(c)) {
                     return .{ .failure = .{ offset, "Expected relation name" } };
                 }
@@ -127,10 +126,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
                 if (c == ')') {
                     state = State.head_closing_bracket;
                 } else if (valid_relation_name(c)) {
-                    start_offset = offset;
-                    end_offset = offset;
                     state = State.head_param_name;
-                    block_finished = false;
                 } else if (!is_whitespace(c)) {
                     return .{ .failure = .{ offset, "Expected param name" } };
                 }
@@ -153,10 +149,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
             },
             .head_param_colon => {
                 if (valid_param_name(c)) {
-                    start_offset = offset;
-                    end_offset = offset;
                     state = State.head_param_type;
-                    block_finished = false;
                 } else if (!is_whitespace(c)) {
                     return .{ .failure = .{ offset, "Expected param type" } };
                 }
@@ -198,10 +191,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
             },
             .head_minus => {
                 if (valid_relation_name(c)) {
-                    start_offset = offset;
-                    end_offset = offset;
                     state = State.clause_name;
-                    block_finished = false;
                 } else if (!is_whitespace(c)) {
                     return .{ .failure = .{ offset, "Expected '-'" } };
                 }
@@ -232,20 +222,14 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
                     state = State.clause_param_primary;
                 } else if (valid_relation_name(c)) {
                     clause_param_primary = false;
-                    start_offset = offset;
-                    end_offset = offset;
                     state = State.clause_param_name;
-                    block_finished = false;
                 } else if (!is_whitespace(c)) {
                     return .{ .failure = .{ offset, "Expected param name" } };
                 }
             },
             .clause_param_primary => {
                 if (valid_relation_name(c)) {
-                    start_offset = offset;
-                    end_offset = offset;
                     state = State.clause_param_name;
-                    block_finished = false;
                 } else if (!is_whitespace(c)) {
                     return .{ .failure = .{ offset, "Expected param name" } };
                 }
@@ -268,10 +252,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
             },
             .clause_param_colon => {
                 if (valid_param_name(c)) {
-                    start_offset = offset;
-                    end_offset = offset;
                     state = State.clause_param_type;
-                    block_finished = false;
                 } else if (!is_whitespace(c)) {
                     return .{ .failure = .{ offset, "Expected param type" } };
                 }
@@ -313,6 +294,13 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result(std.ArrayList(R
             },
             else => {},
         }
+
+        if (prev_state != state) {
+            start_offset = offset;
+            end_offset = offset;
+            block_finished = false;
+        }
+        prev_state = state;
 
         offset += 1;
     }
