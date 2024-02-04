@@ -163,6 +163,8 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
     var start_rel: u64 = 0;
     var start_head_name: u64 = 0;
     var end_head_name: u64 = 0;
+    var start_head_param_name: u64 = 0;
+    var end_head_param_name: u64 = 0;
 
     var start_el: u64 = 0;
     var start_el_tag: u64 = 0;
@@ -221,6 +223,8 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
                     }
                 } else if (c == ':') {
                     head_param_name = input[start_offset .. end_offset + 1];
+                    start_head_param_name = start_offset;
+                    end_head_param_name = end_offset + 1;
                     state = State.head_param_colon;
                 } else if (is_whitespace(c)) {
                     block_finished = true;
@@ -236,6 +240,15 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
                 }
             },
             .head_param_type => {
+                const start_head_param_type = start_offset;
+                const end_head_param_type = end_offset + 1;
+
+                const head_param_type = input[start_offset .. end_offset + 1];
+                const head_param = ab(start_head_param_name, end_head_param_type, .{
+                    ab(start_head_param_name, end_head_param_name, head_param_name),
+                    ab(start_head_param_type, end_head_param_type, head_param_type),
+                });
+
                 if (valid_param_name(c)) {
                     if (block_finished) {
                         return failure;
@@ -243,12 +256,10 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
                         end_offset = offset;
                     }
                 } else if (c == ')') {
-                    const head_param_type = input[start_offset .. end_offset + 1];
-                    _ = head_params.append(.{ .{ 0, 0 }, .{ .{ .{ 0, 0 }, head_param_name }, .{ .{ 0, 0 }, head_param_type } } }) catch null;
+                    _ = head_params.append(head_param) catch null;
                     state = State.head_closing_bracket;
                 } else if (c == ',') {
-                    const head_param_type = input[start_offset .. end_offset + 1];
-                    _ = head_params.append(.{ .{ 0, 0 }, .{ .{ .{ 0, 0 }, head_param_name }, .{ .{ 0, 0 }, head_param_type } } }) catch null;
+                    _ = head_params.append(head_param) catch null;
                     state = State.head_opening_bracket;
                 } else if (is_whitespace(c)) {
                     block_finished = true;
@@ -445,8 +456,8 @@ test "Relations" {
     var ast_items = std.ArrayList(AstItem).init(alloc);
 
     var head_params0 = std.ArrayList(HeadParam).init(alloc);
-    try head_params0.append(ab(0, 0, .{ ab_s(0, 0, "a"), ab_s(0, 0, "a123") }));
-    try head_params0.append(ab(0, 0, .{ ab_s(0, 0, "other"), ab_s(0, 0, "g22") }));
+    try head_params0.append(ab(2, 9, .{ ab_s(2, 3, "a"), ab_s(5, 9, "a123") }));
+    try head_params0.append(ab(11, 21, .{ ab_s(11, 16, "other"), ab_s(18, 21, "g22") }));
 
     var clauses0 = std.ArrayList(Clause).init(alloc);
     var clause_params0 = std.ArrayList(ClauseParam).init(alloc);
