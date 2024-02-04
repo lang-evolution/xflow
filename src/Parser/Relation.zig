@@ -276,6 +276,9 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Parser.Result(std.Arra
                 } else if (c == '.') {
                     state = State.not_started;
                     _ = relations.append(.{ .head_name = head_name, .head_params = head_params, .clauses = clauses }) catch null;
+                    clauses = std.ArrayList(Clause).init(alloc);
+                    head_params = std.ArrayList(HeadParam).init(alloc);
+                    clause_params = std.ArrayList(ClauseParam).init(alloc);
                 } else if (!ascii.isWhitespace(c)) {
                     return .{ .failure = .{ offset, "Expected '.' or a clause name" } };
                 }
@@ -348,26 +351,38 @@ test {
 
     var relations = std.ArrayList(Relation).init(alloc);
 
-    var head_params = std.ArrayList(HeadParam).init(alloc);
-    try head_params.append(.{ "a", "a123" });
-    try head_params.append(.{ "other", "g22" });
+    var head_params0 = std.ArrayList(HeadParam).init(alloc);
+    try head_params0.append(.{ "a", "a123" });
+    try head_params0.append(.{ "other", "g22" });
 
-    var clauses = std.ArrayList(Clause).init(alloc);
-    var clause_params = std.ArrayList(ClauseParam).init(alloc);
-    try clause_params.append(.{ true, "a", "b" });
-    try clause_params.append(.{ false, "gg", "f11" });
+    var clauses0 = std.ArrayList(Clause).init(alloc);
+    var clause_params0 = std.ArrayList(ClauseParam).init(alloc);
+    try clause_params0.append(.{ true, "a", "b" });
+    try clause_params0.append(.{ false, "gg", "f11" });
 
-    try clauses.append(.{ .name = "B", .params = clause_params });
+    try clauses0.append(.{ .name = "B", .params = clause_params0 });
+
+    var clauses1 = std.ArrayList(Clause).init(alloc);
+    var clause_params1 = std.ArrayList(ClauseParam).init(alloc);
+    try clause_params1.append(.{ false, "g", "g1" });
+
+    try clauses1.append(.{ .name = "C", .params = clause_params1 });
 
     try relations.append(.{
         .head_name = "A",
-        .head_params = head_params,
-        .clauses = clauses,
+        .head_params = head_params0,
+        .clauses = clauses0,
+    });
+
+    try relations.append(.{
+        .head_name = "G",
+        .head_params = std.ArrayList(HeadParam).init(alloc),
+        .clauses = clauses1,
     });
 
     const expected = Parser.Result(std.ArrayList(Relation)){ .success = relations };
 
-    const actual = parse(alloc, "A(a: a123, other :g22) :- B(@a: b, gg :f11).");
+    const actual = parse(alloc, "A(a: a123, other :g22) :- B(@a: b, gg :f11). G() :- C(g: g1).");
     Parser.print_result_error(std.ArrayList(Relation), actual);
     try testing.expectEqualDeep(expected, actual);
 }
