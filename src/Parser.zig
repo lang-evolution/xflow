@@ -47,9 +47,19 @@ pub fn rules_to_chomsky_normal_form(rules: []const Rule) []const Rule {
     return rules;
 }
 
-pub fn print_rules(rules: []const Rule) void {
+pub fn print_rules(comptime rules: []const Rule) void {
     for (rules) |rule| {
-        std.debug.print("RULE: '{s}'\n", .{rule[0]});
+        std.debug.print("\nRULE: '{s}'\n", .{rule[0]});
+        for (rule[1]) |param| {
+            switch (param) {
+                .terminal => |term| {
+                    std.debug.print("    terminal: '{}'\n", .{term});
+                },
+                .non_terminal => |non| {
+                    std.debug.print("    non_terminal: '{s}'\n", .{non});
+                },
+            }
+        }
     }
 }
 
