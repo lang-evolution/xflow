@@ -1,5 +1,6 @@
 const std = @import("std");
 const testing = std.testing;
+const Chomsky = @import("./Chomsky.zig");
 const Token = @import("./Token.zig");
 const V = Token.Variant;
 
@@ -21,7 +22,7 @@ fn struct_size(value: anytype) comptime_int {
     return @typeInfo(@TypeOf(value)).Struct.fields.len;
 }
 
-pub fn to_rules(comptime rules: anytype) []const Rule {
+pub fn to_rules(comptime rules: anytype) []Rule {
     const rule_count = struct_size(rules);
     var rules_result: [rule_count]Rule = undefined;
     var current_rule: u64 = 0;
@@ -43,11 +44,7 @@ pub fn to_rules(comptime rules: anytype) []const Rule {
     return &rules_result;
 }
 
-pub fn rules_to_chomsky_normal_form(rules: []const Rule) []const Rule {
-    return rules;
-}
-
-pub fn print_rules(comptime rules: []const Rule) void {
+pub fn print_rules(comptime rules: []Rule) void {
     for (rules) |rule| {
         std.debug.print("\nRULE: '{s}'\n", .{rule[0]});
         for (rule[1]) |param| {
@@ -65,20 +62,18 @@ pub fn print_rules(comptime rules: []const Rule) void {
 
 pub const Rule = struct {
     []const u8,
-    []const RuleParam,
+    []RuleParam,
 };
 
-pub const RULES: []const Rule = to_rules(.{
-    .{ "start", .{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", V.RIGHT_BRACE } },
-    .{ "attribute", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
-    .{ "attributes", .{"attribute"} },
-    .{ "attributes", .{ "attribute", V.COMMA, "attributes" } },
-});
-
-// Every all-uppercase token is also a terminal
-// IDENTIFIER = identifier
-
 test {
-    print_rules(RULES);
-    // try testing.expect(false);
+    const rules: []Rule = comptime to_rules(.{
+        .{ "start", .{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", V.RIGHT_BRACE } },
+        .{ "attribute", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
+        .{ "attributes", .{"attribute"} },
+        .{ "attributes", .{ "attribute", V.COMMA, "attributes" } },
+    });
+
+    const rules_chomsky = comptime Chomsky.convert(rules);
+
+    print_rules(rules_chomsky);
 }
