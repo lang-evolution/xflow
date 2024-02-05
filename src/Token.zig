@@ -1,6 +1,6 @@
 const Location = @import("./Location.zig");
 
-pub const Variant = union(enum) {
+pub const Variant = enum {
     AT,
     CLAUSE_IMPLIES,
     COLON,
@@ -11,6 +11,10 @@ pub const Variant = union(enum) {
     LEFT_BRACE,
     RIGHT_BRACE,
 };
+
+pub fn has_lexeme(variant: Variant) bool {
+    return variant == Variant.IDENTIFIER;
+}
 
 variant: Variant,
 lexeme: ?[]const u8, // only used for literals
