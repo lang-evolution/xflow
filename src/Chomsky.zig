@@ -18,15 +18,31 @@ fn push_rule(self: *Chomsky, rule: Rule) void {
 }
 
 fn eliminate_nonsolitary_terminals(comptime self: *Chomsky) void {
-    _ = self;
+    for (0..self.last_updated_rule) |rule_index| {
+        const rule = self.rules[rule_index];
+        const params = rule[1];
+        for (params, 0..) |param, param_index| {
+            switch (param) {
+                .terminal => |term| {
+                    const term_name = "ent_" ++ @tagName(term);
 
-    // var updated_rules: [MAX_RULE_COUNT]Rule = undefined;
-    // var last_updated_rule = 0;
-
-    // for (self.rules) |rule| {
-    // }
-
-    // self.rules = updated_rules[0..last_updated_rule];
+                    var has_rule = false;
+                    for (0..self.last_updated_rule) |rule_index0| {
+                        const rule0 = self.rules[rule_index0];
+                        if (std.mem.eql(u8, rule0[0], term_name)) {
+                            has_rule = false;
+                        }
+                    }
+                    if (!has_rule) {
+                        const new_params: []const RuleParam = &.{.{ .terminal = term }};
+                        self.push_rule(Rule{ term_name, @constCast(new_params) });
+                    }
+                    params[param_index] = .{ .non_terminal = term_name };
+                },
+                .non_terminal => {},
+            }
+        }
+    }
 }
 
 pub fn convert(comptime rules: []Rule) []Rule {
