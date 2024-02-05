@@ -182,7 +182,8 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
     var el_attributes = std.ArrayList(Attribute).init(alloc);
 
     // Html Parsing Stacks
-    var el_tag_name = std.ArrayList([]const u8).init(alloc);
+    var stack_el_tag_name = std.ArrayList([]const u8).init(alloc);
+    var stack_el_children = std.ArrayList(std.ArrayList(Element)).init(alloc);
 
     // var el_children = std.ArrayList(Element).init(alloc);
 
@@ -475,25 +476,29 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
             .el_opening_tag_name => {
                 if (valid_param_name(c)) {
                     if (block_finished) {
-                        _ = el_tag_name.append(input[start_offset .. end_offset + 1]) catch null;
+                        _ = stack_el_tag_name.append(input[start_offset .. end_offset + 1]) catch null;
+                        _ = stack_el_children.append(std.ArrayList(Element).init(alloc)) catch null;
+
                         start_el_tag = start_offset;
                         end_el_tag = end_offset + 1;
-                        std.debug.print("Opening: {s}\n", .{el_tag_name.getLast()});
+                        std.debug.print("Opening: {s}\n", .{stack_el_tag_name.getLast()});
 
                         state = State.el_attribute_name;
                     } else {
                         end_offset = offset;
                     }
                 } else if (c == '/') {
-                    _ = el_tag_name.append(input[start_offset .. end_offset + 1]) catch null;
+                    _ = stack_el_tag_name.append(input[start_offset .. end_offset + 1]) catch null;
+                    _ = stack_el_children.append(std.ArrayList(Element).init(alloc)) catch null;
                     start_el_tag = start_offset;
                     end_el_tag = end_offset + 1;
                     state = State.el_opening_immediate_closing;
                 } else if (c == '>') {
-                    _ = el_tag_name.append(input[start_offset .. end_offset + 1]) catch null;
+                    _ = stack_el_tag_name.append(input[start_offset .. end_offset + 1]) catch null;
+                    _ = stack_el_children.append(std.ArrayList(Element).init(alloc)) catch null;
                     start_el_tag = start_offset;
                     end_el_tag = end_offset + 1;
-                    std.debug.print("Opening: {s}\n", .{el_tag_name.getLast()});
+                    std.debug.print("Opening: {s}\n", .{stack_el_tag_name.getLast()});
 
                     state = State.el_children;
                 } else if (is_whitespace(c)) {
@@ -506,7 +511,7 @@ pub fn parse(alloc: std.mem.Allocator, input: []const u8) Result {
                 if (c == '>') {
                     state = State.not_started;
                     _ = ast_items.append(ab(start_el, offset + 1, .{ .element = .{
-                        .name = ab(start_el_tag, end_el_tag, el_tag_name.pop()),
+                        .name = ab(start_el_tag, end_el_tag, stack_el_tag_name.pop()),
                         .attributes = el_attributes,
                         .children = std.ArrayList(Element).init(alloc),
                     } })) catch null;
