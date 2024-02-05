@@ -28,12 +28,14 @@ pub fn append_token(self: *Scanner, variant: Token.Variant) void {
     _ = self.tokens.append(.{
         .variant = variant,
         .lexeme = null,
-        .offset_start = self.offset,
-        .offset_end = self.offset + 1,
-        .line_start = self.line,
-        .line_end = self.line,
-        .column_start = self.column,
-        .column_end = self.column + 1,
+        .location = .{
+            .offset_start = self.offset,
+            .offset_end = self.offset + 1,
+            .line_start = self.line,
+            .line_end = self.line,
+            .column_start = self.column,
+            .column_end = self.column + 1,
+        },
     }) catch null;
 }
 
@@ -78,22 +80,26 @@ test {
     try expected.append(.{
         .variant = Token.Variant.AT,
         .lexeme = null,
-        .offset_start = 0,
-        .offset_end = 1,
-        .line_start = 0,
-        .line_end = 0,
-        .column_start = 0,
-        .column_end = 1,
+        .location = .{
+            .offset_start = 0,
+            .offset_end = 1,
+            .line_start = 0,
+            .line_end = 0,
+            .column_start = 0,
+            .column_end = 1,
+        },
     });
     try expected.append(.{
         .variant = Token.Variant.EOF,
         .lexeme = null,
-        .offset_start = 1,
-        .offset_end = 2,
-        .line_start = 0,
-        .line_end = 0,
-        .column_start = 1,
-        .column_end = 2,
+        .location = .{
+            .offset_start = 1,
+            .offset_end = 2,
+            .line_start = 0,
+            .line_end = 0,
+            .column_start = 1,
+            .column_end = 2,
+        },
     });
 
     var scanner = Scanner.init(alloc, "@");

@@ -1,4 +1,4 @@
-// TODO make error handling that displays the source and position (like Rust's)
+const Location = @import("./Location.zig");
 
 pub const Variant = union(enum) {
     AT,
@@ -13,12 +13,4 @@ pub const Variant = union(enum) {
 
 variant: Variant,
 lexeme: ?[]const u8, // only used for literals
-
-offset_start: u64,
-offset_end: u64,
-
-line_start: u64,
-line_end: u64,
-
-column_start: u64,
-column_end: u64,
+location: Location,
