@@ -1,6 +1,6 @@
 const std = @import("std");
 const testing = std.testing;
-pub const scan = @import("./scan.zig");
+pub const Scanner = @import("./Scanner.zig");
 
 test {
     testing.refAllDecls(@This());
