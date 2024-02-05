@@ -2,6 +2,7 @@ const std = @import("std");
 const testing = std.testing;
 const Token = @import("./Token.zig");
 const LexicalError = @import("./LexicalError.zig");
+const Location = @import("./Location.zig");
 
 const Scanner = @This();
 
@@ -32,37 +33,42 @@ pub fn init(alloc: std.mem.Allocator, input: []const u8) Scanner {
     return scanner;
 }
 
+fn current_location(self: *Scanner) Location {
+    return .{
+        .offset_start = self.offset_start,
+        .offset_end = self.offset + 1,
+        .line_start = self.line,
+        .line_end = self.line,
+        .column_start = self.column_start,
+        .column_end = self.column + 1,
+    };
+}
+
 fn append_token(self: *Scanner, variant: Token.Variant) void {
     _ = self.tokens.append(.{
         .variant = variant,
         .lexeme = null,
-        .location = .{
-            .offset_start = self.offset_start,
-            .offset_end = self.offset + 1,
-            .line_start = self.line,
-            .line_end = self.line,
-            .column_start = self.column_start,
-            .column_end = self.column + 1,
-        },
+        .location = self.current_location(),
     }) catch null;
 }
 
 fn append_error(self: *Scanner, invalid_char: u8) void {
     _ = self.lexical_errors.append(.{
         .invalid_char = invalid_char,
-        .location = .{
-            .offset_start = self.offset_start,
-            .offset_end = self.offset + 1,
-            .line_start = self.line,
-            .line_end = self.line,
-            .column_start = self.column_start,
-            .column_end = self.column + 1,
-        },
+        .location = self.current_location(),
     }) catch null;
 }
 
+fn reached_end(self: *Scanner) bool {
+    return self.offset >= self.input.len;
+}
+
+fn reached_peek_end(self: *Scanner) bool {
+    return self.offset + 1 >= self.input.len;
+}
+
 fn advance_to_next_char(self: *Scanner) void {
-    const was_newline = self.input[self.offset] == '\n';
+    const was_newline = !self.reached_end() and self.input[self.offset] == '\n';
 
     self.offset += 1;
     self.column += 1;
@@ -74,7 +80,7 @@ fn advance_to_next_char(self: *Scanner) void {
 }
 
 fn match_next(self: *Scanner, char: u8) bool {
-    if (self.offset == self.input.len) {
+    if (self.reached_end()) {
         return false;
     } else if (self.input[self.offset + 1] == char) {
         self.advance_to_next_char();
@@ -82,6 +88,32 @@ fn match_next(self: *Scanner, char: u8) bool {
     } else {
         return false;
     }
+}
+
+pub fn valid_identifier_first_char(c: u8) bool {
+    return switch (c) {
+        '_', 'A'...'Z', 'a'...'z' => true,
+        else => false,
+    };
+}
+
+pub fn valid_identifier_tail_char(c: u8) bool {
+    return switch (c) {
+        '_', '0'...'9', 'A'...'Z', 'a'...'z' => true,
+        else => false,
+    };
+}
+
+fn identifier(self: *Scanner) void {
+    while (!self.reached_peek_end() and valid_identifier_tail_char(self.input[self.offset + 1])) {
+        self.advance_to_next_char();
+    }
+
+    _ = self.tokens.append(.{
+        .variant = Token.Variant.IDENTIFIER,
+        .lexeme = self.input[self.offset_start..self.offset + 1],
+        .location = self.current_location(),
+    }) catch null;
 }
 
 fn scan_token(self: *Scanner) void {
@@ -99,8 +131,14 @@ fn scan_token(self: *Scanner) void {
         '.' => self.append_token(Token.Variant.DOT),
         '(' => self.append_token(Token.Variant.LEFT_BRACE),
         ')' => self.append_token(Token.Variant.RIGHT_BRACE),
+        ',' => self.append_token(Token.Variant.COMMA),
+        ' ', '\r', '\t', '\n' => {},
         else => {
-            self.append_error(c);
+            if (valid_identifier_first_char(c)) {
+                self.identifier();
+            } else {
+                self.append_error(c);
+            }
         },
     }
 
@@ -108,7 +146,7 @@ fn scan_token(self: *Scanner) void {
 }
 
 fn scan(self: *Scanner) void {
-    while (self.offset < self.input.len) {
+    while (!self.reached_end()) {
         self.offset_start = self.offset;
         self.column_start = self.column;
 
@@ -117,7 +155,7 @@ fn scan(self: *Scanner) void {
 
     self.offset_start = self.offset;
     self.column_start = self.column;
-    
+
     self.append_token(Token.Variant.EOF);
 }
 
@@ -208,4 +246,72 @@ test "Token with length two" {
     });
 
     try testing.expectEqualDeep(expected, Scanner.init(alloc, ":-").tokens);
+}
+
+test "Identifier" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    var expected = std.ArrayList(Token).init(alloc);
+    try expected.append(.{
+        .variant = Token.Variant.IDENTIFIER,
+        .lexeme = "Valid22",
+        .location = .{
+            .offset_start = 0,
+            .offset_end = 7,
+            .line_start = 0,
+            .line_end = 0,
+            .column_start = 0,
+            .column_end = 7,
+        },
+    });
+    try expected.append(.{
+        .variant = Token.Variant.EOF,
+        .lexeme = null,
+        .location = .{
+            .offset_start = 7,
+            .offset_end = 8,
+            .line_start = 0,
+            .line_end = 0,
+            .column_start = 7,
+            .column_end = 8,
+        },
+    });
+
+    try testing.expectEqualDeep(expected, Scanner.init(alloc, "Valid22").tokens);
+}
+
+test "Identifier of only a single char" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    var expected = std.ArrayList(Token).init(alloc);
+    try expected.append(.{
+        .variant = Token.Variant.IDENTIFIER,
+        .lexeme = "V",
+        .location = .{
+            .offset_start = 0,
+            .offset_end = 1,
+            .line_start = 0,
+            .line_end = 0,
+            .column_start = 0,
+            .column_end = 1,
+        },
+    });
+    try expected.append(.{
+        .variant = Token.Variant.EOF,
+        .lexeme = null,
+        .location = .{
+            .offset_start = 1,
+            .offset_end = 2,
+            .line_start = 0,
+            .line_end = 0,
+            .column_start = 1,
+            .column_end = 2,
+        },
+    });
+
+    try testing.expectEqualDeep(expected, Scanner.init(alloc, "V").tokens);
 }

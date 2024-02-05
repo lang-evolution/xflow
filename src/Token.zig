@@ -4,9 +4,10 @@ pub const Variant = union(enum) {
     AT,
     CLAUSE_IMPLIES,
     COLON,
+    COMMA,
     DOT,
     EOF, // End of file
-    RELATION_NAME,
+    IDENTIFIER,
     LEFT_BRACE,
     RIGHT_BRACE,
 };
