@@ -1,12 +1,14 @@
 const std = @import("std");
 const testing = std.testing;
 const Token = @import("./Token.zig");
+const LexicalError = @import("./LexicalError.zig");
 
 const Scanner = @This();
 
 alloc: std.mem.Allocator,
 input: []const u8,
 tokens: std.ArrayList(Token),
+lexical_errors: std.ArrayList(LexicalError),
 offset: u64 = 0,
 line: u64 = 0,
 column: u64 = 0,
@@ -14,20 +16,39 @@ column: u64 = 0,
 start_offset: u64 = 0,
 
 pub fn init(alloc: std.mem.Allocator, input: []const u8) Scanner {
-    return Scanner{
+    var scanner = Scanner{
         .alloc = alloc,
         .input = input,
         .tokens = std.ArrayList(Token).init(alloc),
+        .lexical_errors = std.ArrayList(LexicalError).init(alloc),
         .offset = 0,
         .line = 0,
         .column = 0,
     };
+
+    scanner.scan();
+
+    return scanner;
 }
 
 pub fn append_token(self: *Scanner, variant: Token.Variant) void {
     _ = self.tokens.append(.{
         .variant = variant,
         .lexeme = null,
+        .location = .{
+            .offset_start = self.offset,
+            .offset_end = self.offset + 1,
+            .line_start = self.line,
+            .line_end = self.line,
+            .column_start = self.column,
+            .column_end = self.column + 1,
+        },
+    }) catch null;
+}
+
+pub fn append_error(self: *Scanner, invalid_char: u8) void {
+    _ = self.lexical_errors.append(.{
+        .invalid_char = invalid_char,
         .location = .{
             .offset_start = self.offset,
             .offset_end = self.offset + 1,
@@ -48,7 +69,9 @@ pub fn scan_token(self: *Scanner) void {
         '.' => self.append_token(Token.Variant.DOT),
         '(' => self.append_token(Token.Variant.LEFT_BRACE),
         ')' => self.append_token(Token.Variant.RIGHT_BRACE),
-        else => {},
+        else => {
+            self.append_error(c);
+        },
     }
 
     self.offset += 1;
@@ -60,18 +83,16 @@ pub fn scan_token(self: *Scanner) void {
     }
 }
 
-pub fn scan(self: *Scanner) std.ArrayList(Token) {
+pub fn scan(self: *Scanner) void {
     while (self.offset < self.input.len) {
         self.start_offset = self.offset;
         self.scan_token();
     }
 
     self.append_token(Token.Variant.EOF);
-
-    return self.tokens;
 }
 
-test {
+test "Correct Single Char Tokens" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     const alloc = arena.allocator();
     defer arena.deinit();
@@ -102,8 +123,26 @@ test {
         },
     });
 
-    var scanner = Scanner.init(alloc, "@");
+    try testing.expectEqualDeep(expected, Scanner.init(alloc, "@").tokens);
+}
 
-    const actual = scanner.scan();
-    try testing.expectEqualDeep(expected, actual);
+test "Invalid Char" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    var expected = std.ArrayList(LexicalError).init(alloc);
+    try expected.append(.{
+        .invalid_char = '%',
+        .location = .{
+            .offset_start = 0,
+            .offset_end = 1,
+            .line_start = 0,
+            .line_end = 0,
+            .column_start = 0,
+            .column_end = 1,
+        },
+    });
+
+    try testing.expectEqualDeep(expected, Scanner.init(alloc, "%").lexical_errors);
 }
