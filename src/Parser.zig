@@ -17,13 +17,17 @@ pub fn to_rule_param(comptime value: anytype) RuleParam {
     }
 }
 
+fn struct_size(value: anytype) comptime_int {
+    return @typeInfo(@TypeOf(value)).Struct.fields.len;
+}
+
 pub fn to_rules(comptime rules: anytype) []const Rule {
-    const rule_count = @sizeOf(@TypeOf(rules));
+    const rule_count = struct_size(rules);
     var rules_result: [rule_count]Rule = undefined;
     var current_rule: u64 = 0;
 
     for (rules) |rule| {
-        const param_count = @sizeOf(@TypeOf(rule[1]));
+        const param_count = struct_size(rule[1]);
         var params: [param_count]RuleParam = undefined;
         var current_param: u64 = 0;
 
@@ -54,11 +58,11 @@ pub const Rule = struct {
     []const RuleParam,
 };
 
-pub const RULES: []const Rule = to_rules(&.{
-    .{ "start", &.{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", V.RIGHT_BRACE } },
-    .{ "attribute", &.{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
-    .{ "attributes", &.{ "attribute" } },
-    .{ "attributes", &.{ "attribute", V.COMMA, "attributes" } },
+pub const RULES: []const Rule = to_rules(.{
+    .{ "start", .{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", V.RIGHT_BRACE } },
+    .{ "attribute", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
+    .{ "attributes", .{"attribute"} },
+    .{ "attributes", .{ "attribute", V.COMMA, "attributes" } },
 });
 
 // Every all-uppercase token is also a terminal
