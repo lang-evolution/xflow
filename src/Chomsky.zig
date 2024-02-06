@@ -47,6 +47,24 @@ fn eliminate_nonsolitary_terminals(comptime self: *Chomsky) void {
     }
 }
 
+
+fn eliminate_more_than_two(self: *Chomsky) void {
+
+    // var gen_index = 0;
+    
+    for (0..self.last_updated_rule) |rule_index| {
+        if (self.rules[rule_index]) |rule| {
+            const params = rule[1];
+            if (params.len > 2) {
+                self.rules[rule_index] = null;
+
+                
+            }
+        }
+    }
+}
+
+
 fn eliminate_unit(comptime self: *Chomsky) void {
     for (0..self.last_updated_rule) |rule_index| {
         if (self.rules[rule_index]) |rule| {
@@ -98,6 +116,7 @@ pub fn convert(comptime rules: []Rule) []Rule {
     }
 
     chomsky.eliminate_nonsolitary_terminals();
+    chomsky.eliminate_more_than_two();
     chomsky.eliminate_unit();
 
     return chomsky.convert_rules_from_options();
