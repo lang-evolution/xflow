@@ -46,7 +46,7 @@ pub fn to_rules(comptime rules: anytype) []Rule {
     return &rules_result;
 }
 
-pub fn print_rules(comptime rules: []Rule) void {
+pub fn print_rules(rules: []Rule) void {
     for (rules) |rule| {
         std.debug.print("\nRULE: '{s}'\n", .{rule.head});
         for (rule.params) |param| {
