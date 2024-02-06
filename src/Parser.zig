@@ -25,8 +25,8 @@ const Relation = LOC(struct {
 });
 
 const Attribute = LOC(struct {
-    LOC([]const u8),
-    LOC([]const u8),
+    name: LOC([]const u8),
+    ty: LOC([]const u8),
 });
 
 // const Output = struct {
@@ -55,17 +55,76 @@ const RULES: []Rule = Rule.to_rules(.{
     .{ "start", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
 });
 
-fn parse_inner(self: *Parser, comptime T: type) void {
-    _ = self;
-    _ = T;
+fn parse_rule(self: *Parser, comptime T: type, rule: Rule) !Result(T) {
+    var inner_offset = self.offset;
+
+    const typeInfo = @typeInfo(T);
+    const fields = typeInfo.Struct.fields;
+
+    const top_level_type = @typeInfo(fields[0].type).Pointer.child;
+
+    // comptime {
+    //     for (fields) |field| {
+    //         if (std.mem.eql(u8, field.name, "value")) {
+    //             const inner_typeInfo = @typeInfo(field.type).Pointer.child;
+    //             // const child_typeInfo = @typeInfo(inner_typeInfo);
+
+    //             @compileLog(inner_typeInfo);
+
+    //             // for (child_typeInfo.Struct.fields) |inner_field| {
+    //             //     if (std.mem.eql(u8, inner_field.name, "value")) {
+    //             //         @compileLog(@typeInfo(inner_field.type).Struct.fields);
+    //             //         // if (std.mem.eql(u8, inner_field.name, "type")) {
+    //             //         //     @compileLog(@typeInfo(inner_field.type));
+    //             //         // }
+    //             //     }
+    //             // }
+    //         }
+    //     }
+    // }
+
+    const output = .{
+        .value = try self.alloc.alloc(top_level_type, 1),
+        .location = undefined,
+    };
+
+    // @field(output, "value") = undefined;
+
+    // var lexemes: [typeInfo.Struct.fields.
+
+    while (self.tokens.items[inner_offset].variant != V.EOF and inner_offset < rule.params.len) {
+        const token = self.tokens.items[inner_offset];
+        const param = rule.params[inner_offset];
+
+        switch (param) {
+            .terminal => |variant| {
+                if (token.variant != variant) {
+                    // return;
+                } else {
+                    if (inner_offset + 1 == rule.params.len) {
+                        std.debug.print("asdf\n", .{});
+                    }
+                }
+            },
+            .non_terminal => |_| {},
+        }
+
+        inner_offset += 1;
+    }
+
+    if (self.tokens.items[inner_offset].variant == V.EOF or inner_offset == rule.params.len) {}
+
+    return .{ .success = output };
 }
 
-pub fn parse(comptime T: type, alloc: std.mem.Allocator, tokens: std.ArrayList(Token)) Result(T) {
+pub fn parse(comptime T: type, alloc: std.mem.Allocator, tokens: std.ArrayList(Token)) !Result(T) {
     var parser = Parser{ .tokens = tokens, .alloc = alloc };
 
-    parser.parse_inner(T);
+    const result = parser.parse_rule(T, RULES[0]);
 
-    return .{ .failure = .{ .expected = V.IDENTIFIER, .found = tokens.getLast() } };
+    return result;
+
+    // return .{ .failure = .{ .expected = V.IDENTIFIER, .found = tokens.getLast() } };
 }
 
 test {
@@ -100,6 +159,6 @@ test {
         .location = undefined,
     } };
 
-    const actual = parse(LOC([]Attribute), alloc, tokens);
+    const actual = try parse(LOC([]Attribute), alloc, tokens);
     try testing.expectEqualDeep(expected, actual);
 }
