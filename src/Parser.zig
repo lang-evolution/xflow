@@ -1,6 +1,6 @@
 const std = @import("std");
 const testing = std.testing;
-const Chomsky = @import("./Chomsky.zig");
+const NormalizeRules = @import("./NormalizeRules.zig");
 const Token = @import("./Token.zig");
 const V = Token.Variant;
 
@@ -73,7 +73,7 @@ test {
         .{ "attributes", .{ "attribute", V.COMMA, "attributes" } },
     });
 
-    const rules_chomsky = comptime Chomsky.convert(rules);
+    const rules_chomsky = comptime NormalizeRules.normalize(rules);
 
     print_rules(rules_chomsky);
 }

@@ -3,21 +3,21 @@ const Parser = @import("./Parser.zig");
 const Rule = Parser.Rule;
 const RuleParam = Parser.RuleParam;
 
-// https://en.wikipedia.org/wiki/Chomsky_normal_form
+// https://en.wikipedia.org/wiki/NormalizeRules_normal_form
 
 const MAX_RULE_COUNT = 1000;
 
 rules: [MAX_RULE_COUNT]?Rule = undefined,
 last_updated_rule: u64 = 0,
 
-const Chomsky = @This();
+const NormalizeRules = @This();
 
-fn push_rule(self: *Chomsky, rule: Rule) void {
+fn push_rule(self: *NormalizeRules, rule: Rule) void {
     self.rules[self.last_updated_rule] = rule;
     self.last_updated_rule += 1;
 }
 
-fn eliminate_nonsolitary_terminals(comptime self: *Chomsky) void {
+fn eliminate_nonsolitary_terminals(comptime self: *NormalizeRules) void {
     for (0..self.last_updated_rule) |rule_index| {
         if (self.rules[rule_index]) |rule| {
             const params = rule[1];
@@ -47,25 +47,28 @@ fn eliminate_nonsolitary_terminals(comptime self: *Chomsky) void {
     }
 }
 
-
-fn eliminate_more_than_two(self: *Chomsky) void {
+fn eliminate_more_than_two(self: *NormalizeRules) void {
 
     // var gen_index = 0;
-    
+
     for (0..self.last_updated_rule) |rule_index| {
         if (self.rules[rule_index]) |rule| {
+            const rule_non_terminal = rule[0];
             const params = rule[1];
             if (params.len > 2) {
-                self.rules[rule_index] = null;
+                const new_params: []const RuleParam = &.{ params[0], .{ .non_terminal = "A1" } };
+                self.push_rule(Rule{ rule_non_terminal, @constCast(new_params) });
+                // for (params) |param| {
+                //     // @compileLog(param);
+                // }
 
-                
+                self.rules[rule_index] = null;
             }
         }
     }
 }
 
-
-fn eliminate_unit(comptime self: *Chomsky) void {
+fn eliminate_unit(comptime self: *NormalizeRules) void {
     for (0..self.last_updated_rule) |rule_index| {
         if (self.rules[rule_index]) |rule| {
             const rule_non_terminal = rule[0];
@@ -92,7 +95,7 @@ fn eliminate_unit(comptime self: *Chomsky) void {
     }
 }
 
-pub fn convert_rules_from_options(comptime self: *Chomsky) []Rule {
+pub fn convert_rules_from_options(comptime self: *NormalizeRules) []Rule {
     var updated_rules: [MAX_RULE_COUNT]Rule = undefined;
     var updated_index = 0;
 
@@ -107,17 +110,17 @@ pub fn convert_rules_from_options(comptime self: *Chomsky) []Rule {
     return updated_rules[0..updated_index];
 }
 
-pub fn convert(comptime rules: []Rule) []Rule {
+pub fn normalize(comptime rules: []Rule) []Rule {
     @setEvalBranchQuota(2000000);
-    var chomsky = Chomsky{};
+    var normalize_rules = NormalizeRules{};
 
     for (rules) |rule| {
-        chomsky.push_rule(rule);
+        normalize_rules.push_rule(rule);
     }
 
-    chomsky.eliminate_nonsolitary_terminals();
-    chomsky.eliminate_more_than_two();
-    chomsky.eliminate_unit();
+    normalize_rules.eliminate_nonsolitary_terminals();
+    normalize_rules.eliminate_more_than_two();
+    normalize_rules.eliminate_unit();
 
-    return chomsky.convert_rules_from_options();
+    return normalize_rules.convert_rules_from_options();
 }
