@@ -12,6 +12,20 @@ pub const Variant = enum {
     RIGHT_BRACE,
 };
 
+fn stringify(variant: Variant) []const u8 {
+    return switch (variant) {
+        .AT => "@",
+        .CLAUSE_IMPLIES => ":-",
+        .COLON => ":",
+        .COMMA => ",",
+        .DOT => ".",
+        .EOF => "end of file",
+        .IDENTIFIER => "identifier",
+        .LEFT_BRACE => "(",
+        .RIGHT_BRACE => ")",
+    };
+}
+
 pub fn has_lexeme(variant: Variant) bool {
     return variant == Variant.IDENTIFIER;
 }
