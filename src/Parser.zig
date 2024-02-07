@@ -107,55 +107,47 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule) !Result(T) {
     const value = try self.alloc.create(value_type);
 
     var start_location: Location = Location.zero;
-    var inner_offset: usize = 0;
 
-    while (true) {
-        inline for (0..rule.params.len) |param_index| {
-            if (param_index == inner_offset) {
-                const token = self.tokens.items[inner_offset];
-                const param = rule.params[inner_offset];
-                const field = comptime fields[skip_empty_symbols(rule.params, param_index) orelse 0];
-                const field_name = comptime field.name;
+    inline for (0..rule.params.len) |inner_offset| {
+        const token = self.tokens.items[inner_offset];
+        const param = rule.params[inner_offset];
+        const field_name = comptime fields[skip_empty_symbols(rule.params, inner_offset) orelse 0].name;
 
-                if (inner_offset == 0) {
-                    start_location = token.location;
-                }
-
-                switch (param) {
-                    .terminal => |variant| {
-                        if (token.variant != variant) {
-                            return .{ .failure = .{ .expected = .{ .terminal = variant }, .found = token } };
-                        } else {
-                            if (Token.has_lexeme(variant)) {
-                                std.debug.print("term {s}\n", .{field_name});
-                                if (token.lexeme) |inner_lexeme| {
-                                    @field(value, field_name) = .{
-                                        .value = inner_lexeme,
-                                        .location = token.location,
-                                    };
-                                }
-                            }
-                        }
-                    },
-                    // .non_terminal => |non_terminal| {
-                    .non_terminal => |_| {
-                        std.debug.print("non-term {s}\n", .{field_name});
-                        // @compileLog("asdf", field_name);
-                        // @compileLog("non-term", field_name);
-                    },
-                }
-
-                if (inner_offset + 1 == rule.params.len) {
-                    self.offset = inner_offset;
-                    return .{ .success = .{
-                        .value = value.*,
-                        .location = Location.range(start_location, token.location),
-                    } };
-                }
-            }
+        if (inner_offset == 0) {
+            start_location = token.location;
         }
 
-        inner_offset += 1;
+        switch (param) {
+            .terminal => |variant| {
+                if (token.variant != variant) {
+                    return .{ .failure = .{ .expected = .{ .terminal = variant }, .found = token } };
+                } else {
+                    if (Token.has_lexeme(variant)) {
+                        std.debug.print("term {s}\n", .{field_name});
+                        if (token.lexeme) |inner_lexeme| {
+                            @field(value, field_name) = .{
+                                .value = inner_lexeme,
+                                .location = token.location,
+                            };
+                        }
+                    }
+                }
+            },
+            // .non_terminal => |non_terminal| {
+            .non_terminal => |_| {
+                std.debug.print("non-term {s}\n", .{field_name});
+                // @compileLog("asdf", field_name);
+                // @compileLog("non-term", field_name);
+            },
+        }
+
+        if (inner_offset + 1 == rule.params.len) {
+            self.offset = inner_offset;
+            return .{ .success = .{
+                .value = value.*,
+                .location = Location.range(start_location, token.location),
+            } };
+        }
     }
 
     // We can never run out of tokens because instead we hit the wrong token 'EOF'
