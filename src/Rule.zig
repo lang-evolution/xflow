@@ -1,17 +1,17 @@
 const std = @import("std");
 const Token = @import("./Token.zig");
 
-pub const RuleParam = union(enum) {
+pub const Symbol = union(enum) {
     terminal: Token.Variant,
     non_terminal: []const u8,
 };
 
 head: []const u8,
-params: []RuleParam,
+params: []Symbol,
 
 const Rule = @This();
 
-pub fn to_rule_param(comptime value: anytype) RuleParam {
+pub fn to_rule_param(comptime value: anytype) Symbol {
     const T = @TypeOf(value);
     if (T == Token.Variant) {
         return .{ .terminal = value };
@@ -31,7 +31,7 @@ pub fn to_rules(comptime rules: anytype) []Rule {
 
     for (rules) |rule| {
         const param_count = struct_size(rule[1]);
-        var params: [param_count]RuleParam = undefined;
+        var params: [param_count]Symbol = undefined;
         var current_param: u64 = 0;
 
         for (rule[1]) |param| {

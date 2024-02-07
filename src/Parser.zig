@@ -1,9 +1,11 @@
 const std = @import("std");
 const testing = std.testing;
+// TODO delete me 
 // const NormalizeRules = @import("./NormalizeRules.zig");
 const Token = @import("./Token.zig");
 const V = Token.Variant;
 const Rule = @import("./Rule.zig");
+const Symbol = Rule.Symbol;
 const Location = @import("./Location.zig");
 const mecha = @import("mecha");
 
@@ -30,17 +32,11 @@ const Attribute = LOC(struct {
     ty: LOC([]const u8),
 });
 
-// const Output = struct {
-//     non_terminal: []const u8,
-//     lexemes: std.ArrayList([]const u8),
-//     children: std.ArrayList(std.ArrayList(Output)),
-// };
-
 pub fn Result(comptime T: type) type {
     return union(enum) {
         success: T,
         failure: struct {
-            expected: V,
+            expected: Symbol,
             found: Token,
         },
     };
@@ -79,29 +75,15 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule) !Result(T) {
     const value_type = outer_fields[0].type;
     const fields = comptime field_names(value_type);
 
-    // // TODO move this to other function
-    // const value = switch (value_type_info) {
-    //     .Struct => |_| value_type{},
-    //     // TODO move this to other function
-    //     .Pointer => |pointer| try self.alloc.alloc(pointer.child, 1),
-    //     else => @compileError("Expected LOC of type struct or slice"),
-    // };
-
-    // const output = .{
-    //     .value = try self.alloc.create(value_type),
-    //     .location = undefined,
-    // };
-
     var value = try self.alloc.create(value_type);
 
-    // @field(output, "value") = undefined;
-
-    // var lexemes: [typeInfo.Struct.fields.
     var lexeme_index: u64 = 0;
 
     var start_location: Location = Location.zero;
 
-    while (self.tokens.items[inner_offset].variant != V.EOF and inner_offset < rule.params.len) {
+    // We can never run out of tokens because instead we hit the wrong token 'EOF'
+    // We can never run out of rules because if we finish all the rules we are done and successful
+    while (true) {
         const token = self.tokens.items[inner_offset];
         const param = rule.params[inner_offset];
 
@@ -112,7 +94,7 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule) !Result(T) {
         switch (param) {
             .terminal => |variant| {
                 if (token.variant != variant) {
-                    return .{ .failure = .{ .expected = variant, .found = token } };
+                    return .{ .failure = .{ .expected = .{ .terminal = variant }, .found = token } };
                 } else {
                     if (Token.has_lexeme(variant)) {
                         inline for (fields, 0..) |field_name, field_index| {
@@ -130,22 +112,20 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule) !Result(T) {
                         }
                         lexeme_index += 1;
                     }
-                    
-                    if (inner_offset + 1 == rule.params.len) {
-                        return .{ .success = .{
-                            .value = value.*,
-                            .location = Location.range(start_location, token.location),
-                        } };
-                    }
                 }
             },
             .non_terminal => |_| {},
         }
 
+        if (inner_offset + 1 == rule.params.len) {
+            return .{ .success = .{
+                .value = value.*,
+                .location = Location.range(start_location, token.location),
+            } };
+        }
+
         inner_offset += 1;
     }
-
-    return .{ .failure = .{ .expected = undefined, .found = undefined } };
 }
 
 pub fn parse(comptime T: type, alloc: std.mem.Allocator, tokens: std.ArrayList(Token)) !Result(T) {
@@ -158,7 +138,7 @@ pub fn parse(comptime T: type, alloc: std.mem.Allocator, tokens: std.ArrayList(T
     // return .{ .failure = .{ .expected = V.IDENTIFIER, .found = tokens.getLast() } };
 }
 
-test "Failed parsing" {
+test "Failed parsing - encountered wrong token" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     const alloc = arena.allocator();
     defer arena.deinit();
@@ -180,7 +160,7 @@ test "Failed parsing" {
         .location = undefined,
     });
 
-    const expected: Result(Attribute) = .{ .failure = .{ .expected = V.IDENTIFIER, .found = tokens.items[0] } };
+    const expected: Result(Attribute) = .{ .failure = .{ .expected = .{ .terminal = V.IDENTIFIER }, .found = tokens.items[0] } };
 
     const actual = try parse(Attribute, alloc, tokens);
     try testing.expectEqualDeep(expected, actual);

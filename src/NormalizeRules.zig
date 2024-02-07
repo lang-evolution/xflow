@@ -1,7 +1,7 @@
 const std = @import("std");
 const Parser = @import("./Parser.zig");
 const Rule = Parser.Rule;
-const RuleParam = Parser.RuleParam;
+const Symbol = Parser.Symbol;
 
 // https://en.wikipedia.org/wiki/NormalizeRules_normal_form
 
@@ -35,7 +35,7 @@ fn eliminate_nonsolitary_terminals(comptime self: *NormalizeRules) void {
                             }
                         }
                         if (!has_rule) {
-                            const new_params: []const RuleParam = &.{.{ .terminal = term }};
+                            const new_params: []const Symbol = &.{.{ .terminal = term }};
                             self.push_rule(Rule{ term_name, @constCast(new_params) });
                         }
                         params[param_index] = .{ .non_terminal = term_name };
@@ -56,7 +56,7 @@ fn eliminate_more_than_two(self: *NormalizeRules) void {
             const rule_non_terminal = rule[0];
             const params = rule[1];
             if (params.len > 2) {
-                const new_params: []const RuleParam = &.{ params[0], .{ .non_terminal = "A1" } };
+                const new_params: []const Symbol = &.{ params[0], .{ .non_terminal = "A1" } };
                 self.push_rule(Rule{ rule_non_terminal, @constCast(new_params) });
                 // for (params) |param| {
                 //     // @compileLog(param);
