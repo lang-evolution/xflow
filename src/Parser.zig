@@ -40,7 +40,7 @@ pub fn Result(comptime T: type) type {
     };
 }
 
-const RULES: []Rule = Rule.to_rules(.{
+const RULES0: []Rule = Rule.to_rules(.{
     // .{ "start", .{"relation"} },
     // .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", V.RIGHT_BRACE } },
     // .{ "attribute", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
@@ -48,6 +48,16 @@ const RULES: []Rule = Rule.to_rules(.{
     // .{ "attributes", .{ "attribute", V.COMMA, "attributes" } },
 
     .{ "start", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
+});
+
+const RelationSA = LOC(struct {
+    head_name: LOC([]const u8),
+    attribute: Attribute,
+});
+
+const RULES1: []Rule = Rule.to_rules(.{
+    .{ "start", .{ V.IDENTIFIER, V.LEFT_BRACE, "attribute", V.RIGHT_BRACE } },
+    .{ "attribute", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
 });
 
 fn field_names(comptime T: type) []const []const u8 {
@@ -126,10 +136,10 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule) !Result(T) {
     }
 }
 
-pub fn parse(comptime T: type, alloc: std.mem.Allocator, tokens: std.ArrayList(Token)) !Result(T) {
+pub fn parse(comptime T: type, comptime rules: []const Rule, alloc: std.mem.Allocator, tokens: std.ArrayList(Token)) !Result(T) {
     var parser = Parser{ .tokens = tokens, .alloc = alloc };
 
-    const result = parser.parse_rule(T, RULES[0]);
+    const result = parser.parse_rule(T, rules[0]);
 
     return result;
 
@@ -160,7 +170,7 @@ test "Failed parsing - encountered wrong token" {
 
     const expected: Result(Attribute) = .{ .failure = .{ .expected = .{ .terminal = V.IDENTIFIER }, .found = tokens.items[0] } };
 
-    const actual = try parse(Attribute, alloc, tokens);
+    const actual = try parse(Attribute, RULES0, alloc, tokens);
     try testing.expectEqualDeep(expected, actual);
 }
 
@@ -200,6 +210,68 @@ test "Successful parsing" {
 
     const expected: Result(Attribute) = .{ .success = attribute };
 
-    const actual = try parse(Attribute, alloc, tokens);
+    const actual = try parse(Attribute, RULES0, alloc, tokens);
+    try testing.expectEqualDeep(expected, actual);
+}
+
+test "Relation Single Attribute" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    var tokens = std.ArrayList(Token).init(alloc);
+
+    // RelationSingleAtt
+    try tokens.append(.{
+        .variant = V.IDENTIFIER,
+        .lexeme = "rel0",
+        .location = Location.zero,
+    });
+    try tokens.append(.{
+        .variant = V.LEFT_BRACE,
+        .location = Location.zero,
+    });
+
+    // Attribute
+    try tokens.append(.{
+        .variant = V.IDENTIFIER,
+        .lexeme = "attr_name",
+        .location = Location.zero,
+    });
+    try tokens.append(.{
+        .variant = V.COLON,
+        .location = Location.zero,
+    });
+    try tokens.append(.{
+        .variant = V.IDENTIFIER,
+        .lexeme = "attr_type",
+        .location = Location.zero,
+    });
+
+    // RelationSingleAtt continued
+    try tokens.append(.{
+        .variant = V.RIGHT_BRACE,
+        .location = Location.zero,
+    });
+    try tokens.append(.{
+        .variant = V.EOF,
+        .location = Location.zero,
+    });
+
+    const relation_single_attr = RelationSA{
+        .value = .{
+            .head_name = .{ .value = "rel0" },
+            .attribute = Attribute{
+                .value = .{
+                    .name = .{ .value = "attr_name" },
+                    .ty = .{ .value = "attr_type" },
+                },
+            },
+        },
+    };
+
+    const expected: Result(RelationSA) = .{ .success = relation_single_attr };
+
+    const actual = try parse(RelationSA, RULES0, alloc, tokens);
     try testing.expectEqualDeep(expected, actual);
 }

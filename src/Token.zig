@@ -31,5 +31,5 @@ pub fn has_lexeme(variant: Variant) bool {
 }
 
 variant: Variant,
-lexeme: ?[]const u8, // only used for literals
+lexeme: ?[]const u8 = null, // only used for literals
 location: Location,
