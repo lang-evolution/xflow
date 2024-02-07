@@ -7,7 +7,9 @@ line_end: u64,
 column_start: u64,
 column_end: u64,
 
-pub const zero: @This() = .{
+const Location = @This();
+
+pub const zero: Location = .{
     .offset_start = 0,
     .offset_end = 0,
     .line_start = 0,
@@ -15,3 +17,14 @@ pub const zero: @This() = .{
     .column_start = 0,
     .column_end = 0,
 };
+
+pub fn range(start: Location, end: Location) Location {
+    return .{
+        .offset_start = start.offset_start,
+        .offset_end = end.offset_end,
+        .line_start = start.line_start,
+        .line_end = end.line_end,
+        .column_start = start.column_start,
+        .column_end = end.column_end,
+    };
+}

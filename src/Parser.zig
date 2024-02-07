@@ -123,7 +123,6 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule) !Result(T) {
                                 }
 
                                 @field(value, field_name) = .{
-                                    // output.value[lexeme_index] = .{
                                     .value = lexeme,
                                     .location = token.location,
                                 };
@@ -135,7 +134,7 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule) !Result(T) {
                     if (inner_offset + 1 == rule.params.len) {
                         return .{ .success = .{
                             .value = value.*,
-                            .location = Location.zero,
+                            .location = Location.range(start_location, token.location),
                         } };
                     }
                 }
