@@ -5,6 +5,7 @@ const Token = @import("./Token.zig");
 const V = Token.Variant;
 const Rule = @import("./Rule.zig");
 const Location = @import("./Location.zig");
+const mecha = @import("mecha");
 
 alloc: std.mem.Allocator,
 tokens: std.ArrayList(Token),
@@ -14,8 +15,8 @@ const Parser = @This();
 
 pub fn LOC(comptime T: type) type {
     return struct {
-        value: T = undefined,
-        location: Location = undefined,
+        value: T,
+        location: Location = Location.zero,
     };
 }
 
@@ -25,8 +26,8 @@ const Relation = LOC(struct {
 });
 
 const Attribute = LOC(struct {
-    name: LOC([]const u8) = .{ .value = "", .location = undefined },
-    ty: LOC([]const u8) = .{ .value = "", .location = undefined },
+    name: LOC([]const u8),
+    ty: LOC([]const u8),
 });
 
 // const Output = struct {
@@ -55,6 +56,20 @@ const RULES: []Rule = Rule.to_rules(.{
     .{ "start", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
 });
 
+fn field_names(comptime T: type) []const []const u8 {
+    const value_type_info = @typeInfo(T);
+    const fields = comptime value_type_info.Struct.fields;
+
+    var names: [fields.len][]const u8 = undefined;
+    comptime {
+        for (fields, 0..) |field, field_index| {
+            names[field_index] = field.name;
+        }
+    }
+
+    return &names;
+}
+
 fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule) !Result(T) {
     var inner_offset = self.offset;
 
@@ -62,8 +77,7 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule) !Result(T) {
     const outer_fields = typeInfo.Struct.fields;
 
     const value_type = outer_fields[0].type;
-    const value_type_info = @typeInfo(value_type);
-    const fields= comptime value_type_info.Struct.fields;
+    const fields = comptime field_names(value_type);
 
     // // TODO move this to other function
     // const value = switch (value_type_info) {
@@ -73,19 +87,27 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule) !Result(T) {
     //     else => @compileError("Expected LOC of type struct or slice"),
     // };
 
-    const output = .{
-        .value = value_type{},
-        .location = undefined,
-    };
+    // const output = .{
+    //     .value = try self.alloc.create(value_type),
+    //     .location = undefined,
+    // };
+
+    var value = try self.alloc.create(value_type);
 
     // @field(output, "value") = undefined;
 
     // var lexemes: [typeInfo.Struct.fields.
-    var lexeme_index: u64 = comptime 0;
+    var lexeme_index: u64 = 0;
+
+    var start_location: Location = Location.zero;
 
     while (self.tokens.items[inner_offset].variant != V.EOF and inner_offset < rule.params.len) {
         const token = self.tokens.items[inner_offset];
         const param = rule.params[inner_offset];
+
+        if (inner_offset == 0) {
+            start_location = token.location;
+        }
 
         switch (param) {
             .terminal => |variant| {
@@ -93,16 +115,28 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule) !Result(T) {
                     return .{ .failure = .{ .expected = variant, .found = token } };
                 } else {
                     if (Token.has_lexeme(variant)) {
-                        const field_name = fields[lexeme_index].name;
-                        @field(output, field_name) = .{
-                            .value = token.lexeme,
-                            .location =undefined,
-                        };
+                        inline for (fields, 0..) |field_name, field_index| {
+                            if (field_index == lexeme_index) {
+                                var lexeme: []const u8 = "";
+                                if (token.lexeme) |inner_lexeme| {
+                                    lexeme = inner_lexeme;
+                                }
+
+                                @field(value, field_name) = .{
+                                    // output.value[lexeme_index] = .{
+                                    .value = lexeme,
+                                    .location = token.location,
+                                };
+                            }
+                        }
                         lexeme_index += 1;
                     }
+                    
                     if (inner_offset + 1 == rule.params.len) {
-
-                        return .{ .success = output };
+                        return .{ .success = .{
+                            .value = value.*,
+                            .location = Location.zero,
+                        } };
                     }
                 }
             },
@@ -112,7 +146,7 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule) !Result(T) {
         inner_offset += 1;
     }
 
-    return .{ .success = output };
+    return .{ .failure = .{ .expected = undefined, .found = undefined } };
 }
 
 pub fn parse(comptime T: type, alloc: std.mem.Allocator, tokens: std.ArrayList(Token)) !Result(T) {
@@ -162,30 +196,29 @@ test "Successful parsing" {
     try tokens.append(.{
         .variant = V.IDENTIFIER,
         .lexeme = "hello",
-        .location = undefined,
+        .location = Location.zero,
     });
     try tokens.append(.{
         .variant = V.COLON,
         .lexeme = null,
-        .location = undefined,
+        .location = Location.zero,
     });
     try tokens.append(.{
         .variant = V.IDENTIFIER,
         .lexeme = "dude",
-        .location = undefined,
+        .location = Location.zero,
     });
     try tokens.append(.{
         .variant = V.EOF,
         .lexeme = null,
-        .location = undefined,
+        .location = Location.zero,
     });
 
     const attribute = Attribute{
         .value = .{
-            .name = .{ .value = "hello", .location = undefined },
-            .ty = .{ .value = "dude", .location = undefined },
+            .name = .{ .value = "hello" },
+            .ty = .{ .value = "dude" },
         },
-        .location = undefined,
     };
 
     const expected: Result(Attribute) = .{ .success = attribute };
