@@ -14,8 +14,8 @@ const Parser = @This();
 
 pub fn LOC(comptime T: type) type {
     return struct {
-        value: T,
-        location: Location,
+        value: T = undefined,
+        location: Location = undefined,
     };
 }
 
@@ -25,8 +25,8 @@ const Relation = LOC(struct {
 });
 
 const Attribute = LOC(struct {
-    name: LOC([]const u8),
-    ty: LOC([]const u8),
+    name: LOC([]const u8) = .{ .value = "", .location = undefined },
+    ty: LOC([]const u8) = .{ .value = "", .location = undefined },
 });
 
 // const Output = struct {
@@ -61,30 +61,19 @@ fn parse_rule(self: *Parser, comptime T: type, rule: Rule) !Result(T) {
     const typeInfo = @typeInfo(T);
     const fields = typeInfo.Struct.fields;
 
-    const top_level_type = @typeInfo(fields[0].type).Pointer.child;
+    const value_type = fields[0].type;
+    const value_type_info = @typeInfo(value_type);
 
-    // comptime {
-    //     for (fields) |field| {
-    //         if (std.mem.eql(u8, field.name, "value")) {
-    //             const inner_typeInfo = @typeInfo(field.type).Pointer.child;
-    //             // const child_typeInfo = @typeInfo(inner_typeInfo);
-
-    //             @compileLog(inner_typeInfo);
-
-    //             // for (child_typeInfo.Struct.fields) |inner_field| {
-    //             //     if (std.mem.eql(u8, inner_field.name, "value")) {
-    //             //         @compileLog(@typeInfo(inner_field.type).Struct.fields);
-    //             //         // if (std.mem.eql(u8, inner_field.name, "type")) {
-    //             //         //     @compileLog(@typeInfo(inner_field.type));
-    //             //         // }
-    //             //     }
-    //             // }
-    //         }
-    //     }
-    // }
+    // TODO move this to other function
+    const value = switch (value_type_info) {
+        .Struct => |_| value_type{},
+        // TODO move this to other function
+        .Pointer => |pointer| try self.alloc.alloc(pointer.child, 1),
+        else => @compileError("Expected LOC of type struct or slice"),
+    };
 
     const output = .{
-        .value = try self.alloc.alloc(top_level_type, 1),
+        .value = value,
         .location = undefined,
     };
 
@@ -99,7 +88,7 @@ fn parse_rule(self: *Parser, comptime T: type, rule: Rule) !Result(T) {
         switch (param) {
             .terminal => |variant| {
                 if (token.variant != variant) {
-                    // return;
+                    return .{ .failure = .{ .expected = variant, .found = token } };
                 } else {
                     if (inner_offset + 1 == rule.params.len) {
                         std.debug.print("asdf\n", .{});
@@ -111,8 +100,6 @@ fn parse_rule(self: *Parser, comptime T: type, rule: Rule) !Result(T) {
 
         inner_offset += 1;
     }
-
-    if (self.tokens.items[inner_offset].variant == V.EOF or inner_offset == rule.params.len) {}
 
     return .{ .success = output };
 }
@@ -127,7 +114,35 @@ pub fn parse(comptime T: type, alloc: std.mem.Allocator, tokens: std.ArrayList(T
     // return .{ .failure = .{ .expected = V.IDENTIFIER, .found = tokens.getLast() } };
 }
 
-test {
+test "Failed parsing" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    var tokens = std.ArrayList(Token).init(alloc);
+    try tokens.append(.{
+        .variant = V.COLON,
+        .lexeme = null,
+        .location = undefined,
+    });
+    try tokens.append(.{
+        .variant = V.IDENTIFIER,
+        .lexeme = "dude",
+        .location = undefined,
+    });
+    try tokens.append(.{
+        .variant = V.EOF,
+        .lexeme = null,
+        .location = undefined,
+    });
+
+    const expected: Result(Attribute) = .{ .failure = .{ .expected = V.IDENTIFIER, .found = tokens.items[0] } };
+
+    const actual = try parse(Attribute, alloc, tokens);
+    try testing.expectEqualDeep(expected, actual);
+}
+
+test "Successful parsing" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     const alloc = arena.allocator();
     defer arena.deinit();
@@ -154,11 +169,10 @@ test {
         .location = undefined,
     });
 
-    const expected: Result(LOC([]Attribute)) = .{ .success = .{
-        .value = &.{},
-        .location = undefined,
-    } };
+    const attribute = Attribute{};
 
-    const actual = try parse(LOC([]Attribute), alloc, tokens);
+    const expected: Result(Attribute) = .{ .success = attribute };
+
+    const actual = try parse(Attribute, alloc, tokens);
     try testing.expectEqualDeep(expected, actual);
 }
