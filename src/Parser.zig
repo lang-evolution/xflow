@@ -1,7 +1,5 @@
 const std = @import("std");
 const testing = std.testing;
-// TODO delete me 
-// const NormalizeRules = @import("./NormalizeRules.zig");
 const Token = @import("./Token.zig");
 const V = Token.Variant;
 const Rule = @import("./Rule.zig");
