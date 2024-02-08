@@ -127,8 +127,6 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rul
                 const field = comptime fields[skip_empty_symbols(rule.params, param_index) orelse 0];
                 const field_name = comptime field.name;
                 const field_type = comptime field.type;
-                
-                std.debug.print("{s} - {} - {}\n", .{ rule.head, param_index, token.variant });
 
                 if (inner_offset == 0) {
                     start_location = token.location;
@@ -137,15 +135,12 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rul
                 switch (param) {
                     .terminal => |variant| {
                         if (token.variant != variant) {
-                            std.debug.print("fail {} - {}\n", .{ token.variant, variant });
                             return .{ .failure = .{ .expected = &.{.{ .terminal = variant }}, .found = token } };
                         } else {
                             if (Token.has_lexeme(variant)) {
                                 if (token.lexeme) |inner_lexeme| {
                                     // to prevent compile time error of loop indices we would never actually run
-
                                     if (field_type == LOC([]const u8)) {
-                                        std.debug.print("term {s} - {}\n", .{ field_name, field_type });
                                         @field(value, field_name) = .{
                                             .value = inner_lexeme,
                                             .location = token.location,
@@ -155,24 +150,18 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rul
                             }
                         }
                     },
-                    // .non_terminal => |non_terminal| {
                     .non_terminal => |non_terminal| {
                         if (comptime find_rule(rules, non_terminal)) |inner_rule| {
                             const inner_value = try self.parse_rule(field_type, inner_rule, rules);
 
                             switch (inner_value) {
                                 .success => |result| {
-                                    std.debug.print("non-term {s}\n", .{field_name});
-                                    std.debug.print("val {any}\n", .{inner_value});
                                     @field(value, field_name) = result;
                                 },
                                 .failure => |fail| {
-                                    _ = fail;
-                                    // return .{ .failure = fail };
+                                    return .{ .failure = .{ .expected = fail.expected, .found = fail.found } };
                                 },
                             }
-                            // @compileLog("asdf", field_name);
-                            // @compileLog("non-term", field_name);
                         }
                     },
                 }
@@ -201,8 +190,6 @@ pub fn parse(comptime T: type, comptime rules: []const Rule, alloc: std.mem.Allo
     const result = parser.parse_rule(T, rules[0], rules);
 
     return result;
-
-    // return .{ .failure = .{ .expected = V.IDENTIFIER, .found = tokens.getLast() } };
 }
 
 // test "Failed parsing - encountered wrong token" {
