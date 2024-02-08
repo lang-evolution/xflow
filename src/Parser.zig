@@ -6,6 +6,7 @@ const Rule = @import("./Rule.zig");
 const Symbol = Rule.Symbol;
 const Location = @import("./Location.zig");
 const mecha = @import("mecha");
+const AtomicOrder = @import("std").builtin.AtomicOrder;
 
 alloc: std.mem.Allocator,
 tokens: std.ArrayList(Token),
@@ -53,6 +54,17 @@ const RULES0: []Rule = Rule.to_rules(.{
 const RelationSA = LOC(struct {
     head_name: LOC([]const u8),
     attribute: Attribute,
+});
+
+const RelationComplex = LOC(struct {
+    head_name: LOC([]const u8),
+    attribute: ?*AttributeComplex,
+});
+
+const AttributeComplex = LOC(struct {
+    name: LOC([]const u8),
+    ty: LOC([]const u8),
+    next_attribute: ?*AttributeComplex = null,
 });
 
 const RULES1: []Rule = Rule.to_rules(.{
@@ -116,26 +128,43 @@ fn find_rule(rules: []const Rule, name: []const u8) ?Rule {
 }
 
 fn loc_inner_value_type(comptime T: type) type {
-    return @typeInfo(T).Struct.fields[0].type;
+    switch (@typeInfo(T)) {
+        .Struct => |str| {
+            return str.fields[0].type;
+        },
+        // .Optional => |op| {
+        //     const child = @typeInfo(op.child).Pointer.child;
+        //     return loc_inner_value_type(child);
+        //     // return op.child;
+        // },
+        else => @compileError("loc_inner_value_type does not support non struct types"),
+    }
+}
+
+fn is_op_pointer(comptime T: type) bool {
+    switch (@typeInfo(T)) {
+        .Struct => return false,
+        .Optional => return true,
+        else => unreachable,
+    }
+}
+
+fn op_pointer_inner(comptime T: type) type {
+    switch (@typeInfo(T)) {
+        .Optional => |op| {
+            const child = @typeInfo(op.child).Pointer.child;
+            return loc_inner_value_type(child);
+        },
+        else => @compileError("op_pointer_inner requires an optional pointer"),
+    }
 }
 
 fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rules: []const Rule) !Result(T) {
     const value_type = loc_inner_value_type(T);
 
-    // @compileLog(value_type);
-
     const value_type_info = @typeInfo(value_type);
 
-    const fields = switch (value_type_info) {
-        .Struct => |str| str.fields,
-        .Pointer => |ptr| @typeInfo(loc_inner_value_type(ptr.child)).Struct.fields,
-        else => unreachable,
-    };
-
-    switch (value_type_info) {
-        .Pointer => |ptr| @compileLog(loc_inner_value_type(ptr.child)),
-        else => {},
-    }
+    const fields = value_type_info.Struct.fields;
 
     var value = try self.alloc.create(value_type);
 
@@ -158,6 +187,7 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rul
                 switch (param) {
                     .terminal => |variant| {
                         if (token.variant != variant) {
+                            std.debug.print("{} - {}\n", .{token.variant, variant});
                             return .{ .failure = .{ .expected = &.{.{ .terminal = variant }}, .found = token } };
                         } else {
                             if (Token.has_lexeme(variant)) {
@@ -177,7 +207,7 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rul
                         if (comptime find_rule(rules, non_terminal)) |inner_rule| {
                             const original_offset = self.offset;
 
-                            if (rule.params.len == 1) {
+                            if (comptime rule.params.len == 1) {
                                 const inner_value = try self.parse_rule(LOC(value_type), inner_rule, rules);
                                 switch (inner_value) {
                                     .success => |result| {
@@ -189,16 +219,31 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rul
                                     },
                                 }
                             } else {
-                                const inner_value = try self.parse_rule(field_type, inner_rule, rules);
+                                if (comptime is_op_pointer(field_type)) {
+                                    const inner_value = try self.parse_rule(LOC(op_pointer_inner(field_type)), inner_rule, rules);
 
-                                switch (inner_value) {
-                                    .success => |result| {
-                                        @field(value, field_name) = result;
-                                    },
-                                    .failure => |fail| {
-                                        self.offset = original_offset;
-                                        return .{ .failure = .{ .expected = fail.expected, .found = fail.found } };
-                                    },
+                                    switch (inner_value) {
+                                        .success => |result| {
+                                            @field(value, field_name) = @constCast(&result);
+                                        },
+                                        .failure => |fail| {
+                                            self.offset = original_offset;
+                                            return .{ .failure = .{ .expected = fail.expected, .found = fail.found } };
+                                        },
+                                    }
+
+                                } else {
+                                    const inner_value = try self.parse_rule(field_type, inner_rule, rules);
+
+                                    switch (inner_value) {
+                                        .success => |result| {
+                                            @field(value, field_name) = result;
+                                        },
+                                        .failure => |fail| {
+                                            self.offset = original_offset;
+                                            return .{ .failure = .{ .expected = fail.expected, .found = fail.found } };
+                                        },
+                                    }
                                 }
                             }
                         }
@@ -206,10 +251,9 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rul
                 }
 
                 if (inner_offset + 1 >= rule.params.len) {
-                    return .{ .success = .{
-                        .value = value.*,
-                        .location = Location.range(start_location, token.location),
-                    } };
+                    const range = Location.range(start_location, token.location);
+
+                    return .{ .success = .{ .value = value.*, .location = range } };
                 }
             }
         }
@@ -361,30 +405,31 @@ test "Relation Complex" {
     try tokens.append(.{ .variant = V.RIGHT_BRACE });
     try tokens.append(.{ .variant = V.EOF });
 
-    const relation_single_attr = Relation{
+    const attribute0 = &AttributeComplex{
         .value = .{
-            .head_name = .{ .value = "rel0" },
-            .head_attributes = .{
-                .value = &.{
-                    Attribute{
-                        .value = .{
-                            .name = .{ .value = "attr0_name" },
-                            .ty = .{ .value = "attr0_type" },
-                        },
-                    },
-                    Attribute{
-                        .value = .{
-                            .name = .{ .value = "attr1_name" },
-                            .ty = .{ .value = "attr1_type" },
-                        },
-                    },
-                },
-            },
+            .name = .{ .value = "attr1_name" },
+            .ty = .{ .value = "attr1_type" },
+            .next_attribute = null,
         },
     };
 
-    const expected: Result(Relation) = .{ .success = relation_single_attr };
+    const attribute1 = &AttributeComplex{
+        .value = .{
+            .name = .{ .value = "attr0_name" },
+            .ty = .{ .value = "attr0_type" },
+            .next_attribute = @constCast(attribute0),
+        },
+    };
 
-    const actual = try parse(Relation, RULES2, alloc, tokens);
+    const relation_single_attr = RelationComplex{
+        .value = .{
+            .head_name = .{ .value = "rel0" },
+            .attribute = @constCast(attribute1),
+        },
+    };
+
+    const expected: Result(RelationComplex) = .{ .success = relation_single_attr };
+
+    const actual = try parse(RelationComplex, RULES2, alloc, tokens);
     try testing.expectEqualDeep(expected, actual);
 }
