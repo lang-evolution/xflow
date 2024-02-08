@@ -31,13 +31,15 @@ const Attribute = LOC(struct {
     ty: LOC([]const u8),
 });
 
+pub const Failure = struct {
+    expected: []const Symbol,
+    found: Token,
+};
+
 pub fn Result(comptime T: type) type {
     return union(enum) {
         success: T,
-        failure: struct {
-            expected: []const Symbol,
-            found: Token,
-        },
+        failure: Failure,
     };
 }
 
@@ -117,14 +119,18 @@ fn skip_empty_symbols(comptime params: []Symbol, comptime index: usize) ?usize {
     }
 }
 
-fn find_rule(rules: []const Rule, name: []const u8) ?Rule {
+fn find_rules(rules: []const Rule, name: []const u8) []const Rule {
+    var matching_rules: [rules.len]Rule = undefined;
+    var matching_rule_index = 0;
+
     for (rules) |rule| {
         if (std.mem.eql(u8, rule.head, name)) {
-            return rule;
+            matching_rules[matching_rule_index] = rule;
+            matching_rule_index += 1;
         }
     }
 
-    return null;
+    return matching_rules[0..matching_rule_index];
 }
 
 fn loc_inner_value_type(comptime T: type) type {
@@ -187,7 +193,7 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rul
                 switch (param) {
                     .terminal => |variant| {
                         if (token.variant != variant) {
-                            std.debug.print("{} - {}\n", .{token.variant, variant});
+                            std.debug.print("{} - {}\n", .{ token.variant, variant });
                             return .{ .failure = .{ .expected = &.{.{ .terminal = variant }}, .found = token } };
                         } else {
                             if (Token.has_lexeme(variant)) {
@@ -204,47 +210,60 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rul
                         }
                     },
                     .non_terminal => |non_terminal| {
-                        if (comptime find_rule(rules, non_terminal)) |inner_rule| {
-                            const original_offset = self.offset;
+                        if (field_type != LOC([]const u8)) {
+                            var last_failure: ?Failure = null;
 
-                            if (comptime rule.params.len == 1) {
-                                const inner_value = try self.parse_rule(LOC(value_type), inner_rule, rules);
-                                switch (inner_value) {
-                                    .success => |result| {
-                                        value = @constCast(&result.value);
-                                    },
-                                    .failure => |fail| {
-                                        self.offset = original_offset;
-                                        return .{ .failure = .{ .expected = fail.expected, .found = fail.found } };
-                                    },
-                                }
-                            } else {
-                                if (comptime is_op_pointer(field_type)) {
-                                    const inner_value = try self.parse_rule(LOC(op_pointer_inner(field_type)), inner_rule, rules);
+                            inline for (comptime find_rules(rules, non_terminal)) |inner_rule| {
+                                const original_offset = self.offset;
 
+                                if (comptime rule.params.len == 1) {
+                                    const inner_value = try self.parse_rule(LOC(value_type), inner_rule, rules);
                                     switch (inner_value) {
                                         .success => |result| {
-                                            @field(value, field_name) = @constCast(&result);
+                                            value = @constCast(&result.value);
+                                            break;
                                         },
                                         .failure => |fail| {
                                             self.offset = original_offset;
-                                            return .{ .failure = .{ .expected = fail.expected, .found = fail.found } };
+                                            // return .{ .failure = .{ .expected = fail.expected, .found = fail.found } };
+                                            last_failure = fail;
                                         },
                                     }
-
                                 } else {
-                                    const inner_value = try self.parse_rule(field_type, inner_rule, rules);
+                                    if (comptime is_op_pointer(field_type)) {
+                                        const inner_value = try self.parse_rule(LOC(op_pointer_inner(field_type)), inner_rule, rules);
 
-                                    switch (inner_value) {
-                                        .success => |result| {
-                                            @field(value, field_name) = result;
-                                        },
-                                        .failure => |fail| {
-                                            self.offset = original_offset;
-                                            return .{ .failure = .{ .expected = fail.expected, .found = fail.found } };
-                                        },
+                                        switch (inner_value) {
+                                            .success => |result| {
+                                                @field(value, field_name) = @constCast(&result);
+                                                break;
+                                            },
+                                            .failure => |fail| {
+                                                self.offset = original_offset;
+                                                // return .{ .failure = .{ .expected = fail.expected, .found = fail.found } };
+                                                last_failure = fail;
+                                            },
+                                        }
+                                    } else {
+                                        const inner_value = try self.parse_rule(field_type, inner_rule, rules);
+
+                                        switch (inner_value) {
+                                            .success => |result| {
+                                                @field(value, field_name) = result;
+                                                break;
+                                            },
+                                            .failure => |fail| {
+                                                self.offset = original_offset;
+                                                last_failure = fail;
+                                                // return .{ .failure = .{ .expected = fail.expected, .found = fail.found } };
+                                            },
+                                        }
                                     }
                                 }
+                            }
+
+                            if (last_failure) |fail| {
+                                return .{ .failure = .{ .expected = fail.expected, .found = fail.found } };
                             }
                         }
                     },
@@ -405,7 +424,7 @@ test "Relation Complex" {
     try tokens.append(.{ .variant = V.RIGHT_BRACE });
     try tokens.append(.{ .variant = V.EOF });
 
-    const attribute0 = &AttributeComplex{
+    const attribute1 = &AttributeComplex{
         .value = .{
             .name = .{ .value = "attr1_name" },
             .ty = .{ .value = "attr1_type" },
@@ -413,18 +432,18 @@ test "Relation Complex" {
         },
     };
 
-    const attribute1 = &AttributeComplex{
+    const attribute0 = &AttributeComplex{
         .value = .{
             .name = .{ .value = "attr0_name" },
             .ty = .{ .value = "attr0_type" },
-            .next_attribute = @constCast(attribute0),
+            .next_attribute = @constCast(attribute1),
         },
     };
 
     const relation_single_attr = RelationComplex{
         .value = .{
             .head_name = .{ .value = "rel0" },
-            .attribute = @constCast(attribute1),
+            .attribute = @constCast(attribute0),
         },
     };
 
