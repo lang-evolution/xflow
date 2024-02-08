@@ -65,6 +65,7 @@ const RelationComplex = LOC(struct {
 
 fn print_relation_complex(rel: RelationComplex) void {
     std.debug.print("\nREL - {s}\n", .{rel.value.head_name.value});
+    // print_attribute_complex(rel.value.attribute);
     if (rel.value.attribute) |attr| {
         print_attribute_complex(attr.*);
     }
@@ -73,14 +74,14 @@ fn print_relation_complex(rel: RelationComplex) void {
 const AttributeComplex = LOC(struct {
     name: LOC([]const u8),
     ty: LOC([]const u8),
-    next_attribute: ?*AttributeComplex = null,
+    // next_attribute: ?*AttributeComplex = null,
 });
 
 fn print_attribute_complex(attr: AttributeComplex) void {
     std.debug.print("    ATTR - {s} - {s}\n", .{ attr.value.name.value, attr.value.ty.value });
-    if (attr.value.next_attribute) |inner_attr| {
-        print_attribute_complex(inner_attr.*);
-    }
+    // if (attr.value.next_attribute) |inner_attr| {
+    //     print_attribute_complex(inner_attr.*);
+    // }
 }
 
 const RULES1: []Rule = Rule.to_rules(.{
@@ -92,9 +93,16 @@ const RULES1: []Rule = Rule.to_rules(.{
 const RULES2: []Rule = Rule.to_rules(.{
     .{ "start", .{"relation"} },
     .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", V.RIGHT_BRACE } },
-    .{ "attribute", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
+    .{ "attributes", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
     // .{ "attributes", .{ "attribute", V.COMMA, "attributes" } },
-    .{ "attributes", .{"attribute"} },
+    // .{ "attributes", .{"attribute"} },
+
+
+    // .{ "start", .{"relation"} },
+    // .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", V.RIGHT_BRACE } },
+    // .{ "attribute", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
+    // // .{ "attributes", .{ "attribute", V.COMMA, "attributes" } },
+    // .{ "attributes", .{"attribute"} },
 });
 
 fn field_names(comptime T: type) []const []const u8 {
@@ -254,13 +262,18 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rul
                                 }
                             } else if (field_type != LOC([]const u8)) {
                                 if (comptime is_op_pointer(field_type)) {
-                                    
-                                    const inner_value = try self.parse_rule(LOC(op_pointer_inner(field_type)), inner_rule, rules);
+
+                                    const ptr_type = comptime LOC(op_pointer_inner(field_type));
+                                    const inner_value = try self.parse_rule(ptr_type, inner_rule, rules);
 
                                     switch (inner_value) {
                                         .success => |result| {
+                                            const dup = try self.alloc.dupe(ptr_type, &.{result});
+                                            const value_ptr: ?*ptr_type = @constCast(&dup[0]);
+                                            
                                             rule_succeeded = true;
-                                            @field(value, field_name) = @constCast(&result);
+                                            
+                                            @field(value, field_name) = value_ptr;
                                             break;
                                         },
                                         .failure => |fail| {
@@ -448,36 +461,35 @@ test "Relation Complex" {
     try tokens.append(.{ .variant = V.RIGHT_BRACE });
     try tokens.append(.{ .variant = V.EOF });
 
-    const attribute1 = &AttributeComplex{
-        .value = .{
-            .name = .{ .value = "attr1_name" },
-            .ty = .{ .value = "attr1_type" },
-            .next_attribute = null,
-        },
-    };
+    // const attribute1 = &AttributeComplex{
+    //     .value = .{
+    //         .name = .{ .value = "attr1_name" },
+    //         .ty = .{ .value = "attr1_type" },
+    //         // .next_attribute = null,
+    //     },
+    // };
 
-    const attribute0 = &AttributeComplex{
-        .value = .{
-            .name = .{ .value = "attr0_name" },
-            .ty = .{ .value = "attr0_type" },
-            .next_attribute = @constCast(attribute1),
-        },
-    };
+    // const attribute0 = &AttributeComplex{
+    //     .value = .{
+    //         .name = .{ .value = "attr0_name" },
+    //         .ty = .{ .value = "attr0_type" },
+    //         // .next_attribute = @constCast(attribute1),
+    //     },
+    // };
 
-    const relation_single_attr = RelationComplex{
-        .value = .{
-            .head_name = .{ .value = "rel0" },
-            .attribute = @constCast(attribute0),
-        },
-    };
+    // const relation_single_attr = RelationComplex{
+    //     .value = .{
+    //         .head_name = .{ .value = "rel0" },
+    //         .attribute = @constCast(attribute0),
+    //     },
+    // };
 
-    const expected: Result(RelationComplex) = .{ .success = relation_single_attr };
+    // const expected: Result(RelationComplex) = .{ .success = relation_single_attr };
 
     const actual = try parse(RelationComplex, RULES2, alloc, tokens);
-    _ = actual;
 
-    print_relation_complex(expected.success);
-    // print_relation_complex(actual.success);
+    // print_relation_complex(expected.success);
+    print_relation_complex(actual.success);
 
     // try testing.expectEqualDeep(expected, actual);
 }
