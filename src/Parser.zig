@@ -10,7 +10,6 @@ const mecha = @import("mecha");
 alloc: std.mem.Allocator,
 tokens: std.ArrayList(Token),
 offset: u64 = 0,
-rules: []const Rule,
 
 const Parser = @This();
 
@@ -97,7 +96,17 @@ fn skip_empty_symbols(comptime params: []Symbol, comptime index: usize) ?usize {
     }
 }
 
-fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule) !Result(T) {
+fn find_rule(rules: []const Rule, name: []const u8) ?Rule {
+    for (rules) |rule| {
+        if (std.mem.eql(u8, rule.head, name)) {
+            return rule;
+        }
+    }
+
+    return null;
+}
+
+fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rules: []const Rule) !Result(T) {
     const typeInfo = @typeInfo(T);
     const outer_fields = typeInfo.Struct.fields;
 
@@ -107,47 +116,74 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule) !Result(T) {
     const value = try self.alloc.create(value_type);
 
     var start_location: Location = Location.zero;
+    var inner_offset: usize = self.offset;
 
-    inline for (0..rule.params.len) |inner_offset| {
-        const token = self.tokens.items[inner_offset];
-        const param = rule.params[inner_offset];
-        const field_name = comptime fields[skip_empty_symbols(rule.params, inner_offset) orelse 0].name;
+    while (true) {
+        inline for (0..rule.params.len) |param_index| {
+            if (param_index == inner_offset) {
+                const token = self.tokens.items[inner_offset];
+                const param = comptime rule.params[param_index];
+                const field = comptime fields[skip_empty_symbols(rule.params, param_index) orelse 0];
+                const field_name = comptime field.name;
+                const field_type = comptime field.type;
 
-        if (inner_offset == 0) {
-            start_location = token.location;
-        }
-
-        switch (param) {
-            .terminal => |variant| {
-                if (token.variant != variant) {
-                    return .{ .failure = .{ .expected = .{ .terminal = variant }, .found = token } };
-                } else {
-                    if (Token.has_lexeme(variant)) {
-                        std.debug.print("term {s}\n", .{field_name});
-                        if (token.lexeme) |inner_lexeme| {
-                            @field(value, field_name) = .{
-                                .value = inner_lexeme,
-                                .location = token.location,
-                            };
-                        }
-                    }
+                if (inner_offset == 0) {
+                    start_location = token.location;
                 }
-            },
-            // .non_terminal => |non_terminal| {
-            .non_terminal => |_| {
-                std.debug.print("non-term {s}\n", .{field_name});
-                // @compileLog("asdf", field_name);
-                // @compileLog("non-term", field_name);
-            },
+
+                switch (param) {
+                    .terminal => |variant| {
+                        if (token.variant != variant) {
+                            return .{ .failure = .{ .expected = .{ .terminal = variant }, .found = token } };
+                        } else {
+                            if (Token.has_lexeme(variant)) {
+                                std.debug.print("term {s}\n", .{field_name});
+                                if (token.lexeme) |inner_lexeme| {
+                                    // to prevent compile time error of loop indices we would never actually run
+                                    if (field_type == []const u8) {
+                                        @field(value, field_name) = .{
+                                            .value = inner_lexeme,
+                                            .location = token.location,
+                                        };
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    // .non_terminal => |non_terminal| {
+                    .non_terminal => |non_terminal| {
+                        self.offset = inner_offset;
+                        if (comptime find_rule(rules, non_terminal)) |inner_rule| {
+                            const inner_value = try self.parse_rule(field_type, inner_rule, rules);
+
+                            switch (inner_value) {
+                                .success => |result| {
+                                   _ = result; 
+                                },
+                                .failure => |fail| {
+                                    _ = fail;
+                                    // return .{ .failure = fail };
+                                },
+                            }
+                            std.debug.print("non-term {s}\n", .{field_name});
+                            std.debug.print("val {any}\n", .{inner_value});
+                            // @compileLog("asdf", field_name);
+                            // @compileLog("non-term", field_name);
+                        }
+                    },
+                }
+
+                if (inner_offset + 1 == rule.params.len) {
+                    self.offset = inner_offset;
+                    return .{ .success = .{
+                        .value = value.*,
+                        .location = Location.range(start_location, token.location),
+                    } };
+                }
+            }
         }
 
-        if (inner_offset + 1 == rule.params.len) {
-            self.offset = inner_offset;
-            return .{ .success = .{
-                .value = value.*,
-                .location = Location.range(start_location, token.location),
-            } };
-        }
+        inner_offset += 1;
     }
 
     // We can never run out of tokens because instead we hit the wrong token 'EOF'
@@ -156,9 +192,9 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule) !Result(T) {
 }
 
 pub fn parse(comptime T: type, comptime rules: []const Rule, alloc: std.mem.Allocator, tokens: std.ArrayList(Token)) !Result(T) {
-    var parser = Parser{ .tokens = tokens, .alloc = alloc, .rules = rules };
+    var parser = Parser{ .tokens = tokens, .alloc = alloc };
 
-    const result = parser.parse_rule(T, rules[0]);
+    const result = parser.parse_rule(T, rules[0], rules);
 
     return result;
 
@@ -193,66 +229,15 @@ pub fn parse(comptime T: type, comptime rules: []const Rule, alloc: std.mem.Allo
 //     try testing.expectEqualDeep(expected, actual);
 // }
 
-test "Successful parsing" {
-    var arena = std.heap.ArenaAllocator.init(testing.allocator);
-    const alloc = arena.allocator();
-    defer arena.deinit();
-
-    var tokens = std.ArrayList(Token).init(alloc);
-    try tokens.append(.{
-        .variant = V.IDENTIFIER,
-        .lexeme = "hello",
-        .location = Location.zero,
-    });
-    try tokens.append(.{
-        .variant = V.COLON,
-        .location = Location.zero,
-    });
-    try tokens.append(.{
-        .variant = V.IDENTIFIER,
-        .lexeme = "dude",
-        .location = Location.zero,
-    });
-    try tokens.append(.{
-        .variant = V.EOF,
-        .location = Location.zero,
-    });
-
-    const attribute = Attribute{
-        .value = .{
-            .name = .{ .value = "hello" },
-            .ty = .{ .value = "dude" },
-        },
-    };
-
-    const expected: Result(Attribute) = .{ .success = attribute };
-
-    const actual = try parse(Attribute, RULES0, alloc, tokens);
-    try testing.expectEqualDeep(expected, actual);
-}
-
-// test "Relation Single Attribute" {
+// test "Successful parsing" {
 //     var arena = std.heap.ArenaAllocator.init(testing.allocator);
 //     const alloc = arena.allocator();
 //     defer arena.deinit();
 
 //     var tokens = std.ArrayList(Token).init(alloc);
-
-//     // RelationSingleAtt
 //     try tokens.append(.{
 //         .variant = V.IDENTIFIER,
-//         .lexeme = "rel0",
-//         .location = Location.zero,
-//     });
-//     try tokens.append(.{
-//         .variant = V.LEFT_BRACE,
-//         .location = Location.zero,
-//     });
-
-//     // Attribute
-//     try tokens.append(.{
-//         .variant = V.IDENTIFIER,
-//         .lexeme = "attr_name",
+//         .lexeme = "hello",
 //         .location = Location.zero,
 //     });
 //     try tokens.append(.{
@@ -261,13 +246,7 @@ test "Successful parsing" {
 //     });
 //     try tokens.append(.{
 //         .variant = V.IDENTIFIER,
-//         .lexeme = "attr_type",
-//         .location = Location.zero,
-//     });
-
-//     // RelationSingleAtt continued
-//     try tokens.append(.{
-//         .variant = V.RIGHT_BRACE,
+//         .lexeme = "dude",
 //         .location = Location.zero,
 //     });
 //     try tokens.append(.{
@@ -275,20 +254,77 @@ test "Successful parsing" {
 //         .location = Location.zero,
 //     });
 
-//     const relation_single_attr = RelationSA{
+//     const attribute = Attribute{
 //         .value = .{
-//             .head_name = .{ .value = "rel0" },
-//             .attribute = Attribute{
-//                 .value = .{
-//                     .name = .{ .value = "attr_name" },
-//                     .ty = .{ .value = "attr_type" },
-//                 },
-//             },
+//             .name = .{ .value = "hello" },
+//             .ty = .{ .value = "dude" },
 //         },
 //     };
 
-//     const expected: Result(RelationSA) = .{ .success = relation_single_attr };
+//     const expected: Result(Attribute) = .{ .success = attribute };
 
-//     const actual = try parse(RelationSA, RULES1, alloc, tokens);
+//     const actual = try parse(Attribute, RULES0, alloc, tokens);
 //     try testing.expectEqualDeep(expected, actual);
 // }
+
+test "Relation Single Attribute" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    var tokens = std.ArrayList(Token).init(alloc);
+
+    // RelationSingleAtt
+    try tokens.append(.{
+        .variant = V.IDENTIFIER,
+        .lexeme = "rel0",
+        .location = Location.zero,
+    });
+    try tokens.append(.{
+        .variant = V.LEFT_BRACE,
+        .location = Location.zero,
+    });
+
+    // Attribute
+    try tokens.append(.{
+        .variant = V.IDENTIFIER,
+        .lexeme = "attr_name",
+        .location = Location.zero,
+    });
+    try tokens.append(.{
+        .variant = V.COLON,
+        .location = Location.zero,
+    });
+    try tokens.append(.{
+        .variant = V.IDENTIFIER,
+        .lexeme = "attr_type",
+        .location = Location.zero,
+    });
+
+    // RelationSingleAtt continued
+    try tokens.append(.{
+        .variant = V.RIGHT_BRACE,
+        .location = Location.zero,
+    });
+    try tokens.append(.{
+        .variant = V.EOF,
+        .location = Location.zero,
+    });
+
+    const relation_single_attr = RelationSA{
+        .value = .{
+            .head_name = .{ .value = "rel0" },
+            .attribute = Attribute{
+                .value = .{
+                    .name = .{ .value = "attr_name" },
+                    .ty = .{ .value = "attr_type" },
+                },
+            },
+        },
+    };
+
+    const expected: Result(RelationSA) = .{ .success = relation_single_attr };
+
+    const actual = try parse(RelationSA, RULES1, alloc, tokens);
+    try testing.expectEqualDeep(expected, actual);
+}
