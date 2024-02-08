@@ -22,7 +22,7 @@ pub fn LOC(comptime T: type) type {
 
 const Relation = LOC(struct {
     head_name: LOC([]const u8),
-    head_attributes: LOC([]Attribute),
+    head_attributes: LOC([]const Attribute),
 });
 
 const Attribute = LOC(struct {
@@ -58,6 +58,14 @@ const RelationSA = LOC(struct {
 const RULES1: []Rule = Rule.to_rules(.{
     .{ "start", .{ V.IDENTIFIER, V.LEFT_BRACE, "attribute", V.RIGHT_BRACE } },
     .{ "attribute", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
+});
+
+const RULES2: []Rule = Rule.to_rules(.{
+    .{ "start", .{"relation"} },
+    .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", V.RIGHT_BRACE } },
+    .{ "attribute", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
+    .{ "attributes", .{"attribute"} },
+    .{ "attributes", .{ "attribute", V.COMMA, "attributes" } },
 });
 
 fn field_names(comptime T: type) []const []const u8 {
@@ -121,7 +129,6 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rul
     while (true) {
         inline for (0..rule.params.len) |param_index| {
             if (param_index == inner_offset) {
-
                 const token = self.tokens.items[self.offset];
                 const param = comptime rule.params[param_index];
                 const field = comptime fields[skip_empty_symbols(rule.params, param_index) orelse 0];
@@ -258,64 +265,120 @@ pub fn parse(comptime T: type, comptime rules: []const Rule, alloc: std.mem.Allo
 //     try testing.expectEqualDeep(expected, actual);
 // }
 
-test "Relation Single Attribute" {
+// test "Relation Single Attribute" {
+//     var arena = std.heap.ArenaAllocator.init(testing.allocator);
+//     const alloc = arena.allocator();
+//     defer arena.deinit();
+
+//     var tokens = std.ArrayList(Token).init(alloc);
+
+//     // RelationSingleAtt
+//     try tokens.append(.{
+//         .variant = V.IDENTIFIER,
+//         .lexeme = "rel0",
+//         .location = Location.zero,
+//     });
+//     try tokens.append(.{
+//         .variant = V.LEFT_BRACE,
+//         .location = Location.zero,
+//     });
+
+//     // Attribute
+//     try tokens.append(.{
+//         .variant = V.IDENTIFIER,
+//         .lexeme = "attr_name",
+//         .location = Location.zero,
+//     });
+//     try tokens.append(.{
+//         .variant = V.COLON,
+//         .location = Location.zero,
+//     });
+//     try tokens.append(.{
+//         .variant = V.IDENTIFIER,
+//         .lexeme = "attr_type",
+//         .location = Location.zero,
+//     });
+
+//     // RelationSingleAtt continued
+//     try tokens.append(.{
+//         .variant = V.RIGHT_BRACE,
+//         .location = Location.zero,
+//     });
+//     try tokens.append(.{
+//         .variant = V.EOF,
+//         .location = Location.zero,
+//     });
+
+//     const relation_single_attr = RelationSA{
+//         .value = .{
+//             .head_name = .{ .value = "rel0" },
+//             .attribute = Attribute{
+//                 .value = .{
+//                     .name = .{ .value = "attr_name" },
+//                     .ty = .{ .value = "attr_type" },
+//                 },
+//             },
+//         },
+//     };
+
+//     const expected: Result(RelationSA) = .{ .success = relation_single_attr };
+
+//     const actual = try parse(RelationSA, RULES1, alloc, tokens);
+//     try testing.expectEqualDeep(expected, actual);
+// }
+
+test "Relation Complex" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     const alloc = arena.allocator();
     defer arena.deinit();
 
     var tokens = std.ArrayList(Token).init(alloc);
 
-    // RelationSingleAtt
-    try tokens.append(.{
-        .variant = V.IDENTIFIER,
-        .lexeme = "rel0",
-        .location = Location.zero,
-    });
-    try tokens.append(.{
-        .variant = V.LEFT_BRACE,
-        .location = Location.zero,
-    });
+    // Relation
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "rel0" });
+    try tokens.append(.{ .variant = V.LEFT_BRACE });
 
-    // Attribute
-    try tokens.append(.{
-        .variant = V.IDENTIFIER,
-        .lexeme = "attr_name",
-        .location = Location.zero,
-    });
-    try tokens.append(.{
-        .variant = V.COLON,
-        .location = Location.zero,
-    });
-    try tokens.append(.{
-        .variant = V.IDENTIFIER,
-        .lexeme = "attr_type",
-        .location = Location.zero,
-    });
+    // Attribute 0
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_name" });
+    try tokens.append(.{ .variant = V.COLON });
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_type" });
 
-    // RelationSingleAtt continued
-    try tokens.append(.{
-        .variant = V.RIGHT_BRACE,
-        .location = Location.zero,
-    });
-    try tokens.append(.{
-        .variant = V.EOF,
-        .location = Location.zero,
-    });
+    // Attribute Separator
+    try tokens.append(.{ .variant = V.COMMA });
 
-    const relation_single_attr = RelationSA{
+    // Attribute 1
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_name" });
+    try tokens.append(.{ .variant = V.COLON });
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_type" });
+
+    // Relation continued
+    try tokens.append(.{ .variant = V.RIGHT_BRACE });
+    try tokens.append(.{ .variant = V.EOF });
+
+    const relation_single_attr = Relation{
         .value = .{
             .head_name = .{ .value = "rel0" },
-            .attribute = Attribute{
-                .value = .{
-                    .name = .{ .value = "attr_name" },
-                    .ty = .{ .value = "attr_type" },
+            .head_attributes = .{
+                .value = &.{
+                    Attribute{
+                        .value = .{
+                            .name = .{ .value = "attr0_name" },
+                            .ty = .{ .value = "attr0_type" },
+                        },
+                    },
+                    Attribute{
+                        .value = .{
+                            .name = .{ .value = "attr1_name" },
+                            .ty = .{ .value = "attr1_type" },
+                        },
+                    },
                 },
             },
         },
     };
 
-    const expected: Result(RelationSA) = .{ .success = relation_single_attr };
+    const expected: Result(Relation) = .{ .success = relation_single_attr };
 
-    const actual = try parse(RelationSA, RULES1, alloc, tokens);
+    const actual = try parse(Relation, RULES1, alloc, tokens);
     try testing.expectEqualDeep(expected, actual);
 }
