@@ -224,7 +224,7 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rul
                 switch (param) {
                     .terminal => |variant| {
                         if (token.variant != variant) {
-                            std.debug.print("\n{} --- got: {} - expected: {}\n", .{ value_type, token.variant, variant });
+                            std.debug.print("\nVALUE {} -- offset: {} -- got: {} - expected: {}\n", .{ value_type, self.offset, token.variant, variant });
                             return .{ .failure = .{ .expected = &.{.{ .terminal = variant }}, .found = token } };
                         } else {
                             if (Token.has_lexeme(variant)) {
