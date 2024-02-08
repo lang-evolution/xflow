@@ -56,7 +56,8 @@ const RelationSA = LOC(struct {
 });
 
 const RULES1: []Rule = Rule.to_rules(.{
-    .{ "start", .{ V.IDENTIFIER, V.LEFT_BRACE, "attribute", V.RIGHT_BRACE } },
+    .{ "start", .{"relation"} },
+    .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, "attribute", V.RIGHT_BRACE } },
     .{ "attribute", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
 });
 
@@ -114,22 +115,29 @@ fn find_rule(rules: []const Rule, name: []const u8) ?Rule {
     return null;
 }
 
-fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rules: []const Rule) !Result(T) {
-    const typeInfo = @typeInfo(T);
-    const outer_fields = typeInfo.Struct.fields;
+fn loc_inner_value_type(comptime T: type) type {
+    return @typeInfo(T).Struct.fields[0].type;
+}
 
-    const value_type = outer_fields[0].type;
+fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rules: []const Rule) !Result(T) {
+    const value_type = loc_inner_value_type(T);
+
+    // @compileLog(value_type);
+
     const value_type_info = @typeInfo(value_type);
 
     const fields = switch (value_type_info) {
         .Struct => |str| str.fields,
-        // .Pointer => |ptr|
-        //     @typeInfo(@typeInfo(ptr.child).Struct.fields[0].type).Struct.fields
-        // ,
+        .Pointer => |ptr| @typeInfo(loc_inner_value_type(ptr.child)).Struct.fields,
         else => unreachable,
     };
 
-    const value = try self.alloc.create(value_type);
+    switch (value_type_info) {
+        .Pointer => |ptr| @compileLog(loc_inner_value_type(ptr.child)),
+        else => {},
+    }
+
+    var value = try self.alloc.create(value_type);
 
     var start_location: Location = Location.zero;
     var inner_offset: usize = 0;
@@ -168,16 +176,30 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rul
                     .non_terminal => |non_terminal| {
                         if (comptime find_rule(rules, non_terminal)) |inner_rule| {
                             const original_offset = self.offset;
-                            const inner_value = try self.parse_rule(field_type, inner_rule, rules);
 
-                            switch (inner_value) {
-                                .success => |result| {
-                                    @field(value, field_name) = result;
-                                },
-                                .failure => |fail| {
-                                    self.offset = original_offset;
-                                    return .{ .failure = .{ .expected = fail.expected, .found = fail.found } };
-                                },
+                            if (rule.params.len == 1) {
+                                const inner_value = try self.parse_rule(LOC(value_type), inner_rule, rules);
+                                switch (inner_value) {
+                                    .success => |result| {
+                                        value = @constCast(&result.value);
+                                    },
+                                    .failure => |fail| {
+                                        self.offset = original_offset;
+                                        return .{ .failure = .{ .expected = fail.expected, .found = fail.found } };
+                                    },
+                                }
+                            } else {
+                                const inner_value = try self.parse_rule(field_type, inner_rule, rules);
+
+                                switch (inner_value) {
+                                    .success => |result| {
+                                        @field(value, field_name) = result;
+                                    },
+                                    .failure => |fail| {
+                                        self.offset = original_offset;
+                                        return .{ .failure = .{ .expected = fail.expected, .found = fail.found } };
+                                    },
+                                }
                             }
                         }
                     },
@@ -311,58 +333,58 @@ test "Relation Single Attribute" {
     try testing.expectEqualDeep(expected, actual);
 }
 
-// test "Relation Complex" {
-//     var arena = std.heap.ArenaAllocator.init(testing.allocator);
-//     const alloc = arena.allocator();
-//     defer arena.deinit();
+test "Relation Complex" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
 
-//     var tokens = std.ArrayList(Token).init(alloc);
+    var tokens = std.ArrayList(Token).init(alloc);
 
-//     // Relation
-//     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "rel0" });
-//     try tokens.append(.{ .variant = V.LEFT_BRACE });
+    // Relation
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "rel0" });
+    try tokens.append(.{ .variant = V.LEFT_BRACE });
 
-//     // Attribute 0
-//     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_name" });
-//     try tokens.append(.{ .variant = V.COLON });
-//     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_type" });
+    // Attribute 0
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_name" });
+    try tokens.append(.{ .variant = V.COLON });
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_type" });
 
-//     // Attribute Separator
-//     try tokens.append(.{ .variant = V.COMMA });
+    // Attribute Separator
+    try tokens.append(.{ .variant = V.COMMA });
 
-//     // Attribute 1
-//     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_name" });
-//     try tokens.append(.{ .variant = V.COLON });
-//     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_type" });
+    // Attribute 1
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_name" });
+    try tokens.append(.{ .variant = V.COLON });
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_type" });
 
-//     // Relation continued
-//     try tokens.append(.{ .variant = V.RIGHT_BRACE });
-//     try tokens.append(.{ .variant = V.EOF });
+    // Relation continued
+    try tokens.append(.{ .variant = V.RIGHT_BRACE });
+    try tokens.append(.{ .variant = V.EOF });
 
-//     const relation_single_attr = Relation{
-//         .value = .{
-//             .head_name = .{ .value = "rel0" },
-//             .head_attributes = .{
-//                 .value = &.{
-//                     Attribute{
-//                         .value = .{
-//                             .name = .{ .value = "attr0_name" },
-//                             .ty = .{ .value = "attr0_type" },
-//                         },
-//                     },
-//                     Attribute{
-//                         .value = .{
-//                             .name = .{ .value = "attr1_name" },
-//                             .ty = .{ .value = "attr1_type" },
-//                         },
-//                     },
-//                 },
-//             },
-//         },
-//     };
+    const relation_single_attr = Relation{
+        .value = .{
+            .head_name = .{ .value = "rel0" },
+            .head_attributes = .{
+                .value = &.{
+                    Attribute{
+                        .value = .{
+                            .name = .{ .value = "attr0_name" },
+                            .ty = .{ .value = "attr0_type" },
+                        },
+                    },
+                    Attribute{
+                        .value = .{
+                            .name = .{ .value = "attr1_name" },
+                            .ty = .{ .value = "attr1_type" },
+                        },
+                    },
+                },
+            },
+        },
+    };
 
-//     const expected: Result(Relation) = .{ .success = relation_single_attr };
+    const expected: Result(Relation) = .{ .success = relation_single_attr };
 
-//     const actual = try parse(Relation, RULES1, alloc, tokens);
-//     try testing.expectEqualDeep(expected, actual);
-// }
+    const actual = try parse(Relation, RULES2, alloc, tokens);
+    try testing.expectEqualDeep(expected, actual);
+}
