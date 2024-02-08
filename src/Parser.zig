@@ -65,7 +65,6 @@ const RelationComplex = LOC(struct {
 
 fn print_relation_complex(rel: RelationComplex) void {
     std.debug.print("\nREL - {s}\n", .{rel.value.head_name.value});
-    // print_attribute_complex(rel.value.attribute);
     if (rel.value.attribute) |attr| {
         print_attribute_complex(attr.*);
     }
@@ -74,14 +73,14 @@ fn print_relation_complex(rel: RelationComplex) void {
 const AttributeComplex = LOC(struct {
     name: LOC([]const u8),
     ty: LOC([]const u8),
-    // next_attribute: ?*AttributeComplex = null,
+    next_attribute: ?*AttributeComplex = null,
 });
 
 fn print_attribute_complex(attr: AttributeComplex) void {
     std.debug.print("    ATTR - {s} - {s}\n", .{ attr.value.name.value, attr.value.ty.value });
-    // if (attr.value.next_attribute) |inner_attr| {
-    //     print_attribute_complex(inner_attr.*);
-    // }
+    if (attr.value.next_attribute) |inner_attr| {
+        print_attribute_complex(inner_attr.*);
+    }
 }
 
 const RULES1: []Rule = Rule.to_rules(.{
@@ -192,11 +191,15 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rul
 
     const value_type_info = @typeInfo(value_type);
 
-    const fields = value_type_info.Struct.fields;
+    const fields = comptime value_type_info.Struct.fields;
 
     var value = try self.alloc.create(value_type);
-    
-    // std.debug.print("\nVALUE {}\n", .{value_type});
+
+    inline for (fields) |field| {
+        if (comptime is_op_pointer(field.type)) {
+            @field(value, field.name) = null;
+        }
+    }
 
     var start_location: Location = Location.zero;
     var inner_offset: usize = 0;
