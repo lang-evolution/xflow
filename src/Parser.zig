@@ -34,7 +34,7 @@ pub fn Result(comptime T: type) type {
     return union(enum) {
         success: T,
         failure: struct {
-            expected: Symbol,
+            expected: []const Symbol,
             found: Token,
         },
     };
@@ -116,16 +116,19 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rul
     const value = try self.alloc.create(value_type);
 
     var start_location: Location = Location.zero;
-    var inner_offset: usize = self.offset;
+    var inner_offset: usize = 0;
 
     while (true) {
         inline for (0..rule.params.len) |param_index| {
             if (param_index == inner_offset) {
-                const token = self.tokens.items[inner_offset];
+
+                const token = self.tokens.items[self.offset];
                 const param = comptime rule.params[param_index];
                 const field = comptime fields[skip_empty_symbols(rule.params, param_index) orelse 0];
                 const field_name = comptime field.name;
                 const field_type = comptime field.type;
+                
+                std.debug.print("{s} - {} - {}\n", .{ rule.head, param_index, token.variant });
 
                 if (inner_offset == 0) {
                     start_location = token.location;
@@ -134,13 +137,15 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rul
                 switch (param) {
                     .terminal => |variant| {
                         if (token.variant != variant) {
-                            return .{ .failure = .{ .expected = .{ .terminal = variant }, .found = token } };
+                            std.debug.print("fail {} - {}\n", .{ token.variant, variant });
+                            return .{ .failure = .{ .expected = &.{.{ .terminal = variant }}, .found = token } };
                         } else {
                             if (Token.has_lexeme(variant)) {
-                                std.debug.print("term {s}\n", .{field_name});
                                 if (token.lexeme) |inner_lexeme| {
                                     // to prevent compile time error of loop indices we would never actually run
-                                    if (field_type == []const u8) {
+
+                                    if (field_type == LOC([]const u8)) {
+                                        std.debug.print("term {s} - {}\n", .{ field_name, field_type });
                                         @field(value, field_name) = .{
                                             .value = inner_lexeme,
                                             .location = token.location,
@@ -152,29 +157,27 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rul
                     },
                     // .non_terminal => |non_terminal| {
                     .non_terminal => |non_terminal| {
-                        self.offset = inner_offset;
                         if (comptime find_rule(rules, non_terminal)) |inner_rule| {
                             const inner_value = try self.parse_rule(field_type, inner_rule, rules);
 
                             switch (inner_value) {
                                 .success => |result| {
-                                   _ = result; 
+                                    std.debug.print("non-term {s}\n", .{field_name});
+                                    std.debug.print("val {any}\n", .{inner_value});
+                                    @field(value, field_name) = result;
                                 },
                                 .failure => |fail| {
                                     _ = fail;
                                     // return .{ .failure = fail };
                                 },
                             }
-                            std.debug.print("non-term {s}\n", .{field_name});
-                            std.debug.print("val {any}\n", .{inner_value});
                             // @compileLog("asdf", field_name);
                             // @compileLog("non-term", field_name);
                         }
                     },
                 }
 
-                if (inner_offset + 1 == rule.params.len) {
-                    self.offset = inner_offset;
+                if (inner_offset + 1 >= rule.params.len) {
                     return .{ .success = .{
                         .value = value.*,
                         .location = Location.range(start_location, token.location),
@@ -184,6 +187,7 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rul
         }
 
         inner_offset += 1;
+        self.offset += 1;
     }
 
     // We can never run out of tokens because instead we hit the wrong token 'EOF'
