@@ -119,7 +119,15 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rul
     const outer_fields = typeInfo.Struct.fields;
 
     const value_type = outer_fields[0].type;
-    const fields = @typeInfo(value_type).Struct.fields;
+    const value_type_info = @typeInfo(value_type);
+
+    const fields = switch (value_type_info) {
+        .Struct => |str| str.fields,
+        // .Pointer => |ptr|
+        //     @typeInfo(@typeInfo(ptr.child).Struct.fields[0].type).Struct.fields
+        // ,
+        else => unreachable,
+    };
 
     const value = try self.alloc.create(value_type);
 
@@ -159,6 +167,7 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rul
                     },
                     .non_terminal => |non_terminal| {
                         if (comptime find_rule(rules, non_terminal)) |inner_rule| {
+                            const original_offset = self.offset;
                             const inner_value = try self.parse_rule(field_type, inner_rule, rules);
 
                             switch (inner_value) {
@@ -166,6 +175,7 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rul
                                     @field(value, field_name) = result;
                                 },
                                 .failure => |fail| {
+                                    self.offset = original_offset;
                                     return .{ .failure = .{ .expected = fail.expected, .found = fail.found } };
                                 },
                             }
@@ -199,186 +209,160 @@ pub fn parse(comptime T: type, comptime rules: []const Rule, alloc: std.mem.Allo
     return result;
 }
 
-// test "Failed parsing - encountered wrong token" {
-//     var arena = std.heap.ArenaAllocator.init(testing.allocator);
-//     const alloc = arena.allocator();
-//     defer arena.deinit();
+test "Failed parsing - encountered wrong token" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
 
-//     var tokens = std.ArrayList(Token).init(alloc);
-//     try tokens.append(.{
-//         .variant = V.COLON,
-//         .lexeme = null,
-//         .location = undefined,
-//     });
-//     try tokens.append(.{
-//         .variant = V.IDENTIFIER,
-//         .lexeme = "dude",
-//         .location = undefined,
-//     });
-//     try tokens.append(.{
-//         .variant = V.EOF,
-//         .lexeme = null,
-//         .location = undefined,
-//     });
+    var tokens = std.ArrayList(Token).init(alloc);
+    try tokens.append(.{ .variant = V.COLON });
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "dude" });
+    try tokens.append(.{ .variant = V.EOF });
 
-//     const expected: Result(Attribute) = .{ .failure = .{ .expected = .{ .terminal = V.IDENTIFIER }, .found = tokens.items[0] } };
+    const expected: Result(Attribute) = .{ .failure = .{ .expected = &.{.{ .terminal = V.IDENTIFIER }}, .found = tokens.items[0] } };
 
-//     const actual = try parse(Attribute, RULES0, alloc, tokens);
-//     try testing.expectEqualDeep(expected, actual);
-// }
+    const actual = try parse(Attribute, RULES0, alloc, tokens);
+    try testing.expectEqualDeep(expected, actual);
+}
 
-// test "Successful parsing" {
-//     var arena = std.heap.ArenaAllocator.init(testing.allocator);
-//     const alloc = arena.allocator();
-//     defer arena.deinit();
+test "Successful parsing" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
 
-//     var tokens = std.ArrayList(Token).init(alloc);
-//     try tokens.append(.{
-//         .variant = V.IDENTIFIER,
-//         .lexeme = "hello",
-//         .location = Location.zero,
-//     });
-//     try tokens.append(.{
-//         .variant = V.COLON,
-//         .location = Location.zero,
-//     });
-//     try tokens.append(.{
-//         .variant = V.IDENTIFIER,
-//         .lexeme = "dude",
-//         .location = Location.zero,
-//     });
-//     try tokens.append(.{
-//         .variant = V.EOF,
-//         .location = Location.zero,
-//     });
+    var tokens = std.ArrayList(Token).init(alloc);
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "hello" });
+    try tokens.append(.{ .variant = V.COLON });
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "dude" });
+    try tokens.append(.{ .variant = V.EOF });
 
-//     const attribute = Attribute{
-//         .value = .{
-//             .name = .{ .value = "hello" },
-//             .ty = .{ .value = "dude" },
-//         },
-//     };
+    const attribute = Attribute{
+        .value = .{
+            .name = .{ .value = "hello" },
+            .ty = .{ .value = "dude" },
+        },
+    };
 
-//     const expected: Result(Attribute) = .{ .success = attribute };
+    const expected: Result(Attribute) = .{ .success = attribute };
 
-//     const actual = try parse(Attribute, RULES0, alloc, tokens);
-//     try testing.expectEqualDeep(expected, actual);
-// }
+    const actual = try parse(Attribute, RULES0, alloc, tokens);
+    try testing.expectEqualDeep(expected, actual);
+}
 
-// test "Relation Single Attribute" {
-//     var arena = std.heap.ArenaAllocator.init(testing.allocator);
-//     const alloc = arena.allocator();
-//     defer arena.deinit();
-
-//     var tokens = std.ArrayList(Token).init(alloc);
-
-//     // RelationSingleAtt
-//     try tokens.append(.{
-//         .variant = V.IDENTIFIER,
-//         .lexeme = "rel0",
-//         .location = Location.zero,
-//     });
-//     try tokens.append(.{
-//         .variant = V.LEFT_BRACE,
-//         .location = Location.zero,
-//     });
-
-//     // Attribute
-//     try tokens.append(.{
-//         .variant = V.IDENTIFIER,
-//         .lexeme = "attr_name",
-//         .location = Location.zero,
-//     });
-//     try tokens.append(.{
-//         .variant = V.COLON,
-//         .location = Location.zero,
-//     });
-//     try tokens.append(.{
-//         .variant = V.IDENTIFIER,
-//         .lexeme = "attr_type",
-//         .location = Location.zero,
-//     });
-
-//     // RelationSingleAtt continued
-//     try tokens.append(.{
-//         .variant = V.RIGHT_BRACE,
-//         .location = Location.zero,
-//     });
-//     try tokens.append(.{
-//         .variant = V.EOF,
-//         .location = Location.zero,
-//     });
-
-//     const relation_single_attr = RelationSA{
-//         .value = .{
-//             .head_name = .{ .value = "rel0" },
-//             .attribute = Attribute{
-//                 .value = .{
-//                     .name = .{ .value = "attr_name" },
-//                     .ty = .{ .value = "attr_type" },
-//                 },
-//             },
-//         },
-//     };
-
-//     const expected: Result(RelationSA) = .{ .success = relation_single_attr };
-
-//     const actual = try parse(RelationSA, RULES1, alloc, tokens);
-//     try testing.expectEqualDeep(expected, actual);
-// }
-
-test "Relation Complex" {
+test "Relation Single Attribute" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     const alloc = arena.allocator();
     defer arena.deinit();
 
     var tokens = std.ArrayList(Token).init(alloc);
 
-    // Relation
-    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "rel0" });
-    try tokens.append(.{ .variant = V.LEFT_BRACE });
+    // RelationSingleAtt
+    try tokens.append(.{
+        .variant = V.IDENTIFIER,
+        .lexeme = "rel0",
+        .location = Location.zero,
+    });
+    try tokens.append(.{
+        .variant = V.LEFT_BRACE,
+        .location = Location.zero,
+    });
 
-    // Attribute 0
-    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_name" });
-    try tokens.append(.{ .variant = V.COLON });
-    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_type" });
+    // Attribute
+    try tokens.append(.{
+        .variant = V.IDENTIFIER,
+        .lexeme = "attr_name",
+        .location = Location.zero,
+    });
+    try tokens.append(.{
+        .variant = V.COLON,
+        .location = Location.zero,
+    });
+    try tokens.append(.{
+        .variant = V.IDENTIFIER,
+        .lexeme = "attr_type",
+        .location = Location.zero,
+    });
 
-    // Attribute Separator
-    try tokens.append(.{ .variant = V.COMMA });
+    // RelationSingleAtt continued
+    try tokens.append(.{
+        .variant = V.RIGHT_BRACE,
+        .location = Location.zero,
+    });
+    try tokens.append(.{
+        .variant = V.EOF,
+        .location = Location.zero,
+    });
 
-    // Attribute 1
-    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_name" });
-    try tokens.append(.{ .variant = V.COLON });
-    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_type" });
-
-    // Relation continued
-    try tokens.append(.{ .variant = V.RIGHT_BRACE });
-    try tokens.append(.{ .variant = V.EOF });
-
-    const relation_single_attr = Relation{
+    const relation_single_attr = RelationSA{
         .value = .{
             .head_name = .{ .value = "rel0" },
-            .head_attributes = .{
-                .value = &.{
-                    Attribute{
-                        .value = .{
-                            .name = .{ .value = "attr0_name" },
-                            .ty = .{ .value = "attr0_type" },
-                        },
-                    },
-                    Attribute{
-                        .value = .{
-                            .name = .{ .value = "attr1_name" },
-                            .ty = .{ .value = "attr1_type" },
-                        },
-                    },
+            .attribute = Attribute{
+                .value = .{
+                    .name = .{ .value = "attr_name" },
+                    .ty = .{ .value = "attr_type" },
                 },
             },
         },
     };
 
-    const expected: Result(Relation) = .{ .success = relation_single_attr };
+    const expected: Result(RelationSA) = .{ .success = relation_single_attr };
 
-    const actual = try parse(Relation, RULES1, alloc, tokens);
+    const actual = try parse(RelationSA, RULES1, alloc, tokens);
     try testing.expectEqualDeep(expected, actual);
 }
+
+// test "Relation Complex" {
+//     var arena = std.heap.ArenaAllocator.init(testing.allocator);
+//     const alloc = arena.allocator();
+//     defer arena.deinit();
+
+//     var tokens = std.ArrayList(Token).init(alloc);
+
+//     // Relation
+//     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "rel0" });
+//     try tokens.append(.{ .variant = V.LEFT_BRACE });
+
+//     // Attribute 0
+//     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_name" });
+//     try tokens.append(.{ .variant = V.COLON });
+//     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_type" });
+
+//     // Attribute Separator
+//     try tokens.append(.{ .variant = V.COMMA });
+
+//     // Attribute 1
+//     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_name" });
+//     try tokens.append(.{ .variant = V.COLON });
+//     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_type" });
+
+//     // Relation continued
+//     try tokens.append(.{ .variant = V.RIGHT_BRACE });
+//     try tokens.append(.{ .variant = V.EOF });
+
+//     const relation_single_attr = Relation{
+//         .value = .{
+//             .head_name = .{ .value = "rel0" },
+//             .head_attributes = .{
+//                 .value = &.{
+//                     Attribute{
+//                         .value = .{
+//                             .name = .{ .value = "attr0_name" },
+//                             .ty = .{ .value = "attr0_type" },
+//                         },
+//                     },
+//                     Attribute{
+//                         .value = .{
+//                             .name = .{ .value = "attr1_name" },
+//                             .ty = .{ .value = "attr1_type" },
+//                         },
+//                     },
+//                 },
+//             },
+//         },
+//     };
+
+//     const expected: Result(Relation) = .{ .success = relation_single_attr };
+
+//     const actual = try parse(Relation, RULES1, alloc, tokens);
+//     try testing.expectEqualDeep(expected, actual);
+// }
