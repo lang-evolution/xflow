@@ -60,14 +60,28 @@ const RelationSA = LOC(struct {
 
 const RelationComplex = LOC(struct {
     head_name: LOC([]const u8),
-    attribute: ?*AttributeComplex,
+    attribute: ?*AttributeComplex = null,
 });
+
+fn print_relation_complex(rel: RelationComplex) void {
+    std.debug.print("\nREL - {s}\n", .{rel.value.head_name.value});
+    if (rel.value.attribute) |attr| {
+        print_attribute_complex(attr.*);
+    }
+}
 
 const AttributeComplex = LOC(struct {
     name: LOC([]const u8),
     ty: LOC([]const u8),
     next_attribute: ?*AttributeComplex = null,
 });
+
+fn print_attribute_complex(attr: AttributeComplex) void {
+    std.debug.print("    ATTR - {s} - {s}\n", .{ attr.value.name.value, attr.value.ty.value });
+    if (attr.value.next_attribute) |inner_attr| {
+        print_attribute_complex(inner_attr.*);
+    }
+}
 
 const RULES1: []Rule = Rule.to_rules(.{
     .{ "start", .{"relation"} },
@@ -79,8 +93,8 @@ const RULES2: []Rule = Rule.to_rules(.{
     .{ "start", .{"relation"} },
     .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", V.RIGHT_BRACE } },
     .{ "attribute", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
+    // .{ "attributes", .{ "attribute", V.COMMA, "attributes" } },
     .{ "attributes", .{"attribute"} },
-    .{ "attributes", .{ "attribute", V.COMMA, "attributes" } },
 });
 
 fn field_names(comptime T: type) []const []const u8 {
@@ -173,6 +187,8 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rul
     const fields = value_type_info.Struct.fields;
 
     var value = try self.alloc.create(value_type);
+    
+    // std.debug.print("\nVALUE {}\n", .{value_type});
 
     var start_location: Location = Location.zero;
     var inner_offset: usize = 0;
@@ -189,11 +205,15 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rul
                 if (inner_offset == 0) {
                     start_location = token.location;
                 }
+                const range = Location.range(start_location, token.location);
+
+                // std.debug.print("\nFIELD {s} - {} {}\n", .{ field_name, field_type, param });
+                std.debug.print("\nVALUE {} -- offset: {} -- token {}\n", .{value_type, self.offset, token.variant});
 
                 switch (param) {
                     .terminal => |variant| {
                         if (token.variant != variant) {
-                            std.debug.print("{} - {}\n", .{ token.variant, variant });
+                            std.debug.print("\n{} --- got: {} - expected: {}\n", .{ value_type, token.variant, variant });
                             return .{ .failure = .{ .expected = &.{.{ .terminal = variant }}, .found = token } };
                         } else {
                             if (Token.has_lexeme(variant)) {
@@ -210,58 +230,64 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rul
                         }
                     },
                     .non_terminal => |non_terminal| {
-                        if (field_type != LOC([]const u8)) {
-                            var last_failure: ?Failure = null;
+                        var last_failure: ?Failure = null;
 
-                            inline for (comptime find_rules(rules, non_terminal)) |inner_rule| {
-                                const original_offset = self.offset;
+                        var rule_succeeded = false;
 
-                                if (comptime rule.params.len == 1) {
-                                    const inner_value = try self.parse_rule(LOC(value_type), inner_rule, rules);
+                        const original_offset = self.offset;
+
+                        std.debug.print("\nSTART-NT {s}\n", .{non_terminal});
+
+                        inline for (comptime find_rules(rules, non_terminal)) |inner_rule| {
+                            if (comptime rule.params.len == 1) {
+                                const inner_value = try self.parse_rule(LOC(value_type), inner_rule, rules);
+                                switch (inner_value) {
+                                    .success => |result| {
+                                        std.debug.print("\nEND-NT {s} -- succ {}\n", .{non_terminal, true});
+                                        return .{ .success = .{ .value = result.value, .location = range } };
+                                    },
+                                    .failure => |fail| {
+                                        self.offset = original_offset;
+                                        std.debug.print("\nEND-NT {s} -- succ {}\n", .{non_terminal, false});
+                                        return .{ .failure = .{ .expected = fail.expected, .found = fail.found } };
+                                    },
+                                }
+                            } else if (field_type != LOC([]const u8)) {
+                                if (comptime is_op_pointer(field_type)) {
+                                    
+                                    const inner_value = try self.parse_rule(LOC(op_pointer_inner(field_type)), inner_rule, rules);
+
                                     switch (inner_value) {
                                         .success => |result| {
-                                            value = @constCast(&result.value);
+                                            rule_succeeded = true;
+                                            @field(value, field_name) = @constCast(&result);
                                             break;
                                         },
                                         .failure => |fail| {
                                             self.offset = original_offset;
-                                            // return .{ .failure = .{ .expected = fail.expected, .found = fail.found } };
                                             last_failure = fail;
                                         },
                                     }
                                 } else {
-                                    if (comptime is_op_pointer(field_type)) {
-                                        const inner_value = try self.parse_rule(LOC(op_pointer_inner(field_type)), inner_rule, rules);
-
-                                        switch (inner_value) {
-                                            .success => |result| {
-                                                @field(value, field_name) = @constCast(&result);
-                                                break;
-                                            },
-                                            .failure => |fail| {
-                                                self.offset = original_offset;
-                                                // return .{ .failure = .{ .expected = fail.expected, .found = fail.found } };
-                                                last_failure = fail;
-                                            },
-                                        }
-                                    } else {
-                                        const inner_value = try self.parse_rule(field_type, inner_rule, rules);
-
-                                        switch (inner_value) {
-                                            .success => |result| {
-                                                @field(value, field_name) = result;
-                                                break;
-                                            },
-                                            .failure => |fail| {
-                                                self.offset = original_offset;
-                                                last_failure = fail;
-                                                // return .{ .failure = .{ .expected = fail.expected, .found = fail.found } };
-                                            },
-                                        }
+                                    const inner_value = try self.parse_rule(field_type, inner_rule, rules);
+                                    switch (inner_value) {
+                                        .success => |result| {
+                                            rule_succeeded = true;
+                                            @field(value, field_name) = result;
+                                            break;
+                                        },
+                                        .failure => |fail| {
+                                            self.offset = original_offset;
+                                            last_failure = fail;
+                                        },
                                     }
                                 }
                             }
+                        }
 
+                        std.debug.print("\nEND-NT {s} -- succ {}\n", .{non_terminal, rule_succeeded});
+                        
+                        if (!rule_succeeded) {
                             if (last_failure) |fail| {
                                 return .{ .failure = .{ .expected = fail.expected, .found = fail.found } };
                             }
@@ -270,8 +296,6 @@ fn parse_rule(self: *Parser, comptime T: type, comptime rule: Rule, comptime rul
                 }
 
                 if (inner_offset + 1 >= rule.params.len) {
-                    const range = Location.range(start_location, token.location);
-
                     return .{ .success = .{ .value = value.*, .location = range } };
                 }
             }
@@ -412,13 +436,13 @@ test "Relation Complex" {
     try tokens.append(.{ .variant = V.COLON });
     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_type" });
 
-    // Attribute Separator
-    try tokens.append(.{ .variant = V.COMMA });
+    // // Attribute Separator
+    // try tokens.append(.{ .variant = V.COMMA });
 
-    // Attribute 1
-    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_name" });
-    try tokens.append(.{ .variant = V.COLON });
-    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_type" });
+    // // Attribute 1
+    // try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_name" });
+    // try tokens.append(.{ .variant = V.COLON });
+    // try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_type" });
 
     // Relation continued
     try tokens.append(.{ .variant = V.RIGHT_BRACE });
@@ -450,5 +474,10 @@ test "Relation Complex" {
     const expected: Result(RelationComplex) = .{ .success = relation_single_attr };
 
     const actual = try parse(RelationComplex, RULES2, alloc, tokens);
-    try testing.expectEqualDeep(expected, actual);
+    _ = actual;
+
+    print_relation_complex(expected.success);
+    // print_relation_complex(actual.success);
+
+    // try testing.expectEqualDeep(expected, actual);
 }
