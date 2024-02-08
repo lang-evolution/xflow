@@ -92,9 +92,9 @@ const RULES1: []Rule = Rule.to_rules(.{
 const RULES2: []Rule = Rule.to_rules(.{
     .{ "start", .{"relation"} },
     .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", V.RIGHT_BRACE } },
-    .{ "attributes", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
-    // .{ "attributes", .{ "attribute", V.COMMA, "attributes" } },
-    // .{ "attributes", .{"attribute"} },
+    .{ "attributes", .{ "attribute", V.COMMA, "attributes" } },
+    .{ "attributes", .{"attribute"} },
+    .{ "attribute", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
 
 
     // .{ "start", .{"relation"} },
@@ -452,13 +452,13 @@ test "Relation Complex" {
     try tokens.append(.{ .variant = V.COLON });
     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_type" });
 
-    // // Attribute Separator
-    // try tokens.append(.{ .variant = V.COMMA });
+    // Attribute Separator
+    try tokens.append(.{ .variant = V.COMMA });
 
-    // // Attribute 1
-    // try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_name" });
-    // try tokens.append(.{ .variant = V.COLON });
-    // try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_type" });
+    // Attribute 1
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_name" });
+    try tokens.append(.{ .variant = V.COLON });
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_type" });
 
     // Relation continued
     try tokens.append(.{ .variant = V.RIGHT_BRACE });
