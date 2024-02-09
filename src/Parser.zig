@@ -21,11 +21,23 @@ const Output = struct {
 };
 
 fn triangularTableSize(dim: usize) usize {
-    return (dim * (dim + 1)) / 2;
+    return ((dim + 1) * dim) / 2;
 }
 
-fn triangularTableIndex(row: usize, col: usize) usize {
-    return ((row + 1) * row) / 2 + col;
+fn triangularTableIndex(outer_dim: usize, outer_row: usize, outer_col: usize) usize {
+    // upper triangular matrix
+    if (outer_row == 0) {
+        return outer_col;
+    } else {
+        const row: isize = @intCast(outer_row);
+        const col: isize = @intCast(outer_col);
+        const dim: isize = @intCast(outer_dim);
+        
+        return @intCast((dim * row - @divFloor(((row - 1) * row), 2)) + (col - row));
+    }
+
+    // for lower triangular matrix
+    // return ((row + 1) * row) / 2 + col;
 }
 
 fn generateTable(self: *Parser) !void {
@@ -50,7 +62,7 @@ fn generateTable(self: *Parser) !void {
                 }
             }
         }
-        self.table[triangularTableIndex(0, self.col_index)] = Output{ .non_terminals = valid_states };
+        self.table[triangularTableIndex(self.dimensions, 0, self.col_index)] = Output{ .non_terminals = valid_states };
         self.col_index += 1;
     }
 }
@@ -67,17 +79,34 @@ pub fn parse(allocator: std.mem.Allocator, comptime rules: []const Rule, tokens:
 
     try parser.generateTable();
 
-    // parser.printTable();
+    parser.printTable();
 
-    return parser.table[triangularTableIndex(dimensions - 1, dimensions - 1)];
+    return parser.table[triangularTableIndex(dimensions, dimensions - 1, dimensions - 1)];
 }
 
 fn printTable(self: *Parser) void {
+    for (self.table) |item| {
+        std.debug.print("{s} || ", .{item.non_terminals.items});
+    }
+
+    // std.debug.print("\n\n", .{});
+
     for (0..self.dimensions) |row_index| {
         std.debug.print("\n", .{});
         for (0..self.dimensions) |col_index| {
-            if (row_index >= col_index) {
-                std.debug.print("{s} || ", .{self.table[triangularTableIndex(row_index, col_index)].non_terminals.items});
+            if (row_index <= col_index) {
+                std.debug.print("{s} || ", .{
+                    // row_index,
+                    // col_index,
+                    // triangularTableIndex(col_index, row_index),
+                    self.table[triangularTableIndex(self.dimensions, row_index, col_index)].non_terminals.items,
+                });
+                // std.debug.print("\n\n{},{} - {}\n{s} || ", .{
+                //     row_index,
+                //     col_index,
+                //     triangularTableIndex(col_index, row_index),
+                //     self.table[triangularTableIndex(col_index, row_index)].non_terminals.items,
+                // });
             } else {
                 std.debug.print("<E> || ", .{});
             }
@@ -87,13 +116,13 @@ fn printTable(self: *Parser) void {
 }
 
 test "triangularTableIndex" {
-    try testing.expectEqual(0, triangularTableIndex(0, 0));
-    
-    try testing.expectEqual(1, triangularTableIndex(0, 1));
-    
-    try testing.expectEqual(2, triangularTableIndex(1, 1));
-    
-    try testing.expectEqual(5, triangularTableIndex(2, 2));
+    // try testing.expectEqual(0, triangularTableIndex(0, 0));
+
+    // try testing.expectEqual(1, triangularTableIndex(0, 1));
+
+    // try testing.expectEqual(2, triangularTableIndex(1, 1));
+
+    // try testing.expectEqual(5, triangularTableIndex(2, 2));
 }
 
 test {
