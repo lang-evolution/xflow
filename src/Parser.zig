@@ -6,6 +6,9 @@ const Rule = @import("./Rule.zig");
 const Symbol = Rule.Symbol;
 const Location = @import("./Location.zig");
 
+// Parser adapted from:
+// https://github.com/lagmoellertim/pyCYK
+
 allocator: std.mem.Allocator,
 table: []Output,
 tokens: std.ArrayList(Token),
@@ -32,12 +35,55 @@ fn triangularTableIndex(outer_dim: usize, outer_row: usize, outer_col: usize) us
         const row: isize = @intCast(outer_row);
         const col: isize = @intCast(outer_col);
         const dim: isize = @intCast(outer_dim);
-        
+
         return @intCast((dim * row - @divFloor(((row - 1) * row), 2)) + (col - row));
     }
 
     // for lower triangular matrix
     // return ((row + 1) * row) / 2 + col;
+}
+
+const Combinations = struct {
+    horizontal: std.ArrayList(Output),
+    vertical: std.ArrayList(Output),
+};
+
+fn getCollectionSets(self: *Parser, x_position: usize, outer_x_offset: usize) !?Combinations {
+    const full_table = self.table;
+
+    var table_segment = std.ArrayList(std.ArrayList(Output)).init(self.allocator);
+
+    var x_offset = outer_x_offset;
+    var y_position: usize = 0;
+
+    while (x_offset >= 2) {
+        var item_set = std.ArrayList(Output).init(self.allocator);
+        for (x_position..x_position + x_offset) |x| {
+            // TODO - may be wrong order of coordinates
+            try item_set.append(full_table[triangularTableIndex(self.dimensions, y_position, x)]);
+        }
+        if (x_offset > item_set.items.len) {
+            return null;
+        }
+        try table_segment.append(item_set);
+        x_offset -= 1;
+        y_position += 1;
+    }
+
+    var vertical_combinations = std.ArrayList(Output).init(self.allocator);
+    var horizontal_combinations = std.ArrayList(Output).init(self.allocator);
+
+    for (table_segment.items) |item| {
+        try vertical_combinations.append(item.items[0]);
+        try horizontal_combinations.append(item.getLast());
+    }
+
+    std.mem.reverse(Output, vertical_combinations.items);
+
+    return Combinations {
+        .horizontal = horizontal_combinations,
+        .vertical = vertical_combinations,
+    };
 }
 
 fn generateTable(self: *Parser) !void {
@@ -62,8 +108,21 @@ fn generateTable(self: *Parser) !void {
                 }
             }
         }
-        self.table[triangularTableIndex(self.dimensions, 0, self.col_index)] = Output{ .non_terminals = valid_states };
+        self.table[triangularTableIndex(self.dimensions, self.row_index, self.col_index)] = Output{ .non_terminals = valid_states };
         self.col_index += 1;
+    }
+
+    for (2..self.tokens.items.len + 1) |x_offset| {
+        self.row_index += 1;
+
+        for (0..self.tokens.items.len) |x_position| {
+            const collection_sets = try self.getCollectionSets(x_position, x_offset);
+            _ = collection_sets;
+            // if (collection_sets) |collection_sets| {
+            //     self.table[triangularTableIndex(self.dimensions, self.row_index, self.col_index)] = self.getValidCombinations(collection_sets);
+            //     self.col_index += 1;
+            // }
+        }
     }
 }
 
@@ -116,13 +175,13 @@ fn printTable(self: *Parser) void {
 }
 
 test "triangularTableIndex" {
-    // try testing.expectEqual(0, triangularTableIndex(0, 0));
+    try testing.expectEqual(0, triangularTableIndex(4, 0, 0));
 
-    // try testing.expectEqual(1, triangularTableIndex(0, 1));
+    try testing.expectEqual(1, triangularTableIndex(4, 0, 1));
 
-    // try testing.expectEqual(2, triangularTableIndex(1, 1));
+    try testing.expectEqual(4, triangularTableIndex(4, 1, 1));
 
-    // try testing.expectEqual(5, triangularTableIndex(2, 2));
+    try testing.expectEqual(7, triangularTableIndex(4, 2, 2));
 }
 
 test {
@@ -137,9 +196,9 @@ test {
         .{ "attributes", .{"attribute"} },
         .{ "attributes", .{ "attribute", V.COMMA, "attributes" } },
 
-        .{ "start", .{V.IDENTIFIER} },
-        .{ "start", .{V.LEFT_BRACE} },
-        .{ "start", .{V.LEFT_BRACE} },
+        .{ "one", .{V.IDENTIFIER} },
+        .{ "two", .{V.LEFT_BRACE} },
+        .{ "three", .{V.LEFT_BRACE} },
     });
 
     var tokens = std.ArrayList(Token).init(allocator);
