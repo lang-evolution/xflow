@@ -48,6 +48,46 @@ const Combinations = struct {
     vertical: std.ArrayList(Output),
 };
 
+fn getValidCombinations(self: *Parser, combinations: Combinations) !Output {
+    var valid_combinations = .{ .non_terminals = std.ArrayList([]const u8).init(self.allocator) };
+
+    const left_collection_set = combinations.horizontal;
+    const right_collection_set = combinations.vertical;
+
+    for (left_collection_set.items, 0..) |left_collection, num_collection| {
+        // _ = num_collection;
+        // _ = right_collection_set;
+        // std.debug.print("lc {s}\n", .{left_collection.non_terminals.items});
+
+        const right_collection = right_collection_set.items[num_collection];
+        for (left_collection.non_terminals.items) |left_item| {
+            for (right_collection.non_terminals.items) |right_item| {
+                std.debug.print("left {s} --- {s}\n", .{ left_item, right_item });
+
+                for (self.rules) |rule| {
+                    if (rule.params.len == 2) {
+                        switch (rule.params[0]) {
+                            .non_terminal => |right_non_terminal| {
+                                switch (rule.params[1]) {
+                                    .non_terminal => |left_non_terminal| {
+                                        if (std.mem.eql(u8, left_non_terminal, left_item) and std.mem.eql(u8, right_non_terminal, right_item)) {
+                                            try valid_combinations.non_terminals.append(rule.head);
+                                        }
+                                    },
+                                    else => {},
+                                }
+                            },
+                            else => {},
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    return valid_combinations;
+}
+
 fn getCollectionSets(self: *Parser, x_position: usize, outer_x_offset: usize) !?Combinations {
     const full_table = self.table;
 
@@ -80,7 +120,7 @@ fn getCollectionSets(self: *Parser, x_position: usize, outer_x_offset: usize) !?
 
     std.mem.reverse(Output, vertical_combinations.items);
 
-    return Combinations {
+    return Combinations{
         .horizontal = horizontal_combinations,
         .vertical = vertical_combinations,
     };
@@ -114,14 +154,13 @@ fn generateTable(self: *Parser) !void {
 
     for (2..self.tokens.items.len + 1) |x_offset| {
         self.row_index += 1;
+        self.col_index = 0;
 
         for (0..self.tokens.items.len) |x_position| {
-            const collection_sets = try self.getCollectionSets(x_position, x_offset);
-            _ = collection_sets;
-            // if (collection_sets) |collection_sets| {
-            //     self.table[triangularTableIndex(self.dimensions, self.row_index, self.col_index)] = self.getValidCombinations(collection_sets);
-            //     self.col_index += 1;
-            // }
+            if (try self.getCollectionSets(x_position, x_offset)) |collection_sets| {
+                self.table[triangularTableIndex(self.dimensions, self.row_index, self.col_index)] = try self.getValidCombinations(collection_sets);
+                self.col_index += 1;
+            }
         }
     }
 }
@@ -140,7 +179,7 @@ pub fn parse(allocator: std.mem.Allocator, comptime rules: []const Rule, tokens:
 
     parser.printTable();
 
-    return parser.table[triangularTableIndex(dimensions, dimensions - 1, dimensions - 1)];
+    return parser.table[triangularTableIndex(dimensions, 0, dimensions - 1)];
 }
 
 fn printTable(self: *Parser) void {
@@ -190,12 +229,13 @@ test {
     defer arena.deinit();
 
     const rules: []Rule = comptime Rule.to_rules(.{
-        .{ "start", .{"relation"} },
-        .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", V.RIGHT_BRACE } },
-        .{ "attribute", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
-        .{ "attributes", .{"attribute"} },
-        .{ "attributes", .{ "attribute", V.COMMA, "attributes" } },
+        // .{ "start", .{"relation"} },
+        // .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", V.RIGHT_BRACE } },
+        // .{ "attribute", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
+        // .{ "attributes", .{"attribute"} },
+        // .{ "attributes", .{ "attribute", V.COMMA, "attributes" } },
 
+        .{ "four", .{ "one", "two" } },
         .{ "one", .{V.IDENTIFIER} },
         .{ "two", .{V.LEFT_BRACE} },
         .{ "three", .{V.LEFT_BRACE} },
@@ -225,6 +265,6 @@ test {
     // try tokens.append(.{ .variant = V.EOF });
 
     const actual = (try parse(allocator, rules, tokens)).non_terminals.items;
-    _ = actual;
-    // std.debug.print("{any}\n", .{actual});
+    // _ = actual;
+    std.debug.print("{s}\n", .{actual});
 }
