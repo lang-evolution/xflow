@@ -8,11 +8,15 @@ const Location = @import("./Location.zig");
 
 allocator: std.mem.Allocator,
 table: []Output,
+tokens: std.ArrayList(Token),
 rules: []const Rule,
+row_index: usize = 0,
+col_index: usize = 0,
 
 const Parser = @This();
 
 const Output = struct {
+    // symbols: std.ArrayList(Symbol),
     non_terminals: std.ArrayList([]const u8),
 };
 
@@ -21,12 +25,39 @@ fn triangularTableSize(dim: usize) usize {
 }
 
 pub fn triangularTableIndex(row: usize, col: usize) usize {
-    return triangularTableSize(row - 1) + col;
+    if (row == 0) {
+        return col;
+    } else {
+        return triangularTableSize(row - 1) + col;
+    }
 }
 
-pub fn generateTable(self: *Parser) void {
-    self.table[50] = Output{ .non_terminals = std.ArrayList([]const u8).init(self.allocator) };
-    // _ = self;
+pub fn generateTable(self: *Parser) !void {
+    for (0..self.table.len) |table_index| {
+        self.table[table_index] = Output{ .non_terminals = std.ArrayList([]const u8).init(self.allocator) };
+    }
+
+    for (self.tokens.items) |token| {
+        var valid_states = std.ArrayList([]const u8).init(self.allocator);
+
+        for (self.rules) |rule| {
+            const key = rule.head;
+
+            if (rule.params.len == 1) {
+                switch (rule.params[0]) {
+                    .terminal => |variant| {
+                        if (variant == token.variant) {
+                            try valid_states.append(key);
+                        }
+                    },
+                    else => {},
+                }
+            }
+        }
+
+        self.table[triangularTableIndex(0, self.col_index)] = Output{ .non_terminals = valid_states };
+        self.col_index += 1;
+    }
 }
 
 pub fn parse(allocator: std.mem.Allocator, comptime rules: []const Rule, tokens: std.ArrayList(Token)) !Output {
@@ -34,10 +65,11 @@ pub fn parse(allocator: std.mem.Allocator, comptime rules: []const Rule, tokens:
     var parser = Parser{
         .allocator = allocator,
         .table = try allocator.alloc(Output, triangularTableSize(dimension)),
+        .tokens = tokens,
         .rules = rules,
     };
 
-    parser.generateTable();
+    try parser.generateTable();
 
     return parser.table[triangularTableIndex(dimension - 1, dimension - 1)];
 }
