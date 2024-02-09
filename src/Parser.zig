@@ -48,6 +48,12 @@ const Combinations = struct {
     vertical: std.ArrayList(Output),
 };
 
+fn print_output_list(output_list: std.ArrayList(Output)) void {
+    for (output_list.items) |output| {
+        std.debug.print(" {s}, ", .{output.non_terminals.items});
+    }    
+}
+
 fn getValidCombinations(self: *Parser, combinations: Combinations) !Output {
     var valid_combinations = .{ .non_terminals = std.ArrayList([]const u8).init(self.allocator) };
 
@@ -55,14 +61,10 @@ fn getValidCombinations(self: *Parser, combinations: Combinations) !Output {
     const right_collection_set = combinations.vertical;
 
     for (left_collection_set.items, 0..) |left_collection, num_collection| {
-        // _ = num_collection;
-        // _ = right_collection_set;
-        // std.debug.print("lc {s}\n", .{left_collection.non_terminals.items});
-
         const right_collection = right_collection_set.items[num_collection];
         for (left_collection.non_terminals.items) |left_item| {
             for (right_collection.non_terminals.items) |right_item| {
-                std.debug.print("left {s} --- {s}\n", .{ left_item, right_item });
+                // std.debug.print("left {s} / right {s}\n", .{ left_item, right_item });
 
                 for (self.rules) |rule| {
                     if (rule.params.len == 2) {
@@ -148,7 +150,7 @@ fn generateTable(self: *Parser) !void {
                 }
             }
         }
-        self.table[triangularTableIndex(self.dimensions, self.row_index, self.col_index)] = Output{ .non_terminals = valid_states };
+        self.table[triangularTableIndex(self.dimensions, 0, self.col_index)] = Output{ .non_terminals = valid_states };
         self.col_index += 1;
     }
 
@@ -158,8 +160,18 @@ fn generateTable(self: *Parser) !void {
 
         for (0..self.tokens.items.len) |x_position| {
             if (try self.getCollectionSets(x_position, x_offset)) |collection_sets| {
+                
+                std.debug.print("\n\n [", .{});
+                print_output_list(collection_sets.horizontal);
+                std.debug.print("] , [ ", .{});
+                print_output_list(collection_sets.vertical);
+                std.debug.print(" ] \n--------", .{});
+                
                 self.table[triangularTableIndex(self.dimensions, self.row_index, self.col_index)] = try self.getValidCombinations(collection_sets);
                 self.col_index += 1;
+            } else {
+                std.debug.print("\n\nNONE", .{});
+                std.debug.print("\n--------\n\n", .{});
             }
         }
     }
@@ -235,10 +247,11 @@ test {
         // .{ "attributes", .{"attribute"} },
         // .{ "attributes", .{ "attribute", V.COMMA, "attributes" } },
 
+        .{ "five", .{ "four", "one" } },
         .{ "four", .{ "one", "two" } },
         .{ "one", .{V.IDENTIFIER} },
         .{ "two", .{V.LEFT_BRACE} },
-        .{ "three", .{V.LEFT_BRACE} },
+        // .{ "three", .{V.IDENTIFIER} },
     });
 
     var tokens = std.ArrayList(Token).init(allocator);
