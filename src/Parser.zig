@@ -24,18 +24,8 @@ fn triangularTableSize(dim: usize) usize {
     return (dim * (dim + 1)) / 2;
 }
 
-fn triangularTableIndex(dim: usize, row: usize, col: usize) usize {
-    var pos: usize = 0;
-
-    for (1..row + 1) |k| {
-        pos += dim - k;
-    }
-
-    pos += col - row;
-    
-    pos -= 1;
-
-    return pos;
+fn triangularTableIndex(row: usize, col: usize) usize {
+    return ((row + 1) * row) / 2 + col;
 }
 
 fn generateTable(self: *Parser) !void {
@@ -60,7 +50,7 @@ fn generateTable(self: *Parser) !void {
                 }
             }
         }
-        self.table[triangularTableIndex(self.dimensions, 0, self.col_index)] = Output{ .non_terminals = valid_states };
+        self.table[triangularTableIndex(0, self.col_index)] = Output{ .non_terminals = valid_states };
         self.col_index += 1;
     }
 }
@@ -79,7 +69,7 @@ pub fn parse(allocator: std.mem.Allocator, comptime rules: []const Rule, tokens:
 
     // parser.printTable();
 
-    return parser.table[triangularTableIndex(dimensions, dimensions - 1, dimensions - 1)];
+    return parser.table[triangularTableIndex(dimensions - 1, dimensions - 1)];
 }
 
 fn printTable(self: *Parser) void {
@@ -87,7 +77,7 @@ fn printTable(self: *Parser) void {
         std.debug.print("\n", .{});
         for (0..self.dimensions) |col_index| {
             if (row_index >= col_index) {
-                std.debug.print("{s} || ", .{self.table[triangularTableIndex(self.dimensions, row_index, col_index)].non_terminals.items});
+                std.debug.print("{s} || ", .{self.table[triangularTableIndex(row_index, col_index)].non_terminals.items});
             } else {
                 std.debug.print("<E> || ", .{});
             }
@@ -97,11 +87,13 @@ fn printTable(self: *Parser) void {
 }
 
 test "triangularTableIndex" {
-    try testing.expectEqual(triangularTableIndex(5, 0, 0), 0);
+    try testing.expectEqual(0, triangularTableIndex(0, 0));
     
-    try testing.expectEqual(triangularTableIndex(5, 0, 1), 1);
+    try testing.expectEqual(1, triangularTableIndex(0, 1));
     
-    try testing.expectEqual(triangularTableIndex(5, 1, 1), 4);
+    try testing.expectEqual(2, triangularTableIndex(1, 1));
+    
+    try testing.expectEqual(5, triangularTableIndex(2, 2));
 }
 
 test {
