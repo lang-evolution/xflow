@@ -154,10 +154,13 @@ fn generateTable(self: *Parser) !void {
                 // printOutputList(collection_sets.vertical);
                 // std.debug.print(" ] \n--------", .{});
 
-                // self.printTable();
+                self.printTable();
 
-                var last_item = self.table.getLast();
-                try last_item.append(try self.getValidCombinations(collection_sets));
+                const valid_combinations = try self.getValidCombinations(collection_sets);
+                std.debug.print("\ngot: {s}\n", .{valid_combinations.non_terminals.items});
+                try self.table.items[self.table.items.len - 1].append(valid_combinations);
+                
+                self.printTable();
 
                 // self.printTable();
             } else {
@@ -186,29 +189,13 @@ pub fn parse(allocator: std.mem.Allocator, comptime rules: []const Rule, tokens:
 }
 
 fn printTable(self: *Parser) void {
-    // std.debug.print("\n\n", .{});
-    // for (self.table) |item| {
-    //     std.debug.print("{s} || ", .{item.non_terminals.items});
-    // }
-
     std.debug.print("\n\n", .{});
 
     for (0..self.dimensions) |row_index| {
         std.debug.print("\n", .{});
         for (0..self.dimensions) |col_index| {
-            if (row_index <= col_index) {
-                std.debug.print("{s} || ", .{
-                    // row_index,
-                    // col_index,
-                    // triangularTableIndex(col_index, row_index),
-                    self.table.items[row_index].items[col_index].non_terminals.items,
-                });
-                // std.debug.print("\n\n{},{} - {}\n{s} || ", .{
-                //     row_index,
-                //     col_index,
-                //     triangularTableIndex(col_index, row_index),
-                //     self.table[triangularTableIndex(col_index, row_index)].non_terminals.items,
-                // });
+            if (row_index < self.table.items.len and col_index < self.table.items[row_index].items.len) {
+                std.debug.print("{s} || ", .{self.table.items[row_index].items[col_index].non_terminals.items});
             } else {
                 std.debug.print("<E> || ", .{});
             }
