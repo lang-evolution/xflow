@@ -22,7 +22,7 @@ pub const Failure = struct {
 
 const Output = struct {
     result: []const u8,
-    symbol: Symbol,
+    token: ?Token = null,
     inner_left: ?*Output = null,
     inner_right: ?*Output = null,
     failure: ?Failure = null,
@@ -63,7 +63,7 @@ fn generateTable(self: *Parser) !void {
                         if (variant == token.variant) {
                             try self.table[triangularTableIndex(self.dimensions, token_index, token_index)].append(.{
                                 .result = rule.head,
-                                .symbol = rule.params[0],
+                                .token = token,
                             });
                         }
                     },
@@ -94,10 +94,7 @@ fn generateTable(self: *Parser) !void {
 
                                         const i_k = self.table[triangularTableIndex(self.dimensions, act_i, act_k)];
 
-                                        // std.debug.print("\n------\n", .{});
-
                                         for (i_k.items) |left_nt_existing| {
-                                            // std.debug.print("\n{s}\n", .{left_nt_existing});
                                             if (std.mem.eql(u8, left_nt_existing.result, left_nt)) {
                                                 left_output = left_nt_existing;
                                                 break;
@@ -112,12 +109,6 @@ fn generateTable(self: *Parser) !void {
                                             }
                                         }
 
-                                        // if (!left_exists) {
-                                        //     // try self.table[triangularTableIndex(self.dimensions, act_i, act_j)].failures.append(.{
-                                        //     //     .expected = &.{ .{ .non_terminal = "asdf" } }, .found = undefined
-                                        //     // });
-                                        // } else if (!right_exists) {}
-
                                         if (left_output) |left_output_inner| {
                                             if (right_output) |right_output_inner| {
                                                 const dupe_left_output = try self.allocator.dupe(Output, &.{left_output_inner});
@@ -128,7 +119,6 @@ fn generateTable(self: *Parser) !void {
 
                                                 try self.table[triangularTableIndex(self.dimensions, act_i, act_j)].append(.{
                                                     .result = rule.head,
-                                                    .symbol = .{ .non_terminal = rule.head },
                                                     .inner_left = dupe_left_output_ptr,
                                                     .inner_right = dupe_right_output_ptr,
                                                 });
@@ -182,12 +172,27 @@ fn printTable(self: *Parser) void {
     }
 }
 
+fn printToken(token: Token) void {
+    if (token.lexeme) |lexeme| {
+        std.debug.print("var {s} - lex {s}\n", .{ @tagName(token.variant), lexeme });
+    } else {
+        std.debug.print("var {s}\n", .{ @tagName(token.variant) });
+    }
+}
+
 fn printOutput(output: Output) void {
-    std.debug.print("\nOutput -- {s}\n", .{output.result});
+    std.debug.print("\nOutput -- {s} -- ", .{output.result});
+
+    if (output.token) |token| {
+        printToken(token);
+    }
+
     if (output.inner_left) |inner_left| {
+        std.debug.print("\nLEFT\n", .{});
         printOutput(inner_left.*);
     }
     if (output.inner_right) |inner_right| {
+        std.debug.print("\nRIGHT\n", .{});
         printOutput(inner_right.*);
     }
 }
@@ -200,6 +205,9 @@ fn printOutputs(outputs: std.ArrayList(Output)) void {
     std.debug.print("\n------ END OUTPUTS -----\n", .{});
 }
 
+// fn outputToStruct(comptime T: type, output: Output) T {
+// }
+
 test "triangularTableIndex" {
     try testing.expectEqual(0, triangularTableIndex(4, 0, 0));
 
@@ -210,7 +218,7 @@ test "triangularTableIndex" {
     try testing.expectEqual(7, triangularTableIndex(4, 2, 2));
 }
 
-test "error" {
+test "convert" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     const allocator = arena.allocator();
     defer arena.deinit();
