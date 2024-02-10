@@ -17,17 +17,19 @@ const NormalizeRules = @This();
 
 // deep copies a rule and adds it
 fn pushRule(self: *NormalizeRules, rule: Rule) void {
-    var new_rule = rule;
+    const new_rule = rule;
 
-    var params: [MAX_PARAM_COUNT]Symbol = undefined;
-    var param_count: usize = 0;
+    // what is below is wrong because we return a slice that goes out of scope here
+    
+    // var params: [MAX_PARAM_COUNT]Symbol = undefined;
+    // var param_count: usize = 0;
 
-    for (new_rule.params, 0..) |param, param_index| {
-        params[param_index] = param;
-        param_count += 1;
-    }
+    // for (new_rule.params, 0..) |param, param_index| {
+    //     params[param_index] = param;
+    //     param_count += 1;
+    // }
 
-    new_rule.params = params[0..param_count];
+    // new_rule.params = params[0..param_count];
 
     self.rules[self.last_updated_rule] = new_rule;
 
@@ -154,20 +156,20 @@ pub fn normalize(comptime rules: []Rule) []Rule {
     }
 
     normalize_rules.eliminateNonsolitaryTerminals();
-    normalize_rules.eliminateUnit();
     normalize_rules.eliminateMoreThanTwo();
+    // normalize_rules.eliminateUnit();
 
     return normalize_rules.convertRulesFromOptions();
 }
 
 const RULES: []Rule = normalize(Rule.toRules(.{
-    // .{ "start", .{"relation"} },
-    // .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", V.RIGHT_BRACE } },
+    .{ "start", .{"relation"} },
+    .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", V.RIGHT_BRACE, V.EOF } },
     // .{ "attribute", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
     // .{ "attributes", .{"attribute"} },
     // .{ "attributes", .{ "attribute", V.COMMA, "attributes" } },
     
-    .{ "one", .{ "two", "three", "four", "five" } },
+    // .{ "one", .{ "two", "three", "four", "five" } },
 }));
 
 test "rules" {
