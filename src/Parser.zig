@@ -15,7 +15,15 @@ dimensions: usize,
 
 const Parser = @This();
 
-const Output = std.ArrayList([]const u8);
+pub const Failure = struct {
+    expected: []const Symbol,
+    found: Token,
+};
+
+const Output = struct {
+    results: std.ArrayList([]const u8),
+    failures: std.ArrayList(Failure),
+};
 
 fn triangularTableSize(dim: usize) usize {
     return ((dim + 1) * dim) / 2;
@@ -47,7 +55,10 @@ fn printOutputList(output_list: std.ArrayList(Output)) void {
 // https://www.geeksforgeeks.org/cyk-algorithm-for-context-free-grammar/
 fn generateTable(self: *Parser) !void {
     for (0..self.table.len) |table_index| {
-        self.table[table_index] = Output.init(self.allocator);
+        self.table[table_index] = Output{
+            .results = std.ArrayList([]const u8).init(self.allocator),
+            .failures = std.ArrayList(Failure).init(self.allocator),
+        };
     }
 
     for (self.tokens.items, 0..) |token, token_index| {
@@ -56,7 +67,7 @@ fn generateTable(self: *Parser) !void {
                 switch (rule.params[0]) {
                     .terminal => |variant| {
                         if (variant == token.variant) {
-                            try self.table[triangularTableIndex(self.dimensions, token_index, token_index)].append(rule.head);
+                            try self.table[triangularTableIndex(self.dimensions, token_index, token_index)].results.append(rule.head);
                         }
                     },
                     else => {},
@@ -85,7 +96,7 @@ fn generateTable(self: *Parser) !void {
                                         var left_exists = false;
                                         var right_exists = false;
 
-                                        for (i_k.items) |left_nt_existing| {
+                                        for (i_k.results.items) |left_nt_existing| {
                                             if (std.mem.eql(u8, left_nt_existing, left_nt)) {
                                                 left_exists = true;
                                                 break;
@@ -93,7 +104,7 @@ fn generateTable(self: *Parser) !void {
                                         }
 
                                         const k_j = self.table[triangularTableIndex(self.dimensions, act_k + 1, act_j)];
-                                        for (k_j.items) |right_nt_existing| {
+                                        for (k_j.results.items) |right_nt_existing| {
                                             if (std.mem.eql(u8, right_nt_existing, right_nt)) {
                                                 right_exists = true;
                                                 break;
@@ -101,7 +112,7 @@ fn generateTable(self: *Parser) !void {
                                         }
 
                                         if (left_exists and right_exists) {
-                                            try self.table[triangularTableIndex(self.dimensions, act_i, act_j)].append(rule.head);
+                                            try self.table[triangularTableIndex(self.dimensions, act_i, act_j)].results.append(rule.head);
                                         }
                                     },
                                     else => {},
@@ -140,7 +151,7 @@ fn printTable(self: *Parser) void {
         std.debug.print("\n", .{});
         for (0..self.dimensions) |col_index| {
             if (row_index <= col_index) {
-                std.debug.print("{s} || ", .{self.table[triangularTableIndex(self.dimensions, row_index, col_index)].items});
+                std.debug.print("{s} || ", .{self.table[triangularTableIndex(self.dimensions, row_index, col_index)].results.items});
             } else {
                 std.debug.print("<E> || ", .{});
             }
@@ -157,6 +168,28 @@ test "triangularTableIndex" {
     try testing.expectEqual(4, triangularTableIndex(4, 1, 1));
 
     try testing.expectEqual(7, triangularTableIndex(4, 2, 2));
+}
+
+test "error" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const allocator = arena.allocator();
+    defer arena.deinit();
+
+    const rules: []Rule = comptime Rule.toRules(.{
+        // .{ "five", .{ "four", "one" } },
+        .{ "four", .{ "one", "two" } },
+        .{ "one", .{V.IDENTIFIER} },
+        .{ "two", .{V.LEFT_BRACE} },
+    });
+
+    var tokens = std.ArrayList(Token).init(allocator);
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "rel0" });
+    try tokens.append(.{ .variant = V.LEFT_BRACE });
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_name" });
+
+    const actual = (try parseLeaky(allocator, rules, tokens)).results.items;
+    _ = actual;
+    // try testing.expectEqual("five", actual[0]);
 }
 
 test "numbers" {
@@ -176,7 +209,7 @@ test "numbers" {
     try tokens.append(.{ .variant = V.LEFT_BRACE });
     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_name" });
 
-    const actual = (try parseLeaky(allocator, rules, tokens)).items;
+    const actual = (try parseLeaky(allocator, rules, tokens)).results.items;
     try testing.expectEqual("five", actual[0]);
 }
 
@@ -218,6 +251,6 @@ test "relation" {
     try tokens.append(.{ .variant = V.RIGHT_BRACE });
     try tokens.append(.{ .variant = V.EOF });
 
-    const actual = (try parseLeaky(allocator, rules, tokens)).items;
+    const actual = (try parseLeaky(allocator, rules, tokens)).results.items;
     try testing.expectEqual("start", actual[0]);
 }
