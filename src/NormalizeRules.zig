@@ -105,29 +105,59 @@ fn eliminateMoreThanTwo(comptime self: *NormalizeRules) void {
     }
 }
 
-fn eliminateUnit(comptime self: *NormalizeRules) void {
+fn takeNextUnit(comptime self: *NormalizeRules) ?struct { head: []const u8, non_terminal: []const u8 } {
     for (0..self.last_updated_rule) |rule_index| {
         if (self.rules[rule_index]) |rule| {
-            const rule_non_terminal = rule.head;
-            const params = rule.params;
-            if (params.len == 1) {
-                switch (params[0]) {
-                    .terminal => {},
+            if (rule.params.len == 1) {
+                switch (rule.params[0]) {
                     .non_terminal => |non_terminal| {
                         self.rules[rule_index] = null;
-                        for (0..self.last_updated_rule) |inner_rule_index| {
-                            if (self.rules[inner_rule_index]) |inner_rule| {
-                                const inner_rule_non_terminal = inner_rule.head;
-                                const inner_params = inner_rule.params;
-                                if (std.mem.eql(u8, non_terminal, inner_rule_non_terminal)) {
-                                    self.rules[inner_rule_index] = null;
-                                    self.pushRule(Rule{ .head = rule_non_terminal, .params = inner_params });
-                                }
-                            }
-                        }
+                        return .{ .head = rule.head, .non_terminal = non_terminal };
                     },
+                    .terminal => {},
                 }
             }
+        }
+    }
+
+    return null;
+}
+
+fn renameRuleHeads(comptime self: *NormalizeRules, original_name: []const u8, new_name: []const u8) void {
+    for (0..self.last_updated_rule) |rule_index| {
+        if (self.rules[rule_index]) |rule| {
+            if (std.mem.eql(u8, rule.head, original_name)) {
+                self.rules[rule_index] = null;
+                self.pushRule(Rule{ .head = new_name, .params = rule.params });
+            }
+        }
+    }
+}
+
+fn replaceParamOccurences(comptime self: *NormalizeRules, original_param: []const u8, new_param: []const u8) void {
+    for (0..self.last_updated_rule) |rule_index| {
+        if (self.rules[rule_index]) |rule| {
+            for (rule.params, 0..rule.params.len) |param, param_index| {
+                switch (param) {
+                    .non_terminal => |non_terminal| {
+                        if (std.mem.eql(u8, non_terminal, original_param)) {
+                            rule.params[param_index] = .{ .non_terminal = new_param };
+                        }
+                    },
+                    .terminal => {},
+                }
+            }
+        }
+    }
+}
+
+fn eliminateUnit(comptime self: *NormalizeRules) void {
+    while (true) {
+        if (self.takeNextUnit()) |unit| {
+            self.renameRuleHeads(unit.non_terminal, unit.head);
+            self.replaceParamOccurences(unit.non_terminal, unit.head);
+        } else {
+            return;
         }
     }
 }
@@ -155,8 +185,8 @@ pub fn normalize(comptime rules: []Rule) []Rule {
         normalize_rules.pushRule(rule);
     }
 
-    normalize_rules.eliminateNonsolitaryTerminals();
-    normalize_rules.eliminateMoreThanTwo();
+    // normalize_rules.eliminateNonsolitaryTerminals();
+    // normalize_rules.eliminateMoreThanTwo();
     normalize_rules.eliminateUnit();
 
     return normalize_rules.convertRulesFromOptions();
@@ -170,8 +200,24 @@ const RULES: []Rule = normalize(Rule.toRules(.{
     // .{ "attributes", .{ "attribute", V.COMMA, "attributes" } },
 
     .{ "one", .{ "two", "three", "four", "five" } },
+    .{ "one", .{ "eight", "nine" } },
     .{ "five", .{"one"} },
+    .{ "six", .{"one"} },
+    .{ "seven", .{ "one", "three" } },
 }));
+
+const RULES_EXPECTED_0: []Rule = Rule.toRules(.{
+    .{ "five", .{ "two", "three", "four", "five" } },
+    .{ "five", .{ "eight", "nine" } },
+    .{ "six", .{"five"} },
+    .{ "seven", .{ "five", "three" } },
+});
+
+const RULES_EXPECTED_1: []Rule = Rule.toRules(.{
+    .{ "six", .{ "two", "three", "four", "five" } },
+    .{ "six", .{ "eight", "nine" } },
+    .{ "seven", .{ "six", "three" } },
+});
 
 test "rules" {
     // const normalize_rules = comptime normalize(RULES);
