@@ -176,7 +176,7 @@ fn printToken(token: Token) void {
     if (token.lexeme) |lexeme| {
         std.debug.print("var {s} - lex {s}\n", .{ @tagName(token.variant), lexeme });
     } else {
-        std.debug.print("var {s}\n", .{ @tagName(token.variant) });
+        std.debug.print("var {s}\n", .{@tagName(token.variant)});
     }
 }
 
@@ -205,8 +205,36 @@ fn printOutputs(outputs: std.ArrayList(Output)) void {
     std.debug.print("\n------ END OUTPUTS -----\n", .{});
 }
 
-// fn outputToStruct(comptime T: type, output: Output) T {
-// }
+fn flattenOutput(allocator: std.mem.Allocator, output: Output) !std.ArrayList([]const u8) {
+    var result = std.ArrayList([]const u8).init(allocator);
+    if (output.token) |token| {
+        if (token.lexeme) |lexeme| {
+            try result.append(lexeme);
+        }
+    }
+
+    if (output.inner_left) |inner_left| {
+        const inner_left_results = try flattenOutput(allocator, inner_left.*);
+        try result.appendSlice(inner_left_results.items);
+    }
+
+    if (output.inner_right) |inner_right| {
+        const inner_right_results = try flattenOutput(allocator, inner_right.*);
+        try result.appendSlice(inner_right_results.items);
+    }
+
+    return result;
+}
+
+fn outputToStruct(comptime T: type, flattened: std.ArrayList([]const u8)) T {
+    var value: T = undefined;
+
+    inline for (@typeInfo(T).Struct.fields, 0..) |field, field_index| {
+        @field(value, field.name) = flattened.items[field_index];
+    }
+
+    return value;
+}
 
 test "triangularTableIndex" {
     try testing.expectEqual(0, triangularTableIndex(4, 0, 0));
@@ -237,7 +265,19 @@ test "convert" {
 
     const actual = (try parseLeaky(allocator, rules, tokens));
 
-    printOutputs(actual);
+    // printOutputs(actual);
+
+    const flattened = (try flattenOutput(allocator, actual.items[0]));
+    for (flattened.items) |item| {
+        std.debug.print("\n{s}\n", .{item});
+    }
+
+    const Five = struct {
+        a: []const u8,
+        b: []const u8,
+    };
+
+    std.debug.print("\n{any}\n", .{outputToStruct(Five, flattened)});
 
     // try testing.expectEqual("five", actual[0]);
 }
