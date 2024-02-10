@@ -126,7 +126,9 @@ fn generateTable(self: *Parser) !void {
     }
 }
 
-pub fn parse(allocator: std.mem.Allocator, comptime rules: []const Rule, tokens: std.ArrayList(Token)) !Output {
+// 'Leaky' means it does not clean up its allocations
+// use an ArenaAllocator in conjunction with this function
+pub fn parseLeaky(allocator: std.mem.Allocator, comptime rules: []const Rule, tokens: std.ArrayList(Token)) !Output {
     const dimensions = tokens.items.len;
     var parser = Parser{
         .allocator = allocator,
@@ -172,7 +174,7 @@ test "numbers" {
     const allocator = arena.allocator();
     defer arena.deinit();
 
-    const rules: []Rule = comptime Rule.to_rules(.{
+    const rules: []Rule = comptime Rule.toRules(.{
         // .{ "start", .{"relation"} },
         // .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", V.RIGHT_BRACE } },
         // .{ "attribute", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
@@ -209,7 +211,7 @@ test "numbers" {
     // try tokens.append(.{ .variant = V.RIGHT_BRACE });
     // try tokens.append(.{ .variant = V.EOF });
 
-    const actual = (try parse(allocator, rules, tokens)).items;
+    const actual = (try parseLeaky(allocator, rules, tokens)).items;
     // _ = actual;
     std.debug.print("\nfinal value: {s}\n", .{actual});
 }

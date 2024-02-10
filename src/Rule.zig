@@ -11,7 +11,7 @@ params: []Symbol,
 
 const Rule = @This();
 
-pub fn to_rule_param(comptime value: anytype) Symbol {
+pub fn toRuleParam(comptime value: anytype) Symbol {
     const T = @TypeOf(value);
 
     switch(@typeInfo(T)) {
@@ -20,22 +20,22 @@ pub fn to_rule_param(comptime value: anytype) Symbol {
     }
 }
 
-fn struct_size(value: anytype) comptime_int {
+fn structSize(value: anytype) comptime_int {
     return @typeInfo(@TypeOf(value)).Struct.fields.len;
 }
 
-pub fn to_rules(comptime rules: anytype) []Rule {
-    const rule_count = struct_size(rules);
+pub fn toRules(comptime rules: anytype) []Rule {
+    const rule_count = structSize(rules);
     var rules_result: [rule_count]Rule = undefined;
     var current_rule: u64 = 0;
 
     for (rules) |rule| {
-        const param_count = struct_size(rule[1]);
+        const param_count = structSize(rule[1]);
         var params: [param_count]Symbol = undefined;
         var current_param: u64 = 0;
 
         for (rule[1]) |param| {
-            params[current_param] = to_rule_param(param);
+            params[current_param] = toRuleParam(param);
             current_param += 1;
         }
 
@@ -46,7 +46,7 @@ pub fn to_rules(comptime rules: anytype) []Rule {
     return &rules_result;
 }
 
-pub fn print_rules(rules: []Rule) void {
+pub fn printRules(rules: []Rule) void {
     for (rules) |rule| {
         std.debug.print("\nRULE: '{s}'\n", .{rule.head});
         for (rule.params) |param| {
