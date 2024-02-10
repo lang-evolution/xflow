@@ -170,7 +170,7 @@ const RULES: []Rule = normalize(Rule.toRules(.{
     .{ "one", .{ "two", "three", "four", "five" } },
 }));
 
-test {
+test "rules" {
     // const normalize_rules = comptime normalize(RULES);
     // _ = normalize_rules;
 
