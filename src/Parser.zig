@@ -7,15 +7,10 @@ const Symbol = Rule.Symbol;
 const Location = @import("./Location.zig");
 const NormalizeRules = @import("./NormalizeRules.zig");
 
-// Parser adapted from:
-// https://github.com/lagmoellertim/pyCYK
-
 allocator: std.mem.Allocator,
 table: []Output,
 tokens: std.ArrayList(Token),
 rules: []const Rule,
-row_index: usize = 0,
-col_index: usize = 0,
 dimensions: usize,
 
 const Parser = @This();
@@ -28,15 +23,11 @@ fn triangularTableSize(dim: usize) usize {
 
 fn triangularTableIndex(outer_dim: usize, outer_row: usize, outer_col: usize) usize {
     // upper triangular matrix
-    if (outer_row == 0) {
-        return outer_col;
-    } else {
-        const row: isize = @intCast(outer_row);
-        const col: isize = @intCast(outer_col);
-        const dim: isize = @intCast(outer_dim);
+    const row: isize = @intCast(outer_row);
+    const col: isize = @intCast(outer_col);
+    const dim: isize = @intCast(outer_dim);
 
-        return @intCast((dim * row - @divFloor(((row - 1) * row), 2)) + (col - row));
-    }
+    return @intCast((dim * row - @divFloor(((row - 1) * row), 2)) + (col - row));
 
     // for lower triangular matrix
     // return ((row + 1) * row) / 2 + col;
@@ -59,21 +50,19 @@ fn generateTable(self: *Parser) !void {
         self.table[table_index] = Output.init(self.allocator);
     }
 
-    for (self.tokens.items) |token| {
+    for (self.tokens.items, 0..) |token, token_index| {
         for (self.rules) |rule| {
             if (rule.params.len == 1) {
                 switch (rule.params[0]) {
                     .terminal => |variant| {
                         if (variant == token.variant) {
-                            try self.table[triangularTableIndex(self.dimensions, self.col_index, self.col_index)].append(rule.head);
+                            try self.table[triangularTableIndex(self.dimensions, token_index, token_index)].append(rule.head);
                         }
                     },
                     else => {},
                 }
             }
         }
-
-        self.col_index += 1;
     }
 
     for (2..self.dimensions + 1) |l| {
