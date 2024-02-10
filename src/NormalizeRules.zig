@@ -1,7 +1,7 @@
 const std = @import("std");
 const Parser = @import("./Parser.zig");
-const Rule = Parser.Rule;
-const Symbol = Parser.Symbol;
+const Rule = @import("./Rule.zig");
+const Symbol = Rule.Symbol;
 const Token = @import("./Token.zig");
 const V = Token.Variant;
 
@@ -22,7 +22,7 @@ fn pushRule(self: *NormalizeRules, rule: Rule) void {
 fn eliminateNonsolitaryTerminals(comptime self: *NormalizeRules) void {
     for (0..self.last_updated_rule) |rule_index| {
         if (self.rules[rule_index]) |rule| {
-            const params = rule[1];
+            const params = rule.params;
             for (params, 0..) |param, param_index| {
                 switch (param) {
                     .terminal => |term| {
@@ -31,14 +31,14 @@ fn eliminateNonsolitaryTerminals(comptime self: *NormalizeRules) void {
                         var has_rule = false;
                         for (0..self.last_updated_rule) |rule_index0| {
                             if (self.rules[rule_index0]) |rule0| {
-                                if (std.mem.eql(u8, rule0[0], term_name)) {
+                                if (std.mem.eql(u8, rule0.head, term_name)) {
                                     has_rule = false;
                                 }
                             }
                         }
                         if (!has_rule) {
                             const new_params: []const Symbol = &.{.{ .terminal = term }};
-                            self.pushRule(Rule{ term_name, @constCast(new_params) });
+                            self.pushRule(Rule{ .head = term_name, .params = @constCast(new_params) });
                         }
                         params[param_index] = .{ .non_terminal = term_name };
                     },
@@ -55,11 +55,11 @@ fn eliminateMoreThanTwo(self: *NormalizeRules) void {
 
     for (0..self.last_updated_rule) |rule_index| {
         if (self.rules[rule_index]) |rule| {
-            const rule_non_terminal = rule[0];
-            const params = rule[1];
+            const rule_non_terminal = rule.head;
+            const params = rule.params;
             if (params.len > 2) {
                 const new_params: []const Symbol = &.{ params[0], .{ .non_terminal = "A1" } };
-                self.pushRule(Rule{ rule_non_terminal, @constCast(new_params) });
+                self.pushRule(Rule{ .head = rule_non_terminal, .params = @constCast(new_params) });
                 // for (params) |param| {
                 //     // @compileLog(param);
                 // }
@@ -73,8 +73,8 @@ fn eliminateMoreThanTwo(self: *NormalizeRules) void {
 fn eliminateUnit(comptime self: *NormalizeRules) void {
     for (0..self.last_updated_rule) |rule_index| {
         if (self.rules[rule_index]) |rule| {
-            const rule_non_terminal = rule[0];
-            const params = rule[1];
+            const rule_non_terminal = rule.head;
+            const params = rule.params;
             if (params.len == 1) {
                 switch (params[0]) {
                     .terminal => {},
@@ -83,10 +83,10 @@ fn eliminateUnit(comptime self: *NormalizeRules) void {
 
                         for (0..self.last_updated_rule) |inner_rule_index| {
                             if (self.rules[inner_rule_index]) |inner_rule| {
-                                const inner_rule_non_terminal = inner_rule[0];
-                                const inner_params = inner_rule[1];
+                                const inner_rule_non_terminal = inner_rule.head;
+                                const inner_params = inner_rule.params;
                                 if (std.mem.eql(u8, non_terminal, inner_rule_non_terminal)) {
-                                    self.pushRule(Rule{ rule_non_terminal, inner_params });
+                                    self.pushRule(Rule{ .head = rule_non_terminal, .params = inner_params });
                                 }
                             }
                         }
@@ -112,7 +112,7 @@ pub fn convertRulesFromOptions(comptime self: *NormalizeRules) []Rule {
     return updated_rules[0..updated_index];
 }
 
-pub fn normalize(comptime rules: []Rule) []Rule {
+pub fn normalize(comptime rules: []Rule) void {
     @setEvalBranchQuota(2000000);
     var normalize_rules = NormalizeRules{};
 
@@ -123,16 +123,18 @@ pub fn normalize(comptime rules: []Rule) []Rule {
     normalize_rules.eliminateNonsolitaryTerminals();
     normalize_rules.eliminateMoreThanTwo();
     normalize_rules.eliminateUnit();
-
-    return normalize_rules.convertRulesFromOptions();
 }
 
 test {
-    // var rules: []Rule = comptime Rule.to_rules(.{
-    //     .{ "start", .{"relation"} },
-    //     .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", V.RIGHT_BRACE } },
-    //     .{ "attribute", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
-    //     .{ "attributes", .{"attribute"} },
-    //     .{ "attributes", .{ "attribute", V.COMMA, "attributes" } },
-    // });
+    const rules: []Rule = comptime Rule.toRules(.{
+        .{ "start", .{"relation"} },
+        .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", V.RIGHT_BRACE } },
+        .{ "attribute", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
+        .{ "attributes", .{"attribute"} },
+        .{ "attributes", .{ "attribute", V.COMMA, "attributes" } },
+    });
+
+    comptime normalize(rules);
+
+    Rule.printRules(rules);
 }
