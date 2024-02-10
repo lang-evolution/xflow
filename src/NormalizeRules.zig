@@ -20,7 +20,7 @@ fn pushRule(self: *NormalizeRules, rule: Rule) void {
     const new_rule = rule;
 
     // what is below is wrong because we return a slice that goes out of scope here
-    
+
     // var params: [MAX_PARAM_COUNT]Symbol = undefined;
     // var param_count: usize = 0;
 
@@ -82,19 +82,19 @@ fn eliminateMoreThanTwo(comptime self: *NormalizeRules) void {
 
                 for (1..params.len - 2) |param_index| {
                     const param = params[param_index];
-                    
+
                     const gen_index_str_head = std.fmt.comptimePrint("{}", .{gen_index});
                     gen_index += 1;
                     const gen_index_str_body = std.fmt.comptimePrint("{}", .{gen_index});
-                    
+
                     const new_params: []const Symbol = &.{ param, .{ .non_terminal = "__gen_el2_" ++ gen_index_str_body } };
                     self.pushRule(Rule{ .head = "__gen_el2_" ++ gen_index_str_head, .params = @constCast(new_params) });
                 }
-                
+
                 {
                     const gen_index_str = std.fmt.comptimePrint("{}", .{gen_index});
                     gen_index += 1;
-                    
+
                     const new_params: []const Symbol = &.{ params[params.len - 2], params[params.len - 1] };
                     self.pushRule(Rule{ .head = "__gen_el2_" ++ gen_index_str, .params = @constCast(new_params) });
                 }
@@ -115,12 +115,12 @@ fn eliminateUnit(comptime self: *NormalizeRules) void {
                     .terminal => {},
                     .non_terminal => |non_terminal| {
                         self.rules[rule_index] = null;
-
                         for (0..self.last_updated_rule) |inner_rule_index| {
                             if (self.rules[inner_rule_index]) |inner_rule| {
                                 const inner_rule_non_terminal = inner_rule.head;
                                 const inner_params = inner_rule.params;
                                 if (std.mem.eql(u8, non_terminal, inner_rule_non_terminal)) {
+                                    self.rules[inner_rule_index] = null;
                                     self.pushRule(Rule{ .head = rule_non_terminal, .params = inner_params });
                                 }
                             }
@@ -157,19 +157,20 @@ pub fn normalize(comptime rules: []Rule) []Rule {
 
     normalize_rules.eliminateNonsolitaryTerminals();
     normalize_rules.eliminateMoreThanTwo();
-    // normalize_rules.eliminateUnit();
+    normalize_rules.eliminateUnit();
 
     return normalize_rules.convertRulesFromOptions();
 }
 
 const RULES: []Rule = normalize(Rule.toRules(.{
-    .{ "start", .{"relation"} },
-    .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", V.RIGHT_BRACE, V.EOF } },
+    // .{ "start", .{"relation"} },
+    // .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", V.RIGHT_BRACE, V.EOF } },
     // .{ "attribute", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
     // .{ "attributes", .{"attribute"} },
     // .{ "attributes", .{ "attribute", V.COMMA, "attributes" } },
-    
-    // .{ "one", .{ "two", "three", "four", "five" } },
+
+    .{ "one", .{ "two", "three", "four", "five" } },
+    .{ "five", .{"one"} },
 }));
 
 test "rules" {
