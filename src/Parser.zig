@@ -49,12 +49,80 @@ const Combinations = struct {
 fn printOutputList(output_list: std.ArrayList(Output)) void {
     for (output_list.items) |output| {
         std.debug.print(" {s}, ", .{output.items});
-    }    
+    }
 }
 
+// https://www.geeksforgeeks.org/cyk-algorithm-for-context-free-grammar/
 fn generateTable(self: *Parser) !void {
     for (0..self.table.len) |table_index| {
-        self.table[table_index] = std.ArrayList([]const u8).init(self.allocator);
+        self.table[table_index] = Output.init(self.allocator);
+    }
+
+    for (self.tokens.items) |token| {
+        for (self.rules) |rule| {
+            if (rule.params.len == 1) {
+                switch (rule.params[0]) {
+                    .terminal => |variant| {
+                        if (variant == token.variant) {
+                            try self.table[triangularTableIndex(self.dimensions, self.col_index, self.col_index)].append(rule.head);
+                        }
+                    },
+                    else => {},
+                }
+            }
+        }
+
+        self.col_index += 1;
+    }
+
+    for (2..self.dimensions + 1) |l| {
+        for (1..self.dimensions - l + 2) |i| {
+            const j = i + l - 1;
+
+            for (i..j) |k| {
+                for (self.rules) |rule| {
+                    if (rule.params.len == 2) {
+                        switch (rule.params[0]) {
+                            .non_terminal => |left_nt| {
+                                switch (rule.params[1]) {
+                                    .non_terminal => |right_nt| {
+                                        // the geeksforgeeks example uses 1-indexed values
+                                        const act_i = i - 1;
+                                        const act_j = j - 1;
+                                        const act_k = k - 1;
+
+                                        const i_k = self.table[triangularTableIndex(self.dimensions, act_i, act_k)];
+                                        var left_exists = false;
+                                        var right_exists = false;
+
+                                        for (i_k.items) |left_nt_existing| {
+                                            if (std.mem.eql(u8, left_nt_existing, left_nt)) {
+                                                left_exists = true;
+                                                break;
+                                            }
+                                        }
+
+                                        const k_j = self.table[triangularTableIndex(self.dimensions, act_k + 1, act_j)];
+                                        for (k_j.items) |right_nt_existing| {
+                                            if (std.mem.eql(u8, right_nt_existing, right_nt)) {
+                                                right_exists = true;
+                                                break;
+                                            }
+                                        }
+
+                                        if (left_exists and right_exists) {
+                                            try self.table[triangularTableIndex(self.dimensions, act_i, act_j)].append(rule.head);
+                                        }
+                                    },
+                                    else => {},
+                                }
+                            },
+                            else => {},
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -72,32 +140,15 @@ pub fn parse(allocator: std.mem.Allocator, comptime rules: []const Rule, tokens:
 
     parser.printTable();
 
-    return parser.table[triangularTableIndex(dimensions, dimensions - 1, dimensions - 1)];
+    return parser.table[triangularTableIndex(dimensions, 0, dimensions - 1)];
 }
 
 fn printTable(self: *Parser) void {
-    // for (self.table) |item| {
-    //     std.debug.print("{s} || ", .{item.items});
-    // }
-
-    // std.debug.print("\n\n", .{});
-
     for (0..self.dimensions) |row_index| {
         std.debug.print("\n", .{});
         for (0..self.dimensions) |col_index| {
             if (row_index <= col_index) {
-                std.debug.print("{s} || ", .{
-                    // row_index,
-                    // col_index,
-                    // triangularTableIndex(col_index, row_index),
-                    self.table[triangularTableIndex(self.dimensions, row_index, col_index)].items,
-                });
-                // std.debug.print("\n\n{},{} - {}\n{s} || ", .{
-                //     row_index,
-                //     col_index,
-                //     triangularTableIndex(col_index, row_index),
-                //     self.table[triangularTableIndex(col_index, row_index)].non_terminals.items,
-                // });
+                std.debug.print("{s} || ", .{self.table[triangularTableIndex(self.dimensions, row_index, col_index)].items});
             } else {
                 std.debug.print("<E> || ", .{});
             }
@@ -116,7 +167,7 @@ test "triangularTableIndex" {
     try testing.expectEqual(7, triangularTableIndex(4, 2, 2));
 }
 
-test {
+test "numbers" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     const allocator = arena.allocator();
     defer arena.deinit();

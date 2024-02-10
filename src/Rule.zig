@@ -13,10 +13,10 @@ const Rule = @This();
 
 pub fn to_rule_param(comptime value: anytype) Symbol {
     const T = @TypeOf(value);
-    if (T == Token.Variant) {
-        return .{ .terminal = value };
-    } else {
-        return .{ .non_terminal = value };
+
+    switch(@typeInfo(T)) {
+        .Enum => return .{ .terminal = value },
+        else => return .{ .non_terminal = value },
     }
 }
 
