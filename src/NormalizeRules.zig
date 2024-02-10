@@ -123,7 +123,7 @@ fn takeNextUnit(comptime self: *NormalizeRules) ?struct { head: []const u8, non_
     return null;
 }
 
-fn renameRuleHeads(comptime self: *NormalizeRules, original_name: []const u8, new_name: []const u8) void {
+fn renameRuleHeads(comptime self: *NormalizeRules, comptime original_name: []const u8, comptime new_name: []const u8) void {
     for (0..self.last_updated_rule) |rule_index| {
         if (self.rules[rule_index]) |rule| {
             if (std.mem.eql(u8, rule.head, original_name)) {
@@ -134,7 +134,7 @@ fn renameRuleHeads(comptime self: *NormalizeRules, original_name: []const u8, ne
     }
 }
 
-fn replaceParamOccurences(comptime self: *NormalizeRules, original_param: []const u8, new_param: []const u8) void {
+fn replaceParamOccurences(comptime self: *NormalizeRules, comptime original_param: []const u8, comptime new_param: []const u8) void {
     for (0..self.last_updated_rule) |rule_index| {
         if (self.rules[rule_index]) |rule| {
             for (rule.params, 0..rule.params.len) |param, param_index| {
@@ -185,9 +185,9 @@ pub fn normalize(comptime rules: []Rule) []Rule {
         normalize_rules.pushRule(rule);
     }
 
-    // normalize_rules.eliminateNonsolitaryTerminals();
-    // normalize_rules.eliminateMoreThanTwo();
+    normalize_rules.eliminateNonsolitaryTerminals();
     normalize_rules.eliminateUnit();
+    normalize_rules.eliminateMoreThanTwo();
 
     return normalize_rules.convertRulesFromOptions();
 }

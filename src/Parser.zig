@@ -199,15 +199,10 @@ test "relation" {
     const rules: []Rule = comptime NormalizeRules.normalize(Rule.toRules(.{
         .{ "start", .{"relation"} },
         .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", V.RIGHT_BRACE, V.EOF } },
-        .{ "attributes", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
-        // .{ "attributes", .{"attribute"} },
-        .{ "attributes", .{ "attributes", V.COMMA, "attributes" } },
+        .{ "attribute", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
+        .{ "attributes", .{"attribute"} },
+        .{ "attributes", .{ "attribute", V.COMMA, "attributes" } },
     }));
-    // const rules: []Rule = comptime NormalizeRules.normalize(Rule.toRules(.{
-    //     .{ "start", .{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", V.RIGHT_BRACE, V.EOF } },
-    //     .{ "attributes", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
-    //     // .{ "attributes", .{ "attribute", V.COMMA, "attributes" } },
-    // }));
 
     Rule.printRules(rules);
 
@@ -233,7 +228,6 @@ test "relation" {
     // // Relation continued
     try tokens.append(.{ .variant = V.RIGHT_BRACE });
     try tokens.append(.{ .variant = V.EOF });
-
 
     const actual = (try parseLeaky(allocator, rules, tokens)).items;
     try testing.expectEqual("start", actual[0]);
