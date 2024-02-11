@@ -6,6 +6,8 @@ const Rule = @import("./Rule.zig");
 const Symbol = Rule.Symbol;
 const Location = @import("./Location.zig");
 const NormalizeRules = @import("./NormalizeRules.zig");
+const StructGen = @import("./StructGen.zig");
+const Flattener = @import("./Flattener.zig");
 
 allocator: std.mem.Allocator,
 table: []std.ArrayList(Output),
@@ -27,7 +29,7 @@ pub const Failure = struct {
     found: Token,
 };
 
-const Output = struct {
+pub const Output = struct {
     result: []const u8,
     token: ?Token = null,
     inner_left: ?*Output = null,
@@ -158,7 +160,7 @@ pub fn parseLeaky(allocator: std.mem.Allocator, comptime rules: []const Rule, to
 
     try parser.generateTable();
 
-    // parser.printTable();
+    parser.printTable();
 
     return parser.table[triangularTableIndex(dimensions, 0, dimensions - 1)];
 }
@@ -177,138 +179,6 @@ fn printTable(self: *Parser) void {
         }
         std.debug.print("\n", .{});
     }
-}
-
-fn printToken(token: Token) void {
-    if (token.lexeme) |lexeme| {
-        std.debug.print("var {s} - lex {s}\n", .{ @tagName(token.variant), lexeme });
-    } else {
-        // std.debug.print("var {s}\n", .{@tagName(token.variant)});
-    }
-}
-
-fn printOutput(output: Output) void {
-    if (!std.mem.startsWith(u8, output.result, "__gen")) {
-        std.debug.print("\nOutput -- {s} -- ", .{output.result});
-    }
-
-    if (output.token) |token| {
-        printToken(token);
-    }
-
-    if (output.inner_left) |inner_left| {
-        std.debug.print("\nLEFT\n", .{});
-        printOutput(inner_left.*);
-    }
-    if (output.inner_right) |inner_right| {
-        std.debug.print("\nRIGHT\n", .{});
-        printOutput(inner_right.*);
-    }
-}
-
-fn printOutputs(outputs: std.ArrayList(Output)) void {
-    std.debug.print("\n------ OUTPUTS -----\n", .{});
-    for (outputs.items) |output| {
-        printOutput(output);
-    }
-    std.debug.print("\n------ END OUTPUTS -----\n", .{});
-}
-
-fn flattenOutput(allocator: std.mem.Allocator, output: Output) !std.ArrayList([]const u8) {
-    var result = std.ArrayList([]const u8).init(allocator);
-    if (output.token) |token| {
-        if (token.lexeme) |lexeme| {
-            try result.append(lexeme);
-        }
-    }
-
-    if (output.inner_left) |inner_left| {
-        const inner_left_results = try flattenOutput(allocator, inner_left.*);
-        try result.appendSlice(inner_left_results.items);
-    }
-
-    if (output.inner_right) |inner_right| {
-        const inner_right_results = try flattenOutput(allocator, inner_right.*);
-        try result.appendSlice(inner_right_results.items);
-    }
-
-    return result;
-}
-
-fn outputToStruct(comptime T: type, allocator: std.mem.Allocator, output: Output) !std.ArrayList(T) {
-    const U = @typeInfo(T).Struct.fields[0].type;
-    var results = std.ArrayList(T).init(allocator);
-
-    if (std.mem.startsWith(u8, output.result, "__gen_ent_")) {
-        if (U == []const u8) {
-            if (output.token) |token| {
-                if (token.lexeme) |lexeme| {
-                    try results.append(LOC([]const u8){
-                        .value = lexeme,
-                        .location = Location.zero,
-                    });
-                }
-            }
-        }
-
-        if (output.inner_left) |_| {
-            return error.GenEntMustBeTerminal;
-        }
-        if (output.inner_right) |_| {
-            return error.GenEntMustBeTerminal;
-        }
-    } else if (std.mem.startsWith(u8, output.result, "__gen_el2_")) {
-        if (output.inner_left) |inner_left| {
-            try results.appendSlice((try outputToStruct(T, allocator, inner_left.*)).items);
-        }
-        if (output.inner_right) |inner_right| {
-            try results.appendSlice((try outputToStruct(T, allocator, inner_right.*)).items);
-        }
-        return results;
-    } else {
-        switch (@typeInfo(U)) {
-            .Struct => |str| {
-                var inner = std.ArrayList(LOC([]const u8)).init(allocator);
-
-                if (output.inner_left) |inner_left| {
-                    try inner.appendSlice((try outputToStruct(LOC([]const u8), allocator, inner_left.*)).items);
-                }
-
-                if (output.inner_right) |inner_right| {
-                    try inner.appendSlice((try outputToStruct(LOC([]const u8), allocator, inner_right.*)).items);
-                }
-
-                // for (inner.items) |item| {
-                //     std.debug.print("\nitem {any}\n", .{item.value});
-                // }
-
-                const result_value = (try allocator.alloc(U, 1))[0];
-                var result = .{ .value = result_value, .location = Location.zero };
-
-                inline for (str.fields, 0..) |field, field_index| {
-                    std.debug.print("\nfield {s}\n", .{field.name});
-                    @field(result.value, field.name) = inner.items[field_index];
-                }
-
-                try results.append(result);
-            },
-            else => {},
-        }
-    }
-    //         },
-    //         .Pointer => |pointer| {
-    //             // var results = std.ArrayList(pointer.child).init(allocator);
-    //             // @compileLog(pointer);
-    //             _ = pointer;
-    //             // result.value = &.{
-    //             //     .{ .value = .{ .name = .{ .value = "a" }, .ty = .{ .value = "b" } } },
-    //             // };
-    //         },
-    //         else => {},
-    //     }
-    // }
-
-    return results;
 }
 
 test "triangularTableIndex" {
@@ -339,22 +209,7 @@ test "convert" {
     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_name" });
 
     const actual = (try parseLeaky(allocator, rules, tokens));
-
-    // printOutputs(actual);
-
-    const flattened = (try flattenOutput(allocator, actual.items[0]));
-    for (flattened.items) |item| {
-        std.debug.print("\n{s}\n", .{item});
-    }
-
-    const Five = struct {
-        a: []const u8,
-        b: []const u8,
-    };
-
-    std.debug.print("\n{any}\n", .{outputToStruct(Five, flattened)});
-
-    // try testing.expectEqual("five", actual[0]);
+    _ = actual;
 }
 
 test "numbers" {
@@ -441,10 +296,9 @@ test "relation" {
     try tokens.append(.{ .variant = V.EOF });
 
     const actual = (try parseLeaky(allocator, rules, tokens)).items[0];
-    // printOutput(actual);
-
-    const str = (try outputToStruct(Relation, allocator, actual)).items[0];
-    printRelation(str);
-
-    // try testing.expectEqual("start", actual[0]);
+    const flattened_output = try Flattener.flattenOutput(allocator, actual);
+    Flattener.printFlattenedOutput(flattened_output);
+    
+    // const relation = try StructGen.structGen(Relation, allocator, actual);
+    // printRelation(relation);
 }
