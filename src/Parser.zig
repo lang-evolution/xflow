@@ -246,7 +246,8 @@ const Other = LOC(struct {
 const Relation = LOC(struct {
     name: LOC([]const u8),
     attributes: LOC([]const Attribute),
-    others: LOC([]const Other)
+    others: LOC([]const Other),
+    final: LOC([]const u8),
 });
 
 fn printRelation(relation: Relation) void {
@@ -257,6 +258,7 @@ fn printRelation(relation: Relation) void {
     for (relation.value.others.value) |other| {
         std.debug.print("\nOTHER - {s}", .{ other.value.name.value });
     }
+    std.debug.print("\nFINAL: {s}", .{ relation.value.final.value });
 
     std.debug.print("\n\n", .{});
 }
@@ -270,11 +272,12 @@ test "relation" {
         .{ "start", .{"relation"} },
         // TODO
         // .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, V.IDENTIFIER,, "attributes", V.RIGHT_BRACE, V.EOF } },
-        .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", "others", V.RIGHT_BRACE, V.EOF } },
+        .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", "others", "others", V.RIGHT_BRACE, "final", V.EOF } },
         .{ "attribute", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
         .{ "attributes", .{"attribute"} },
         .{ "attributes", .{ "attribute", V.COMMA, "attributes" } },
         .{ "others", .{ V.IDENTIFIER } },
+        .{ "final", .{ V.IDENTIFIER } },
     }));
 
     // Rule.printRules(rules);
@@ -298,14 +301,22 @@ test "relation" {
     try tokens.append(.{ .variant = V.COLON });
     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_type" });
     
-    // Other
-    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "other_value" });
+    // Others 0
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "other_value0" });
+    // Others 1
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "other_value1" });
 
     // // Relation continued
     try tokens.append(.{ .variant = V.RIGHT_BRACE });
+
+    // Final
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "final" });
+    
     try tokens.append(.{ .variant = V.EOF });
 
     const actual = (try parseLeaky(allocator, rules, tokens)).items[0];
+    // const flat = try Flattener.flattenOutput(allocator, actual);
+    // Flattener.printFlattenedOutput(flat);
     
     const relation = try StructGen.structGen(Relation, allocator, actual);
     printRelation(relation);
