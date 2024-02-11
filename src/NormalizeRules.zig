@@ -12,6 +12,13 @@ const MAX_PARAM_COUNT = 1000;
 
 rules: [MAX_RULE_COUNT]?Rule = undefined,
 last_updated_rule: u64 = 0,
+original_non_terminals: [MAX_RULE_COUNT]NonTerminalMapping = undefined,
+last_updated_original_non_terminal: usize = 0,
+
+pub const NonTerminalMapping = struct {
+    original: []const u8,
+    new: []const u8,
+};
 
 const NormalizeRules = @This();
 
@@ -34,6 +41,11 @@ fn pushRule(self: *NormalizeRules, rule: Rule) void {
     self.rules[self.last_updated_rule] = new_rule;
 
     self.last_updated_rule += 1;
+}
+
+fn pushOriginalNonTerminal(self: *NormalizeRules, original_non_terminal: NonTerminalMapping) void {
+    self.original_non_terminals[self.last_updated_original_non_terminal] = original_non_terminal;
+    self.last_updated_original_non_terminal += 1;
 }
 
 fn eliminateNonsolitaryTerminals(comptime self: *NormalizeRules) void {
@@ -78,6 +90,7 @@ fn eliminateMoreThanTwo(comptime self: *NormalizeRules) void {
                     const gen_index_str = std.fmt.comptimePrint("{}", .{gen_index});
                     const new_params: []const Symbol = &.{ params[0], .{ .non_terminal = "__gen_el2_" ++ gen_index_str } };
                     self.pushRule(Rule{ .head = rule_non_terminal, .params = @constCast(new_params) });
+                    self.pushOriginalNonTerminal(NonTerminalMapping{ .original = rule_non_terminal, .new = "__gen_el2_" ++ gen_index_str });
                 }
 
                 for (1..params.len - 2) |param_index| {
@@ -89,6 +102,7 @@ fn eliminateMoreThanTwo(comptime self: *NormalizeRules) void {
 
                     const new_params: []const Symbol = &.{ param, .{ .non_terminal = "__gen_el2_" ++ gen_index_str_body } };
                     self.pushRule(Rule{ .head = "__gen_el2_" ++ gen_index_str_head, .params = @constCast(new_params) });
+                    self.pushOriginalNonTerminal(NonTerminalMapping{ .original = rule_non_terminal, .new = "__gen_el2_" ++ gen_index_str_body });
                 }
 
                 {
@@ -188,6 +202,11 @@ pub fn normalize(comptime rules: []Rule) []Rule {
     normalize_rules.eliminateNonsolitaryTerminals();
     normalize_rules.eliminateUnit();
     normalize_rules.eliminateMoreThanTwo();
+
+    // for (0..normalize_rules.last_updated_original_non_terminal) |ont_index| {
+    //     const original_non_terminal = normalize_rules.original_non_terminals[ont_index];
+    //     @compileLog(std.fmt.comptimePrint("original = {s}  new={s}", .{original_non_terminal.original, original_non_terminal.new}));
+    // }
 
     return normalize_rules.convertRulesFromOptions();
 }
