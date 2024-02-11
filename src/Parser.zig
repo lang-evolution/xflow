@@ -160,7 +160,7 @@ pub fn parseLeaky(allocator: std.mem.Allocator, comptime rules: []const Rule, to
 
     try parser.generateTable();
 
-    parser.printTable();
+    // parser.printTable();
 
     return parser.table[triangularTableIndex(dimensions, 0, dimensions - 1)];
 }
@@ -280,7 +280,7 @@ test "relation" {
         .{ "final", .{ V.IDENTIFIER } },
     }));
 
-    // Rule.printRules(rules);
+    Rule.printRules(rules);
 
     var tokens = std.ArrayList(Token).init(allocator);
 
@@ -315,9 +315,9 @@ test "relation" {
     try tokens.append(.{ .variant = V.EOF });
 
     const actual = (try parseLeaky(allocator, rules, tokens)).items[0];
-    // const flat = try Flattener.flattenOutput(allocator, actual);
-    // Flattener.printFlattenedOutput(flat);
+    const flat = try Flattener.flattenOutput(allocator, actual);
+    Flattener.printFlattenedOutput(flat);
     
-    const relation = try StructGen.structGen(Relation, allocator, actual);
-    printRelation(relation);
+    // const relation = try StructGen.structGen(Relation, allocator, actual);
+    // printRelation(relation);
 }

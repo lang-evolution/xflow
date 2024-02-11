@@ -7,29 +7,33 @@ depth: usize = 0,
 
 const Flattener = @This();
 
-pub const TerminalWithDepth = struct {
+pub const TerminalWithNonTerminals = struct {
     []const u8,
-    usize,
+    std.ArrayList([]const u8),
 };
 
-pub fn printFlattenedOutput(flattened_output: std.ArrayList(TerminalWithDepth)) void {
+pub fn printFlattenedOutput(flattened_output: std.ArrayList(TerminalWithNonTerminals)) void {
     for (flattened_output.items) |item| {
-        std.debug.print("\nitem {s:14} -- {}", .{ item[0], item[1] });
+        std.debug.print("\nitem {s:14}", .{ item[0] });
+        for (item[1].items) |non_terminal| {
+            std.debug.print(" -- {s:3}", .{non_terminal});
+        }
     }
     std.debug.print("\n", .{});
 }
 
-fn addDepth(terminals_with_depths: std.ArrayList(TerminalWithDepth)) void {
-    for (0..terminals_with_depths.items.len) |item_index| {
-        terminals_with_depths.items[item_index][1] += 1;
+fn addNonTerminal(terminals_with_non_terminals: std.ArrayList(TerminalWithNonTerminals), non_terminal: []const u8) !void {
+    for (0..terminals_with_non_terminals.items.len) |item_index| {
+        try terminals_with_non_terminals.items[item_index][1].append(non_terminal);
     }
 }
 
-fn flattenInner(self: *Flattener, output: Output) !std.ArrayList(TerminalWithDepth) {
-    var result = std.ArrayList(TerminalWithDepth).init(self.allocator);
+fn flattenInner(self: *Flattener, output: Output) !std.ArrayList(TerminalWithNonTerminals) {
+    var result = std.ArrayList(TerminalWithNonTerminals).init(self.allocator);
     if (output.token) |token| {
         if (token.lexeme) |lexeme| {
-            try result.append(.{ lexeme, 0 });
+            const depths = std.ArrayList([]const u8).init(self.allocator);
+            try result.append(.{ lexeme, depths });
 
             self.depth += 1;
         }
@@ -37,20 +41,20 @@ fn flattenInner(self: *Flattener, output: Output) !std.ArrayList(TerminalWithDep
 
     if (output.inner_left) |inner_left| {
         const inner_left_results = try self.flattenInner(inner_left.*);
-        addDepth(inner_left_results);
+        try addNonTerminal(inner_left_results, output.result);
         try result.appendSlice(inner_left_results.items);
     }
 
     if (output.inner_right) |inner_right| {
         const inner_right_results = try self.flattenInner(inner_right.*);
-        addDepth(inner_right_results);
+        try addNonTerminal(inner_right_results, output.result);
         try result.appendSlice(inner_right_results.items);
     }
 
     return result;
 }
 
-pub fn flattenOutput(allocator: std.mem.Allocator, output: Output) !std.ArrayList(TerminalWithDepth) {
+pub fn flattenOutput(allocator: std.mem.Allocator, output: Output) !std.ArrayList(TerminalWithNonTerminals) {
     var flattener = Flattener{ .allocator = allocator };
     return flattener.flattenInner(output);
 }

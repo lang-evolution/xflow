@@ -7,7 +7,7 @@ const Location = @import("./Location.zig");
 const Flattener = @import("./Flattener.zig");
 
 allocator: std.mem.Allocator,
-terminals_with_depths: std.ArrayList(Flattener.TerminalWithDepth),
+terminals_with_depths: std.ArrayList(Flattener.TerminalWithNonTerminals),
 
 // If the difference in depth changes
 // equal or more than this we move to the next field
@@ -73,7 +73,7 @@ fn structGenInner(self: *StructGen, comptime T: type) !T {
 pub fn structGen(comptime T: type, allocator: std.mem.Allocator, output: Output) !T {
     const terminals_with_depths = try Flattener.flattenOutput(allocator, output);
     Flattener.printFlattenedOutput(terminals_with_depths);
-    std.mem.reverse(Flattener.TerminalWithDepth, terminals_with_depths.items);
+    std.mem.reverse(Flattener.TerminalWithNonTerminals, terminals_with_depths.items);
 
     var struct_gen = StructGen{ .allocator = allocator, .terminals_with_depths = terminals_with_depths };
     return try struct_gen.structGenInner(T);
