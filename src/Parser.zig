@@ -235,11 +235,12 @@ fn flattenOutput(allocator: std.mem.Allocator, output: Output) !std.ArrayList([]
     return result;
 }
 
-fn outputToStruct(comptime T: type, output: Output) T {
+fn outputToStruct(comptime T: type, allocator: std.mem.Allocator, output: Output) ![]const T {
     const U = @typeInfo(T).Struct.fields[0].type;
-    var result: LOC(U) = .{ .value = undefined, .location = Location.zero };
+    // var results = std.ArrayList(LOC(U)).init(allocator);//  = .{ .value = undefined, .location = Location.zero };
 
     if (U == []const u8) {
+        var results = std.ArrayList(LOC([]const u8)).init(allocator);//  = .{ .value = undefined, .location = Location.zero };
         if (output.token) |token| {
             if (token.lexeme) |lexeme| {
                 return LOC([]const u8){
@@ -248,16 +249,35 @@ fn outputToStruct(comptime T: type, output: Output) T {
                 };
             }
         }
+        if (output.inner_left) |inner_left| {
+            results.appendSlice(try outputToStruct(LOC([]const u8), allocator, inner_left.*));
+        }
     } else {
-        inline for (@typeInfo(U).Struct.fields, 0..) |field, field_index| {
-            _ = field_index;
-            if (output.inner_left) |inner_left| {
-                @field(result.value, field.name) = outputToStruct(field.type, inner_left.*);
-            }
+        switch (@typeInfo(U)) {
+            .Struct => |str| {
+                // var results = std.ArrayList(LOC(U)).init(allocator);//  = .{ .value = undefined, .location = Location.zero };
+                inline for (str.fields, 0..) |field, field_index| {
+                    _ = field_index;
+                    _ = field;
+                    // if (output.inner_left) |inner_left| {
+                    //     _ = i
+                    //     // @field(result.value, field.name) = outputToStruct(field.type, allocator, inner_left.*);
+                    // }
+                }
+            },
+            .Pointer => |pointer| {
+                // var results = std.ArrayList(pointer.child).init(allocator);
+                // @compileLog(pointer);
+                _ = pointer;
+                // result.value = &.{
+                //     .{ .value = .{ .name = .{ .value = "a" }, .ty = .{ .value = "b" } } },
+                // };
+            },
+            else => {},
         }
     }
 
-    return result;
+    return undefined;
 }
 
 test "triangularTableIndex" {
@@ -328,6 +348,26 @@ test "numbers" {
     // try testing.expectEqual("five", actual[0]);
 }
 
+const Attribute = LOC(struct {
+    name: LOC([]const u8),
+    ty: LOC([]const u8),
+});
+
+const Relation = LOC(struct {
+    name: LOC([]const u8),
+    other: LOC([]const u8),
+    attributes: LOC([]const Attribute),
+});
+
+fn printRelation(relation: Relation) void {
+    std.debug.print("\n\nREL: {s}", .{relation.value.name.value});
+    for (relation.value.attributes.value) |attribute| {
+        std.debug.print("\nATTR - {s} - {s}", .{ attribute.value.name.value, attribute.value.ty.value });
+    }
+
+    std.debug.print("\n\n", .{});
+}
+
 test "relation" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     const allocator = arena.allocator();
@@ -335,7 +375,9 @@ test "relation" {
 
     const rules: []Rule = comptime NormalizeRules.normalize(Rule.toRules(.{
         .{ "start", .{"relation"} },
-        .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", V.RIGHT_BRACE, V.EOF } },
+        // TODO
+        // .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, V.IDENTIFIER,, "attributes", V.RIGHT_BRACE, V.EOF } },
+        .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, V.IDENTIFIER, "attributes", V.RIGHT_BRACE, V.EOF } },
         .{ "attribute", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
         .{ "attributes", .{"attribute"} },
         .{ "attributes", .{ "attribute", V.COMMA, "attributes" } },
@@ -348,6 +390,7 @@ test "relation" {
     // Relation
     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "rel0" });
     try tokens.append(.{ .variant = V.LEFT_BRACE });
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "rel0" });
 
     // Attribute 0
     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_name" });
@@ -369,18 +412,8 @@ test "relation" {
     const actual = (try parseLeaky(allocator, rules, tokens)).items[0];
     // printOutput(actual);
 
-    // const Attribute = LOC(struct {
-    //     name: LOC([]const u8),
-    //     ty: LOC([]const u8),
-    // });
-
-    const Relation = LOC(struct {
-        head_name: LOC([]const u8),
-        // head_attributes: LOC([]const Attribute),
-    });
-
-    const str = outputToStruct(Relation, actual);
-    std.debug.print("\n{any}\n", .{str.value.head_name.value});
+    const str = (try outputToStruct(Relation, allocator, actual))[0];
+    printRelation(str);
 
     // try testing.expectEqual("start", actual[0]);
 }
