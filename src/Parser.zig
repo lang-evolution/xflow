@@ -15,6 +15,13 @@ dimensions: usize,
 
 const Parser = @This();
 
+pub fn LOC(comptime T: type) type {
+    return struct {
+        value: T,
+        location: Location = Location.zero,
+    };
+}
+
 pub const Failure = struct {
     expected: []const Symbol,
     found: Token,
@@ -176,12 +183,14 @@ fn printToken(token: Token) void {
     if (token.lexeme) |lexeme| {
         std.debug.print("var {s} - lex {s}\n", .{ @tagName(token.variant), lexeme });
     } else {
-        std.debug.print("var {s}\n", .{@tagName(token.variant)});
+        // std.debug.print("var {s}\n", .{@tagName(token.variant)});
     }
 }
 
 fn printOutput(output: Output) void {
-    std.debug.print("\nOutput -- {s} -- ", .{output.result});
+    if (!std.mem.startsWith(u8, output.result, "__gen")) {
+        std.debug.print("\nOutput -- {s} -- ", .{output.result});
+    }
 
     if (output.token) |token| {
         printToken(token);
@@ -226,14 +235,29 @@ fn flattenOutput(allocator: std.mem.Allocator, output: Output) !std.ArrayList([]
     return result;
 }
 
-fn outputToStruct(comptime T: type, flattened: std.ArrayList([]const u8)) T {
-    var value: T = undefined;
+fn outputToStruct(comptime T: type, output: Output) T {
+    const U = @typeInfo(T).Struct.fields[0].type;
+    var result: LOC(U) = .{ .value = undefined, .location = Location.zero };
 
-    inline for (@typeInfo(T).Struct.fields, 0..) |field, field_index| {
-        @field(value, field.name) = flattened.items[field_index];
+    if (U == []const u8) {
+        if (output.token) |token| {
+            if (token.lexeme) |lexeme| {
+                return LOC([]const u8){
+                    .value = lexeme,
+                    .location = Location.zero,
+                };
+            }
+        }
+    } else {
+        inline for (@typeInfo(U).Struct.fields, 0..) |field, field_index| {
+            _ = field_index;
+            if (output.inner_left) |inner_left| {
+                @field(result.value, field.name) = outputToStruct(field.type, inner_left.*);
+            }
+        }
     }
 
-    return value;
+    return result;
 }
 
 test "triangularTableIndex" {
@@ -342,7 +366,21 @@ test "relation" {
     try tokens.append(.{ .variant = V.RIGHT_BRACE });
     try tokens.append(.{ .variant = V.EOF });
 
-    const actual = (try parseLeaky(allocator, rules, tokens)).items;
-    _ = actual;
+    const actual = (try parseLeaky(allocator, rules, tokens)).items[0];
+    // printOutput(actual);
+
+    // const Attribute = LOC(struct {
+    //     name: LOC([]const u8),
+    //     ty: LOC([]const u8),
+    // });
+
+    const Relation = LOC(struct {
+        head_name: LOC([]const u8),
+        // head_attributes: LOC([]const Attribute),
+    });
+
+    const str = outputToStruct(Relation, actual);
+    std.debug.print("\n{any}\n", .{str.value.head_name.value});
+
     // try testing.expectEqual("start", actual[0]);
 }
