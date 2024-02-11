@@ -15,7 +15,11 @@ fn structGenInner(self: *StructGen, comptime T: type) !T {
     const U = @typeInfo(T).Struct.fields[0].type;
 
     if (U == []const u8) {
-        return .{ .value = self.terminals_with_depths.pop()[0], .location = Location.zero };
+        if (self.terminals_with_depths.popOrNull()) |terminal_with_depth| {
+            return .{ .value = terminal_with_depth[0], .location = Location.zero };
+        } else {
+            return error.OutOfTerminals;
+        }
     } else {
         switch (@typeInfo(U)) {
             .Struct => |str| {
@@ -28,7 +32,17 @@ fn structGenInner(self: *StructGen, comptime T: type) !T {
                 return result;
             },
             .Pointer => |pointer| {
-                @compileLog(pointer);
+                const C = pointer.child;
+                var results = std.ArrayList(C).init(self.allocator);
+
+                while (true) {
+                    const result = self.structGenInner(C) catch {
+                        break;
+                    };
+                    try results.append(result);
+                }
+
+                return LOC(U){ .value = results.items, .location = Location.zero };
             },
             else => {},
         }

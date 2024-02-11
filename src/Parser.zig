@@ -241,15 +241,14 @@ const Attribute = LOC(struct {
 
 const Relation = LOC(struct {
     name: LOC([]const u8),
-    other: LOC([]const u8),
-    // attributes: LOC([]const Attribute),
+    attributes: LOC([]const Attribute),
 });
 
 fn printRelation(relation: Relation) void {
-    std.debug.print("\n\nREL: {s} - {s}", .{ relation.value.name.value, relation.value.other.value });
-    // for (relation.value.attributes.value) |attribute| {
-    //     std.debug.print("\nATTR - {s} - {s}", .{ attribute.value.name.value, attribute.value.ty.value });
-    // }
+    std.debug.print("\n\nREL: {s}", .{ relation.value.name.value });
+    for (relation.value.attributes.value) |attribute| {
+        std.debug.print("\nATTR - {s} - {s}", .{ attribute.value.name.value, attribute.value.ty.value });
+    }
 
     std.debug.print("\n\n", .{});
 }
@@ -263,7 +262,7 @@ test "relation" {
         .{ "start", .{"relation"} },
         // TODO
         // .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, V.IDENTIFIER,, "attributes", V.RIGHT_BRACE, V.EOF } },
-        .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, V.IDENTIFIER, "attributes", V.RIGHT_BRACE, V.EOF } },
+        .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", V.RIGHT_BRACE, V.EOF } },
         .{ "attribute", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
         .{ "attributes", .{"attribute"} },
         .{ "attributes", .{ "attribute", V.COMMA, "attributes" } },
@@ -276,7 +275,6 @@ test "relation" {
     // Relation
     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "rel0" });
     try tokens.append(.{ .variant = V.LEFT_BRACE });
-    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "other" });
 
     // Attribute 0
     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_name" });
