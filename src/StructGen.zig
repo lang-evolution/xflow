@@ -8,6 +8,11 @@ const Flattener = @import("./Flattener.zig");
 
 allocator: std.mem.Allocator,
 terminals_with_depths: std.ArrayList(Flattener.TerminalWithDepth),
+prev_depth: usize = 0,
+
+// If the difference in depth changes
+// equal or more than this we move to the next field
+const DEPTH_SKIP_TRIGGER = 5;
 
 const StructGen = @This();
 
@@ -16,6 +21,7 @@ fn structGenInner(self: *StructGen, comptime T: type) !T {
 
     if (U == []const u8) {
         if (self.terminals_with_depths.popOrNull()) |terminal_with_depth| {
+            self.prev_depth = terminal_with_depth[1];
             return .{ .value = terminal_with_depth[0], .location = Location.zero };
         } else {
             return error.OutOfTerminals;
@@ -39,6 +45,15 @@ fn structGenInner(self: *StructGen, comptime T: type) !T {
                     const result = self.structGenInner(C) catch {
                         break;
                     };
+
+                    const len = self.terminals_with_depths.items.len;
+                    if (len >= 1) {
+                        const diff = self.terminals_with_depths.items[len - 1][1] - self.prev_depth;
+                        if (diff >= DEPTH_SKIP_TRIGGER) {
+                            break;
+                        }
+                    }
+
                     try results.append(result);
                 }
 

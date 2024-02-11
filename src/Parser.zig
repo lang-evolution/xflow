@@ -239,15 +239,23 @@ const Attribute = LOC(struct {
     ty: LOC([]const u8),
 });
 
+const Other = LOC(struct {
+    name: LOC([]const u8),
+});
+
 const Relation = LOC(struct {
     name: LOC([]const u8),
     attributes: LOC([]const Attribute),
+    others: LOC([]const Other)
 });
 
 fn printRelation(relation: Relation) void {
     std.debug.print("\n\nREL: {s}", .{ relation.value.name.value });
     for (relation.value.attributes.value) |attribute| {
         std.debug.print("\nATTR - {s} - {s}", .{ attribute.value.name.value, attribute.value.ty.value });
+    }
+    for (relation.value.others.value) |other| {
+        std.debug.print("\nOTHER - {s}", .{ other.value.name.value });
     }
 
     std.debug.print("\n\n", .{});
@@ -262,10 +270,11 @@ test "relation" {
         .{ "start", .{"relation"} },
         // TODO
         // .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, V.IDENTIFIER,, "attributes", V.RIGHT_BRACE, V.EOF } },
-        .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", V.RIGHT_BRACE, V.EOF } },
+        .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", "others", V.RIGHT_BRACE, V.EOF } },
         .{ "attribute", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
         .{ "attributes", .{"attribute"} },
         .{ "attributes", .{ "attribute", V.COMMA, "attributes" } },
+        .{ "others", .{ V.IDENTIFIER } },
     }));
 
     // Rule.printRules(rules);
@@ -288,6 +297,9 @@ test "relation" {
     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_name" });
     try tokens.append(.{ .variant = V.COLON });
     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_type" });
+    
+    // Other
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "other_value" });
 
     // // Relation continued
     try tokens.append(.{ .variant = V.RIGHT_BRACE });
