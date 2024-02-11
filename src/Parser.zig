@@ -296,9 +296,7 @@ test "relation" {
     try tokens.append(.{ .variant = V.EOF });
 
     const actual = (try parseLeaky(allocator, rules, tokens)).items[0];
-    const flattened_output = try Flattener.flattenOutput(allocator, actual);
-    Flattener.printFlattenedOutput(flattened_output);
     
-    // const relation = try StructGen.structGen(Relation, allocator, actual);
-    // printRelation(relation);
+    const relation = try StructGen.structGen(Relation, allocator, actual);
+    printRelation(relation);
 }
