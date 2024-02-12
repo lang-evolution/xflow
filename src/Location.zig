@@ -40,15 +40,8 @@ pub fn LOC(comptime T: type) type {
 }
 
 pub fn DeepApplyLOC(comptime T: type) type {
-    const already_applied = switch (@typeInfo(T)) {
-        .Struct => |str| LOC(str.fields[0].type) == T,
-        else => false,
-    };
-
     if (Parser.getTerminalDefault(T)) |_| {
         return LOC(T);
-    } else if (already_applied) {
-        return T;
     } else if (T == []const u8) {
         return LOC([]const u8);
     } else {
@@ -66,9 +59,13 @@ pub fn DeepApplyLOC(comptime T: type) type {
                 return LOC(@Type(.{ .Struct = new_struct }));
             },
             .Pointer => |old_pointer| {
-                var new_pointer = old_pointer;
-                new_pointer.child = DeepApplyLOC(new_pointer.child);
-                return LOC(@Type(.{ .Pointer = new_pointer }));
+                if (old_pointer.size == std.builtin.Type.Pointer.Size.One) {
+                    return T;
+                } else {
+                    var new_pointer = old_pointer;
+                    new_pointer.child = DeepApplyLOC(new_pointer.child);
+                    return LOC(@Type(.{ .Pointer = new_pointer }));
+                }
             },
             .Union => |old_union| {
                 var new_fields: [old_union.fields.len]std.builtin.Type.UnionField = undefined;
