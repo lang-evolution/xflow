@@ -59,7 +59,7 @@ pub fn DeepApplyLOC(comptime T: type) type {
                 return LOC(@Type(.{ .Struct = new_struct }));
             },
             .Pointer => |old_pointer| {
-                if (old_pointer.size == std.builtin.Type.Pointer.Size.One) {
+                if (old_pointer.size == .One) {
                     return T;
                 } else {
                     var new_pointer = old_pointer;

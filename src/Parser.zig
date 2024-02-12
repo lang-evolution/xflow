@@ -43,7 +43,7 @@ pub fn getTerminalDefault(comptime T: type) ?V {
     return null;
 }
 
-fn parseInner(self: *Parser, comptime T: type) !ParseResult(T) {
+fn parseInner(self: *Parser, comptime T: type) ParseResult(T) {
     if (comptime getTerminalDefault(T)) |default_value| {
         if (self.tokens.len > self.token_offset) {
             const token = self.tokens[self.token_offset];
@@ -80,7 +80,7 @@ fn parseInner(self: *Parser, comptime T: type) !ParseResult(T) {
 
                 var first_field_location: ?Location = null;
                 inline for (str.fields, 0..) |field, field_index| {
-                    switch (try self.parseInner(field.type)) {
+                    switch (self.parseInner(field.type)) {
                         .success => |field_loc| {
                             @field(result.loc_value, field.name) = field_loc;
 
@@ -102,37 +102,71 @@ fn parseInner(self: *Parser, comptime T: type) !ParseResult(T) {
             },
             .Pointer => |pointer| {
                 const C = pointer.child;
+                if (pointer.size == .One) {
+                    @compileError("Does not support pointers");
+                    // const parse_result = self.parseInner(C);
+                    // switch (parse_result) {
+                    //     .success => |result| {
+                    //         @compileLog(@typeInfo(@TypeOf(result.loc_value)));
+                    //         @compileLog(@typeInfo(*const Parser.AttributeUnion));
+                    //         const loc_value: *const Parser.AttributeUnion = result.loc_value;
+                    //         return .{ .success = .{ .loc_value = @constCast(loc_value), .location = result.location } };
+                    //     },
+                    //     .failure => |failure| {
+                    //         return .{ .failure = failure };
+                    //     },
+                    // }
+                } else {
+                    var results = std.ArrayList(Location.DeepApplyLOC(C)).init(self.allocator);
 
-                var results = std.ArrayList(Location.DeepApplyLOC(C)).init(self.allocator);
+                    var first_item_location: ?Location = null;
+                    var last_item_location: ?Location = null;
 
-                var first_item_location: ?Location = null;
-                var last_item_location: ?Location = null;
+                    while (true) {
+                        const prev_offset = self.token_offset;
+                        switch (self.parseInner(C)) {
+                            .success => |result| {
+                                if (first_item_location) |_| {} else {
+                                    first_item_location = result.location;
+                                }
+                                last_item_location = result.location;
 
-                while (true) {
-                    const prev_offset = self.token_offset;
-                    switch (try self.parseInner(C)) {
+                                _ = results.append(result) catch null;
+                            },
+                            .failure => |failure| {
+                                _ = failure;
+                                self.token_offset = prev_offset;
+                                break;
+                            },
+                        }
+                    }
+
+                    var result_location = Location.zero;
+                    if (first_item_location) |inner_first_item_location| {
+                        result_location = Location.range(inner_first_item_location, last_item_location.?);
+                    }
+
+                    return .{ .success = .{ .loc_value = results.items, .location = result_location } };
+                }
+            },
+            .Union => |un| {
+                var last_failure: ?Failure = null;
+
+                inline for (un.fields) |field| {
+                    switch (self.parseInner(field.type)) {
                         .success => |result| {
-                            if (first_item_location) |_| {} else {
-                                first_item_location = result.location;
-                            }
-                            last_item_location = result.location;
-
-                            try results.append(result);
+                            const result_type = ParseResult(T);
+                            const result_union_loc = @typeInfo(result_type).Union.fields[0].type;
+                            const result_union = @typeInfo(result_union_loc).Struct.fields[0].type;
+                            return .{ .success = .{ .loc_value = @unionInit(result_union, field.name, result) } };
                         },
                         .failure => |failure| {
-                            _ = failure;
-                            self.token_offset = prev_offset;
-                            break;
+                            last_failure = failure;
                         },
                     }
                 }
 
-                var result_location = Location.zero;
-                if (first_item_location) |inner_first_item_location| {
-                    result_location = Location.range(inner_first_item_location, last_item_location.?);
-                }
-
-                return .{ .success = .{ .loc_value = results.items, .location = result_location } };
+                return .{ .failure = last_failure.? };
             },
             else => {
                 unreachable;
@@ -141,23 +175,71 @@ fn parseInner(self: *Parser, comptime T: type) !ParseResult(T) {
     }
 }
 
-pub fn parseLeaky(allocator: std.mem.Allocator, comptime T: type, tokens: []const Token) !ParseResult(T) {
+pub fn parseLeaky(allocator: std.mem.Allocator, comptime T: type, tokens: []const Token) ParseResult(T) {
     var parser = Parser{ .allocator = allocator, .tokens = tokens };
-    return try parser.parseInner(T);
+    return parser.parseInner(T);
 }
 
-// const Attribute = union(enum) {
-//     _0: struct {
-//         *Attribute,
-//         V = V.COMMA,
-//         *Attribute,
-//     },
-//     _1: struct {
-//         V = V.IDENTIFIER,
-//         V = V.COLON,
-//         V = V.IDENTIFIER,
-//     },
-// };
+const AttributeUnion = union(enum) {
+    base: struct {
+        name: Terminal(V.IDENTIFIER),
+        _0: Terminal(V.COLON),
+        ty: Terminal(V.IDENTIFIER),
+    },
+    // continuation: struct {
+    //     start: *AttributeUnion,
+    //     _0: Terminal(V.COMMA),
+    //     end: *AttributeUnion,
+    // },
+};
+
+const RelationUnion = struct {
+    name: Terminal(V.IDENTIFIER),
+    _0: Terminal(V.LEFT_BRACE),
+    attributes: []const AttributeUnion,
+};
+
+test "union struct" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const allocator = arena.allocator();
+    defer arena.deinit();
+
+    var tokens = std.ArrayList(Token).init(allocator);
+
+    // Relation
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "rel0" });
+    try tokens.append(.{ .variant = V.LEFT_BRACE });
+
+    // Attributes
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr_name" });
+    try tokens.append(.{ .variant = V.COLON });
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr_ty" });
+
+    const attribute0 = Location.DeepApplyLOC(AttributeUnion){
+        .loc_value = .{
+            .base = .{
+                .loc_value = .{
+                    .name = .{ .loc_value = .{ .term_value = "attr_name" } },
+                    ._0 = .{ .loc_value = .{} },
+                    .ty = .{ .loc_value = .{ .term_value = "attr_ty" } },
+                },
+            },
+        },
+    };
+
+    const actual = parseLeaky(allocator, RelationUnion, tokens.items);
+    const expected = ParseResult(RelationUnion){
+        .success = .{
+            .loc_value = .{
+                .name = .{ .loc_value = .{ .term_value = "rel0" } },
+                ._0 = .{ .loc_value = .{} },
+                .attributes = .{ .loc_value = &.{attribute0} },
+            },
+        },
+    };
+
+    try testing.expectEqualDeep(expected, actual);
+}
 
 const AttributeSlice = struct {
     name: Terminal(V.IDENTIFIER),
@@ -196,18 +278,13 @@ test "nested struct" {
         },
     };
 
-    const actual = try parseLeaky(allocator, RelationSlice, tokens.items);
+    const actual = parseLeaky(allocator, RelationSlice, tokens.items);
     const expected = ParseResult(RelationSlice){
         .success = .{
             .loc_value = .{
                 .name = .{ .loc_value = .{ .term_value = "rel0" } },
                 ._0 = .{ .loc_value = .{} },
-                .attributes = .{
-                    .loc_value = &.{ attribute0, attribute1 },
-                    // .loc_value = &.{
-                    //     .loc_value = .{ .term_value = "rel0" },
-                    // },
-                },
+                .attributes = .{ .loc_value = &.{ attribute0, attribute1 } },
             },
         },
     };
@@ -233,7 +310,7 @@ test "encountered wrong token" {
     try tokens.append(.{ .variant = V.LEFT_BRACE });
     try tokens.append(.{ .variant = V.LEFT_BRACE });
 
-    const actual = try parseLeaky(allocator, RelationFlat, tokens.items);
+    const actual = parseLeaky(allocator, RelationFlat, tokens.items);
     const expected = ParseResult(RelationFlat){
         .failure = .{
             .expected = &.{V.EOF},
@@ -254,7 +331,7 @@ test "ran out of tokens" {
     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "rel0" });
     try tokens.append(.{ .variant = V.LEFT_BRACE });
 
-    const actual = try parseLeaky(allocator, RelationFlat, tokens.items);
+    const actual = parseLeaky(allocator, RelationFlat, tokens.items);
     const expected = ParseResult(RelationFlat){
         .failure = .{
             .expected = &.{V.EOF},
@@ -296,22 +373,6 @@ test "success" {
         },
     });
 
-    // // Attribute 0
-    // try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_name" });
-    // try tokens.append(.{ .variant = V.COLON });
-    // try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_type" });
-
-    // // Attribute Separator
-    // try tokens.append(.{ .variant = V.COMMA });
-
-    // // Attribute 1
-    // try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_name" });
-    // try tokens.append(.{ .variant = V.COLON });
-    // try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_type" });
-
-    // // // Relation continued
-    // try tokens.append(.{ .variant = V.RIGHT_BRACE });
-
     try tokens.append(.{
         .variant = V.EOF,
         .location = .{
@@ -351,6 +412,6 @@ test "success" {
         },
     };
 
-    const actual = try parseLeaky(allocator, RelationFlat, tokens.items);
+    const actual = parseLeaky(allocator, RelationFlat, tokens.items);
     try testing.expectEqualDeep(expected, actual);
 }
