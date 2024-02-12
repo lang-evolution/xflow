@@ -34,7 +34,7 @@ pub fn range(start: Location, end: Location) Location {
 
 pub fn LOC(comptime T: type) type {
     return struct {
-        value: T,
+        loc_value: T,
         location: Location = Location.zero,
     };
 }

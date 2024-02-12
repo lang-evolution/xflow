@@ -24,7 +24,7 @@ pub fn ParseResult(comptime T: type) type {
 fn Terminal(comptime variant: V) type {
     return struct {
         variant: V = variant,
-        value: ?[]const u8 = null,
+        term_value: ?[]const u8 = null,
     };
 }
 
@@ -48,8 +48,8 @@ fn parseInner(self: *Parser, comptime T: type) !ParseResult(T) {
             if (default_value == token.variant) {
                 return .{
                     .success = .{
-                        .value = .{
-                            .value = token.lexeme,
+                        .loc_value = .{
+                            .term_value = token.lexeme,
                         },
                         .location = token.location,
                     },
@@ -73,13 +73,13 @@ fn parseInner(self: *Parser, comptime T: type) !ParseResult(T) {
     } else {
         switch (@typeInfo(T)) {
             .Struct => |str| {
-                var result: Location.DeepApplyLOC(T) = .{ .value = undefined, .location = Location.zero };
+                var result: Location.DeepApplyLOC(T) = .{ .loc_value = undefined, .location = Location.zero };
 
                 var first_field_location: ?Location = null;
                 inline for (str.fields, 0..) |field, field_index| {
                     switch (try self.parseInner(field.type)) {
                         .success => |field_loc| {
-                            @field(result.value, field.name) = field_loc;
+                            @field(result.loc_value, field.name) = field_loc;
 
                             if (field_index == 0) {
                                 first_field_location = field_loc.location;
@@ -239,17 +239,17 @@ test "success" {
 
     const expected: ParseResult(RelationFlat) = .{
         .success = .{
-            .value = .{
+            .loc_value = .{
                 .name = .{
-                    .value = .{ .value = "rel0" },
+                    .loc_value = .{ .term_value = "rel0" },
                     .location = tokens.items[0].location,
                 },
                 ._0 = .{
-                    .value = .{},
+                    .loc_value = .{},
                     .location = tokens.items[1].location,
                 },
                 ._1 = .{
-                    .value = .{},
+                    .loc_value = .{},
                     .location = tokens.items[2].location,
                 },
             },
