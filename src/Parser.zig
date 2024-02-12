@@ -268,7 +268,7 @@ test "relation" {
     const allocator = arena.allocator();
     defer arena.deinit();
 
-    const rules: []Rule = comptime NormalizeRules.normalize(Rule.toRules(.{
+    const normalize_result: NormalizeRules.NormalizeResult = comptime NormalizeRules.normalize(Rule.toRules(.{
         .{ "start", .{"relation"} },
         // TODO
         // .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, V.IDENTIFIER,, "attributes", V.RIGHT_BRACE, V.EOF } },
@@ -280,7 +280,11 @@ test "relation" {
         .{ "final", .{ V.IDENTIFIER } },
     }));
 
+    const rules = normalize_result.rules;
+
     Rule.printRules(rules);
+
+    NormalizeRules.printOriginalNonTerminals(normalize_result.original_non_terminals);
 
     var tokens = std.ArrayList(Token).init(allocator);
 

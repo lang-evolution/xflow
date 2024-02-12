@@ -169,6 +169,7 @@ fn eliminateUnit(comptime self: *NormalizeRules) void {
     while (true) {
         if (self.takeNextUnit()) |unit| {
             self.renameRuleHeads(unit.non_terminal, unit.head);
+            self.pushOriginalNonTerminal(NonTerminalMapping{ .original = unit.non_terminal, .new = unit.head });
             self.replaceParamOccurences(unit.non_terminal, unit.head);
         } else {
             return;
@@ -191,7 +192,12 @@ pub fn convertRulesFromOptions(comptime self: *NormalizeRules) []Rule {
     return updated_rules[0..updated_index];
 }
 
-pub fn normalize(comptime rules: []Rule) []Rule {
+pub const NormalizeResult = struct {
+    rules: []Rule,
+    original_non_terminals: []NonTerminalMapping,
+};
+
+pub fn normalize(comptime rules: []Rule) NormalizeResult {
     @setEvalBranchQuota(2000000);
     var normalize_rules = NormalizeRules{};
 
@@ -203,15 +209,21 @@ pub fn normalize(comptime rules: []Rule) []Rule {
     normalize_rules.eliminateUnit();
     normalize_rules.eliminateMoreThanTwo();
 
-    // for (0..normalize_rules.last_updated_original_non_terminal) |ont_index| {
-    //     const original_non_terminal = normalize_rules.original_non_terminals[ont_index];
-    //     @compileLog(std.fmt.comptimePrint("original = {s}  new={s}", .{original_non_terminal.original, original_non_terminal.new}));
-    // }
-
-    return normalize_rules.convertRulesFromOptions();
+    return .{
+        .rules = normalize_rules.convertRulesFromOptions(),
+        .original_non_terminals = normalize_rules.original_non_terminals[0..normalize_rules.last_updated_original_non_terminal],
+    };
 }
 
-const RULES: []Rule = normalize(Rule.toRules(.{
+pub fn printOriginalNonTerminals(original_non_terminals: []NonTerminalMapping) void {
+    std.debug.print("\n\n", .{});
+    for (original_non_terminals) |original_non_terminal| {
+        std.debug.print("original = {s}  new={s}\n", .{ original_non_terminal.original, original_non_terminal.new });
+    }
+
+}
+
+const RULES: NormalizeResult = normalize(Rule.toRules(.{
     // .{ "start", .{"relation"} },
     // .{ "relation", .{ V.IDENTIFIER, V.LEFT_BRACE, "attributes", V.RIGHT_BRACE, V.EOF } },
     // .{ "attribute", .{ V.IDENTIFIER, V.COLON, V.IDENTIFIER } },
@@ -242,7 +254,8 @@ test "rules" {
     // const normalize_rules = comptime normalize(RULES);
     // _ = normalize_rules;
 
-    Rule.printRules(RULES);
+    Rule.printRules(RULES.rules);
+    printOriginalNonTerminals(RULES.original_non_terminals);
 
     // Rule.printRules(normalize_rules);
 }
