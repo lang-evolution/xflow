@@ -79,13 +79,15 @@ pub fn DeepApplyLOC(comptime T: type) type {
                 new_union.fields = &new_fields;
                 return @Type(.{ .Union = new_union });
             },
+            .Void => |old_void| {
+                return @Type(.{ .Void = old_void });
+            },
             else => @compileError("DeepApplyLOC does not support type " ++ @typeName(T)),
         }
     }
 }
 
 test {
-
     const UnionStruct = union(enum) {
         asdf: []const u8,
     };

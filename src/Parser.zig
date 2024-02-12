@@ -5,10 +5,27 @@ const V = Token.Variant;
 const Location = @import("./Location.zig");
 
 allocator: std.mem.Allocator,
+rem_tokens: std.ArrayList(Token),
 
-fn Terminal(comptime _: V) void {}
+fn Terminal(comptime _: V) type {
+    return void;
+}
+
 fn LexicalTerminal(comptime _: V) type {
     return []const u8;
+}
+
+const Parser = @This();
+
+fn parseInner(self: *Parser, comptime T: type) Location.DeepApplyLOC(T) {
+    _ = self;
+    return undefined;
+}
+
+pub fn parseLeaky(allocator: std.mem.Allocator, comptime T: type, tokens: std.ArrayList(Token)) Location.DeepApplyLOC(T) {
+    var parser = Parser{ .allocator = allocator, .rem_tokens = tokens };
+
+    return parser.parseInner(T);
 }
 
 const Attribute = union(enum) {
@@ -39,8 +56,29 @@ test {
     var tokens = std.ArrayList(Token).init(allocator);
 
     // Relation
-    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "rel0" });
-    try tokens.append(.{ .variant = V.LEFT_BRACE });
+    try tokens.append(.{
+        .variant = V.IDENTIFIER,
+        .lexeme = "rel0",
+        .location = .{
+            .offset_start = 0,
+            .offset_end = 4,
+            .line_start = 0,
+            .line_end = 0,
+            .column_start = 0,
+            .column_end = 4,
+        },
+    });
+    try tokens.append(.{
+        .variant = V.LEFT_BRACE,
+        .location = .{
+            .offset_start = 4,
+            .offset_end = 5,
+            .line_start = 0,
+            .line_end = 0,
+            .column_start = 4,
+            .column_end = 5,
+        },
+    });
 
     // // Attribute 0
     // try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_name" });
@@ -57,6 +95,20 @@ test {
 
     // // // Relation continued
     // try tokens.append(.{ .variant = V.RIGHT_BRACE });
-    
-    try tokens.append(.{ .variant = V.EOF });
+
+    try tokens.append(.{
+        .variant = V.EOF,
+        .location = .{
+            .offset_start = 5,
+            .offset_end = 6,
+            .line_start = 0,
+            .line_end = 0,
+            .column_start = 5,
+            .column_end = 6,
+        },
+    });
+
+    const expected: Location.DeepApplyLOC(Relation) = undefined;
+    const actual = parseLeaky(allocator, Relation, tokens);
+    try testing.expectEqualDeep(expected, actual);
 }
