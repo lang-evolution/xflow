@@ -38,7 +38,7 @@ fn parseInner(self: *Parser, comptime T: type) !Location.DeepApplyLOC(T) {
                     .value = Terminal(default_value){
                         .value = token.lexeme,
                     },
-                    .location = Location.zero,
+                    .location = token.location,
                 };
             } else {
                 return error.ParseFailed;
@@ -51,14 +51,20 @@ fn parseInner(self: *Parser, comptime T: type) !Location.DeepApplyLOC(T) {
             .Struct => |str| {
                 var result: Location.DeepApplyLOC(T) = .{ .value = undefined, .location = Location.zero };
 
-                inline for (str.fields) |field| {
-                    @field(result.value, field.name) = try self.parseInner(field.type);
+                var first_field_location: ?Location = null;
+                inline for (str.fields, 0..) |field, field_index| {
+                    const field_loc = try self.parseInner(field.type);
+                    @field(result.value, field.name) = field_loc;
+
+                    if (field_index == 0) {
+                        first_field_location = field_loc.location;
+                    }
+
+                    if (field_index == str.fields.len - 1) {
+                        result.location = Location.range(first_field_location.?, field_loc.location);
+                    }
                 }
 
-                if (str.fields.len > 0) {
-                    
-                }
-                
                 return result;
             },
             else => {
@@ -159,18 +165,25 @@ test {
         .value = .{
             .name = .{
                 .value = .{ .value = "rel0" },
-                .location = Location.zero,
+                .location = tokens.items[0].location,
             },
             ._0 = .{
                 .value = .{},
-                .location = Location.zero,
+                .location = tokens.items[1].location,
             },
             ._1 = .{
                 .value = .{},
-                .location = Location.zero,
+                .location = tokens.items[2].location,
             },
         },
-        .location = Location.zero,
+        .location = .{
+            .offset_start = 0,
+            .offset_end = 6,
+            .line_start = 0,
+            .line_end = 0,
+            .column_start = 0,
+            .column_end = 6,
+        },
     };
     const actual = try parseLeaky(allocator, Relation, tokens);
     try testing.expectEqualDeep(expected, actual);
