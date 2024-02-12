@@ -50,34 +50,45 @@ pub fn DeepApplyLOC(comptime T: type) type {
         return LOC([]const u8);
     } else {
         switch (@typeInfo(T)) {
-            .Struct => |str| {
-                var new_fields: [str.fields.len]std.builtin.Type.StructField = undefined;
-                inline for (str.fields, 0..) |field, field_index| {
+            .Struct => |old_struct| {
+                var new_fields: [old_struct.fields.len]std.builtin.Type.StructField = undefined;
+                inline for (old_struct.fields, 0..) |field, field_index| {
                     var new_field = field;
                     new_field.type = DeepApplyLOC(field.type);
                     new_fields[field_index] = new_field;
                 }
 
-                var new_struct = str;
+                var new_struct = old_struct;
                 new_struct.fields = &new_fields;
                 return @Type(.{ .Struct = new_struct });
             },
-            .Pointer => |pointer| {
-                var new_pointer = pointer;
+            .Pointer => |old_pointer| {
+                var new_pointer = old_pointer;
                 new_pointer.child = DeepApplyLOC(new_pointer.child);
                 return @Type(.{ .Pointer = new_pointer });
             },
-            else => {},
+            .Union => |old_union| {
+                var new_fields: [old_union.fields.len]std.builtin.Type.UnionField = undefined;
+                inline for (old_union.fields, 0..) |field, field_index| {
+                    var new_field = field;
+                    new_field.type = DeepApplyLOC(field.type);
+                    new_fields[field_index] = new_field;
+                }
+
+                var new_union = old_union;
+                new_union.fields = &new_fields;
+                return @Type(.{ .Union = new_union });
+            },
+            else => @compileError("DeepApplyLOC does not support type " ++ @typeName(T)),
         }
     }
-
-    unreachable;
 }
 
 test {
 
-    // const UnionStruct = union(enum) {
-    // };
+    const UnionStruct = union(enum) {
+        asdf: []const u8,
+    };
 
     const ArrayStruct = struct {
         value: []const u8,
@@ -87,6 +98,7 @@ test {
         name: []const u8,
         value: []const u8,
         array_struct: []const ArrayStruct,
+        union_struct: UnionStruct,
     };
 
     const Struct0LOC = DeepApplyLOC(Struct);
