@@ -6,7 +6,7 @@ const Location = @import("./Location.zig");
 
 allocator: std.mem.Allocator,
 tokens: []const Token,
-current_token: usize = 0,
+token_offset: usize = 0,
 
 const Parser = @This();
 
@@ -45,10 +45,10 @@ pub fn getTerminalDefault(comptime T: type) ?V {
 
 fn parseInner(self: *Parser, comptime T: type) !ParseResult(T) {
     if (comptime getTerminalDefault(T)) |default_value| {
-        if (self.tokens.len > self.current_token) {
-            const token = self.tokens[self.current_token];
+        if (self.tokens.len > self.token_offset) {
+            const token = self.tokens[self.token_offset];
             if (default_value == token.variant) {
-                self.current_token += 1;
+                self.token_offset += 1;
                 return .{
                     .success = .{
                         .loc_value = .{
@@ -102,14 +102,37 @@ fn parseInner(self: *Parser, comptime T: type) !ParseResult(T) {
             },
             .Pointer => |pointer| {
                 const C = pointer.child;
-                
+
+                var results = std.ArrayList(Location.DeepApplyLOC(C)).init(self.allocator);
+
+                var first_item_location: ?Location = null;
+                var last_item_location: ?Location = null;
+
                 while (true) {
-                    switch(try self.parseInner(C)) {
+                    const prev_offset = self.token_offset;
+                    switch (try self.parseInner(C)) {
+                        .success => |result| {
+                            if (first_item_location) |_| {} else {
+                                first_item_location = result.location;
+                            }
+                            last_item_location = result.location;
+
+                            try results.append(result);
+                        },
+                        .failure => |failure| {
+                            _ = failure;
+                            self.token_offset = prev_offset;
+                            break;
+                        },
                     }
                 }
-                
-                unreachable;
-                // @compileLog(pointer, C);
+
+                var result_location = Location.zero;
+                if (first_item_location) |inner_first_item_location| {
+                    result_location = Location.range(inner_first_item_location, last_item_location.?);
+                }
+
+                return .{ .success = .{ .loc_value = results.items, .location = result_location } };
             },
             else => {
                 unreachable;
@@ -147,48 +170,48 @@ const RelationSlice = struct {
 };
 
 test "nested struct" {
-    // var arena = std.heap.ArenaAllocator.init(testing.allocator);
-    // const allocator = arena.allocator();
-    // defer arena.deinit();
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const allocator = arena.allocator();
+    defer arena.deinit();
 
-    // var tokens = std.ArrayList(Token).init(allocator);
+    var tokens = std.ArrayList(Token).init(allocator);
 
-    // // Relation
-    // try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "rel0" });
-    // try tokens.append(.{ .variant = V.LEFT_BRACE });
+    // Relation
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "rel0" });
+    try tokens.append(.{ .variant = V.LEFT_BRACE });
 
-    // // Attributes
-    // try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0" });
-    // try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1" });
+    // Attributes
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0" });
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1" });
 
-    // const attribute0 = Location.DeepApplyLOC(AttributeSlice){
-    //     .loc_value = .{
-    //         .name = .{ .loc_value = .{ .term_value = "attr0" } },
-    //     },
-    // };
+    const attribute0 = Location.DeepApplyLOC(AttributeSlice){
+        .loc_value = .{
+            .name = .{ .loc_value = .{ .term_value = "attr0" } },
+        },
+    };
 
-    // const attribute1 = Location.DeepApplyLOC(AttributeSlice){
-    //     .loc_value = .{
-    //         .name = .{ .loc_value = .{ .term_value = "attr0" } },
-    //     },
-    // };
+    const attribute1 = Location.DeepApplyLOC(AttributeSlice){
+        .loc_value = .{
+            .name = .{ .loc_value = .{ .term_value = "attr1" } },
+        },
+    };
 
-    // const actual = try parseLeaky(allocator, RelationSlice, tokens);
-    // const expected = ParseResult(RelationSlice){
-    //     .success = .{
-    //         .loc_value = .{
-    //             .name = .{ .loc_value = .{ .term_value = "rel0" } },
-    //             ._0 = .{ .loc_value = .{} },
-    //             .attributes = .{
-    //                 .loc_value = &.{ attribute0, attribute1 },
-    //                 // .loc_value = &.{
-    //                 //     .loc_value = .{ .term_value = "rel0" },
-    //                 // },
-    //             },
-    //         },
-    //     },
-    // };
-    // try testing.expectEqualDeep(expected, actual);
+    const actual = try parseLeaky(allocator, RelationSlice, tokens.items);
+    const expected = ParseResult(RelationSlice){
+        .success = .{
+            .loc_value = .{
+                .name = .{ .loc_value = .{ .term_value = "rel0" } },
+                ._0 = .{ .loc_value = .{} },
+                .attributes = .{
+                    .loc_value = &.{ attribute0, attribute1 },
+                    // .loc_value = &.{
+                    //     .loc_value = .{ .term_value = "rel0" },
+                    // },
+                },
+            },
+        },
+    };
+    try testing.expectEqualDeep(expected, actual);
 }
 
 const RelationFlat = struct {
