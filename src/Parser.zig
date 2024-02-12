@@ -7,23 +7,32 @@ const Location = @import("./Location.zig");
 allocator: std.mem.Allocator,
 rem_tokens: std.ArrayList(Token),
 
-fn Terminal(comptime _: V) type {
-    return void;
-}
-
-fn LexicalTerminal(comptime _: V) type {
-    return []const u8;
-}
-
 const Parser = @This();
 
 fn parseInner(self: *Parser, comptime T: type) Location.DeepApplyLOC(T) {
-    _ = self;
-    return undefined;
+    // if (T == []const u8) {
+
+    // } else {
+        switch (@typeInfo(T)) {
+            .Struct => |str| {
+                var result: Location.DeepApplyLOC(T) = undefined;
+                
+                inline for (str.fields) |field| {
+                    @compileLog(field.type);
+                    @field(result.value, field.name) = self.parseInner(field.type);
+                }
+                return result;
+            },
+            else => {
+                unreachable;
+            },
+        }
+    // }
 }
 
 pub fn parseLeaky(allocator: std.mem.Allocator, comptime T: type, tokens: std.ArrayList(Token)) Location.DeepApplyLOC(T) {
     var parser = Parser{ .allocator = allocator, .rem_tokens = tokens };
+    std.mem.reverse(Token, parser.rem_tokens.items);
 
     return parser.parseInner(T);
 }
@@ -31,20 +40,20 @@ pub fn parseLeaky(allocator: std.mem.Allocator, comptime T: type, tokens: std.Ar
 const Attribute = union(enum) {
     _0: struct {
         *Attribute,
-        Terminal(V.COMMA),
+        V = V.COMMA,
         *Attribute,
     },
     _1: struct {
-        LexicalTerminal(V.IDENTIFIER),
-        Terminal(V.COLON),
-        LexicalTerminal(V.IDENTIFIER),
+        V = V.IDENTIFIER,
+        V = V.COLON,
+        V = V.IDENTIFIER,
     },
 };
 
 const Relation = struct {
-    name: LexicalTerminal(V.IDENTIFIER),
-    _0: Terminal(V.LEFT_BRACE),
-    _1: Terminal(V.EOF),
+    name: V = V.IDENTIFIER,
+    _0: V = V.LEFT_BRACE,
+    _1: V = V.EOF,
     // attributes: []const Attribute,
 };
 

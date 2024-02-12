@@ -60,12 +60,12 @@ pub fn DeepApplyLOC(comptime T: type) type {
 
                 var new_struct = old_struct;
                 new_struct.fields = &new_fields;
-                return @Type(.{ .Struct = new_struct });
+                return LOC(@Type(.{ .Struct = new_struct }));
             },
             .Pointer => |old_pointer| {
                 var new_pointer = old_pointer;
                 new_pointer.child = DeepApplyLOC(new_pointer.child);
-                return @Type(.{ .Pointer = new_pointer });
+                return LOC(@Type(.{ .Pointer = new_pointer }));
             },
             .Union => |old_union| {
                 var new_fields: [old_union.fields.len]std.builtin.Type.UnionField = undefined;
@@ -77,12 +77,12 @@ pub fn DeepApplyLOC(comptime T: type) type {
 
                 var new_union = old_union;
                 new_union.fields = &new_fields;
-                return @Type(.{ .Union = new_union });
+                return LOC(@Type(.{ .Union = new_union }));
             },
             .Void => |old_void| {
-                return @Type(.{ .Void = old_void });
+                return LOC(@Type(.{ .Void = old_void }));
             },
-            else => @compileError("DeepApplyLOC does not support type " ++ @typeName(T)),
+            else => return T,
         }
     }
 }
