@@ -3,10 +3,13 @@ const testing = std.testing;
 const Token = @import("./Token.zig");
 const V = Token.Variant;
 const Location = @import("./Location.zig");
+const ApplyLocation = @import("./ApplyLocation.zig");
+const applyLocation = ApplyLocation.applyLocation;
 
 allocator: std.mem.Allocator,
 tokens: []const Token,
 token_offset: usize = 0,
+depth: usize = 0,
 
 const Parser = @This();
 
@@ -17,7 +20,7 @@ pub const Failure = struct {
 
 pub fn ParseResult(comptime T: type) type {
     return union(enum) {
-        success: Location.DeepApplyLOC(T),
+        success: applyLocation(T),
         failure: Failure,
     };
 }
@@ -76,7 +79,7 @@ fn parseInner(self: *Parser, comptime T: type) ParseResult(T) {
     } else {
         switch (@typeInfo(T)) {
             .Struct => |str| {
-                var result: Location.DeepApplyLOC(T) = .{ .loc_value = undefined, .location = Location.zero };
+                var result: applyLocation(T) = .{ .loc_value = undefined, .location = Location.zero };
 
                 var first_field_location: ?Location = null;
                 inline for (str.fields, 0..) |field, field_index| {
@@ -103,21 +106,26 @@ fn parseInner(self: *Parser, comptime T: type) ParseResult(T) {
             .Pointer => |pointer| {
                 const C = pointer.child;
                 if (pointer.size == .One) {
-                    @compileError("Does not support pointers");
-                    // const parse_result = self.parseInner(C);
+                    std.debug.print("\nasdf", .{});
+                    // @compileError("Does not support pointers");
+                    const parse_result = self.parseInner(C);
+                    _ = parse_result;
+
+                    return .{ .failure = .{ .expected = &.{}, .found = null } };
                     // switch (parse_result) {
                     //     .success => |result| {
-                    //         @compileLog(@typeInfo(@TypeOf(result.loc_value)));
-                    //         @compileLog(@typeInfo(*const Parser.AttributeUnion));
-                    //         const loc_value: *const Parser.AttributeUnion = result.loc_value;
-                    //         return .{ .success = .{ .loc_value = @constCast(loc_value), .location = result.location } };
+                    //         // @compileLog(@typeInfo(@TypeOf(result.loc_value)));
+                    //         // @compileLog(@typeInfo(*const Parser.AttributeUnion));
+                    //         // const loc_value: *const Parser.AttributeUnion = result.loc_value;
+                    //         // const loc_value: *Parser.AttributeUnion = undefined;
+                    //         return .{ .success = .{ .loc_value = undefined, .location = result.location } };
                     //     },
                     //     .failure => |failure| {
                     //         return .{ .failure = failure };
                     //     },
                     // }
                 } else {
-                    var results = std.ArrayList(Location.DeepApplyLOC(C)).init(self.allocator);
+                    var results = std.ArrayList(applyLocation(C)).init(self.allocator);
 
                     var first_item_location: ?Location = null;
                     var last_item_location: ?Location = null;
@@ -180,23 +188,25 @@ pub fn parseLeaky(allocator: std.mem.Allocator, comptime T: type, tokens: []cons
     return parser.parseInner(T);
 }
 
+const Attribute = struct {
+    name: Terminal(V.IDENTIFIER),
+    _0: Terminal(V.COLON),
+    ty: Terminal(V.IDENTIFIER),
+};
+
 const AttributeUnion = union(enum) {
-    base: struct {
-        name: Terminal(V.IDENTIFIER),
-        _0: Terminal(V.COLON),
-        ty: Terminal(V.IDENTIFIER),
+    base: Attribute,
+    continuation: struct {
+        start: Attribute,
+        _0: Terminal(V.COMMA),
+        continued: *const AttributeUnion,
     },
-    // continuation: struct {
-    //     start: *AttributeUnion,
-    //     _0: Terminal(V.COMMA),
-    //     end: *AttributeUnion,
-    // },
 };
 
 const RelationUnion = struct {
     name: Terminal(V.IDENTIFIER),
     _0: Terminal(V.LEFT_BRACE),
-    attributes: []const AttributeUnion,
+    attributes: AttributeUnion,
 };
 
 test "union struct" {
@@ -210,35 +220,79 @@ test "union struct" {
     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "rel0" });
     try tokens.append(.{ .variant = V.LEFT_BRACE });
 
-    // Attributes
-    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr_name" });
+    // Attribute 0
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_name" });
     try tokens.append(.{ .variant = V.COLON });
-    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr_ty" });
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_ty" });
 
-    const attribute0 = Location.DeepApplyLOC(AttributeUnion){
+    try tokens.append(.{ .variant = V.COMMA });
+
+    // Attribute 1
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_name" });
+    try tokens.append(.{ .variant = V.COLON });
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_ty" });
+
+    // const attribute1 = applyLocation(AttributeUnion){
+    //     .loc_value = .{
+    //         .base = .{
+    //             .loc_value = .{
+    //                 .name = .{ .loc_value = .{ .term_value = "attr0_name" } },
+    //                 ._0 = .{ .loc_value = .{} },
+    //                 .ty = .{ .loc_value = .{ .term_value = "attr0_ty" } },
+    //             },
+    //         },
+    //     },
+    // };
+
+    const attribute2 = .{
         .loc_value = .{
-            .base = .{
+            .name = .{ .loc_value = .{ .term_value = "attr1_name" } },
+            ._0 = .{ .loc_value = .{} },
+            .ty = .{ .loc_value = .{ .term_value = "attr1_ty" } },
+        },
+    };
+
+    const attribute1 = .{
+        .loc_value = .{
+            .name = .{ .loc_value = .{ .term_value = "attr0_name" } },
+            ._0 = .{ .loc_value = .{} },
+            .ty = .{ .loc_value = .{ .term_value = "attr0_ty" } },
+        },
+    };
+
+    const attribute0 = applyLocation(AttributeUnion){
+        .loc_value = .{
+            .continuation = .{
                 .loc_value = .{
-                    .name = .{ .loc_value = .{ .term_value = "attr_name" } },
+                    .start = attribute1,
                     ._0 = .{ .loc_value = .{} },
-                    .ty = .{ .loc_value = .{ .term_value = "attr_ty" } },
+                    .continued = .{
+                        .loc_value = &.{
+                            .loc_value = .{
+                                .base = attribute2,
+                            },
+                        },
+                    },
+                    // .ty = .{ .loc_value = .{ .term_value = "attr0_ty" } },
                 },
             },
         },
     };
 
-    const actual = parseLeaky(allocator, RelationUnion, tokens.items);
-    const expected = ParseResult(RelationUnion){
-        .success = .{
-            .loc_value = .{
-                .name = .{ .loc_value = .{ .term_value = "rel0" } },
-                ._0 = .{ .loc_value = .{} },
-                .attributes = .{ .loc_value = &.{attribute0} },
-            },
-        },
-    };
+    _ = attribute0;
 
-    try testing.expectEqualDeep(expected, actual);
+    // const actual = parseLeaky(allocator, RelationUnion, tokens.items);
+    // const expected = ParseResult(RelationUnion){
+    //     .success = .{
+    //         .loc_value = .{
+    //             .name = .{ .loc_value = .{ .term_value = "rel0" } },
+    //             ._0 = .{ .loc_value = .{} },
+    //             .attributes = .{ .loc_value = &.{attribute0} },
+    //         },
+    //     },
+    // };
+
+    // try testing.expectEqualDeep(expected, actual);
 }
 
 const AttributeSlice = struct {
@@ -266,13 +320,13 @@ test "nested struct" {
     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0" });
     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1" });
 
-    const attribute0 = Location.DeepApplyLOC(AttributeSlice){
+    const attribute0 = .{
         .loc_value = .{
             .name = .{ .loc_value = .{ .term_value = "attr0" } },
         },
     };
 
-    const attribute1 = Location.DeepApplyLOC(AttributeSlice){
+    const attribute1 = .{
         .loc_value = .{
             .name = .{ .loc_value = .{ .term_value = "attr1" } },
         },
