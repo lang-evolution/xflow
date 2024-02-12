@@ -8,3 +8,5 @@ partof: REQ-purpose
 * `zig build test`
 * or:
 * `nodemon -e zig -x 'zig build test'`
+* or:
+* `nodemon -e zig,xfl,html -x 'zig test src/Parser.zig --test-filter relation'`
