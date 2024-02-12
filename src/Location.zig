@@ -1,4 +1,5 @@
 const std = @import("std");
+const Parser = @import("./Parser.zig");
 
 offset_start: u64,
 offset_end: u64,
@@ -44,7 +45,9 @@ pub fn DeepApplyLOC(comptime T: type) type {
         else => false,
     };
 
-    if (already_applied) {
+    if (Parser.getTerminalDefault(T)) |_| {
+        return LOC(T);
+    } else if (already_applied) {
         return T;
     } else if (T == []const u8) {
         return LOC([]const u8);

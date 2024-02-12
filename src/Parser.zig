@@ -9,51 +9,89 @@ rem_tokens: std.ArrayList(Token),
 
 const Parser = @This();
 
-fn parseInner(self: *Parser, comptime T: type) Location.DeepApplyLOC(T) {
-    // if (T == []const u8) {
+fn Terminal(comptime variant: V) type {
+    return struct {
+        variant: V = variant,
+        value: ?[]const u8 = null,
+    };
+}
 
-    // } else {
+pub fn getTerminalDefault(comptime T: type) ?V {
+    switch (@typeInfo(T)) {
+        .Struct => |str| if (str.fields[0].default_value) |default_value| {
+            const typed_default_value = @as(*str.fields[0].type, @constCast(@ptrCast(default_value))).*;
+            if (Terminal(typed_default_value) == T) {
+                return typed_default_value;
+            }
+        },
+        else => {},
+    }
+
+    return null;
+}
+
+fn parseInner(self: *Parser, comptime T: type) !Location.DeepApplyLOC(T) {
+    if (comptime getTerminalDefault(T)) |default_value| {
+        if (self.rem_tokens.popOrNull()) |token| {
+            if (default_value == token.variant) {
+                return .{
+                    .value = Terminal(default_value){
+                        .value = token.lexeme,
+                    },
+                    .location = Location.zero,
+                };
+            } else {
+                return error.ParseFailed;
+            }
+        } else {
+            return error.OutOfTokens;
+        }
+    } else {
         switch (@typeInfo(T)) {
             .Struct => |str| {
-                var result: Location.DeepApplyLOC(T) = undefined;
-                
+                var result: Location.DeepApplyLOC(T) = .{ .value = undefined, .location = Location.zero };
+
                 inline for (str.fields) |field| {
-                    @compileLog(field.type);
-                    @field(result.value, field.name) = self.parseInner(field.type);
+                    @field(result.value, field.name) = try self.parseInner(field.type);
                 }
+
+                if (str.fields.len > 0) {
+                    
+                }
+                
                 return result;
             },
             else => {
                 unreachable;
             },
         }
-    // }
+    }
 }
 
-pub fn parseLeaky(allocator: std.mem.Allocator, comptime T: type, tokens: std.ArrayList(Token)) Location.DeepApplyLOC(T) {
+pub fn parseLeaky(allocator: std.mem.Allocator, comptime T: type, tokens: std.ArrayList(Token)) !Location.DeepApplyLOC(T) {
     var parser = Parser{ .allocator = allocator, .rem_tokens = tokens };
     std.mem.reverse(Token, parser.rem_tokens.items);
 
-    return parser.parseInner(T);
+    return try parser.parseInner(T);
 }
 
-const Attribute = union(enum) {
-    _0: struct {
-        *Attribute,
-        V = V.COMMA,
-        *Attribute,
-    },
-    _1: struct {
-        V = V.IDENTIFIER,
-        V = V.COLON,
-        V = V.IDENTIFIER,
-    },
-};
+// const Attribute = union(enum) {
+//     _0: struct {
+//         *Attribute,
+//         V = V.COMMA,
+//         *Attribute,
+//     },
+//     _1: struct {
+//         V = V.IDENTIFIER,
+//         V = V.COLON,
+//         V = V.IDENTIFIER,
+//     },
+// };
 
 const Relation = struct {
-    name: V = V.IDENTIFIER,
-    _0: V = V.LEFT_BRACE,
-    _1: V = V.EOF,
+    name: Terminal(V.IDENTIFIER),
+    _0: Terminal(V.LEFT_BRACE),
+    _1: Terminal(V.EOF),
     // attributes: []const Attribute,
 };
 
@@ -117,7 +155,23 @@ test {
         },
     });
 
-    const expected: Location.DeepApplyLOC(Relation) = undefined;
-    const actual = parseLeaky(allocator, Relation, tokens);
+    const expected: Location.DeepApplyLOC(Relation) = .{
+        .value = .{
+            .name = .{
+                .value = .{ .value = "rel0" },
+                .location = Location.zero,
+            },
+            ._0 = .{
+                .value = .{},
+                .location = Location.zero,
+            },
+            ._1 = .{
+                .value = .{},
+                .location = Location.zero,
+            },
+        },
+        .location = Location.zero,
+    };
+    const actual = try parseLeaky(allocator, Relation, tokens);
     try testing.expectEqualDeep(expected, actual);
 }
