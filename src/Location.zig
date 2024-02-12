@@ -53,23 +53,19 @@ pub fn DeepApplyLOC(comptime T: type) type {
             .Struct => |str| {
                 var new_fields: [str.fields.len]std.builtin.Type.StructField = undefined;
                 inline for (str.fields, 0..) |field, field_index| {
-                    new_fields[field_index] = .{
-                        .name = field.name,
-                        .type = DeepApplyLOC(field.type),
-                        .default_value = field.default_value,
-                        .is_comptime = field.is_comptime,
-                        .alignment = field.alignment,
-                    };
+                    var new_field = field;
+                    new_field.type = DeepApplyLOC(field.type);
+                    new_fields[field_index] = new_field;
                 }
 
-                return @Type(.{
-                    .Struct = .{
-                        .layout = str.layout,
-                        .fields = &new_fields,
-                        .decls = str.decls,
-                        .is_tuple = str.is_tuple,
-                    },
-                });
+                var new_struct = str;
+                new_struct.fields = &new_fields;
+                return @Type(.{ .Struct = new_struct });
+            },
+            .Pointer => |pointer| {
+                var new_pointer = pointer;
+                new_pointer.child = DeepApplyLOC(new_pointer.child);
+                return @Type(.{ .Pointer = new_pointer });
             },
             else => {},
         }
@@ -79,11 +75,20 @@ pub fn DeepApplyLOC(comptime T: type) type {
 }
 
 test {
-    const Struct0 = struct {
-        name: []const u8,
+
+    // const UnionStruct = union(enum) {
+    // };
+
+    const ArrayStruct = struct {
         value: []const u8,
     };
 
-    const Struct0LOC = DeepApplyLOC(Struct0);
+    const Struct = struct {
+        name: []const u8,
+        value: []const u8,
+        array_struct: []const ArrayStruct,
+    };
+
+    const Struct0LOC = DeepApplyLOC(Struct);
     _ = Struct0LOC;
 }
