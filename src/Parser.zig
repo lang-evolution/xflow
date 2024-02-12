@@ -9,6 +9,18 @@ rem_tokens: std.ArrayList(Token),
 
 const Parser = @This();
 
+pub const Failure = struct {
+    expected: []const V,
+    found: ?Token,
+};
+
+pub fn ParseResult(comptime T: type) type {
+    return union(enum) {
+        success: Location.DeepApplyLOC(T),
+        failure: Failure,
+    };
+}
+
 fn Terminal(comptime variant: V) type {
     return struct {
         variant: V = variant,
@@ -30,21 +42,33 @@ pub fn getTerminalDefault(comptime T: type) ?V {
     return null;
 }
 
-fn parseInner(self: *Parser, comptime T: type) !Location.DeepApplyLOC(T) {
+fn parseInner(self: *Parser, comptime T: type) !ParseResult(T) {
     if (comptime getTerminalDefault(T)) |default_value| {
         if (self.rem_tokens.popOrNull()) |token| {
             if (default_value == token.variant) {
                 return .{
-                    .value = Terminal(default_value){
-                        .value = token.lexeme,
+                    .success = .{
+                        .value = .{
+                            .value = token.lexeme,
+                        },
+                        .location = token.location,
                     },
-                    .location = token.location,
                 };
             } else {
-                return error.ParseFailed;
+                return .{
+                    .failure = .{
+                        .expected = &.{default_value},
+                        .found = token,
+                    },
+                };
             }
         } else {
-            return error.OutOfTokens;
+            return .{
+                .failure = .{
+                    .expected = &.{default_value},
+                    .found = null,
+                },
+            };
         }
     } else {
         switch (@typeInfo(T)) {
@@ -53,19 +77,25 @@ fn parseInner(self: *Parser, comptime T: type) !Location.DeepApplyLOC(T) {
 
                 var first_field_location: ?Location = null;
                 inline for (str.fields, 0..) |field, field_index| {
-                    const field_loc = try self.parseInner(field.type);
-                    @field(result.value, field.name) = field_loc;
+                    switch (try self.parseInner(field.type)) {
+                        .success => |field_loc| {
+                            @field(result.value, field.name) = field_loc;
 
-                    if (field_index == 0) {
-                        first_field_location = field_loc.location;
-                    }
+                            if (field_index == 0) {
+                                first_field_location = field_loc.location;
+                            }
 
-                    if (field_index == str.fields.len - 1) {
-                        result.location = Location.range(first_field_location.?, field_loc.location);
+                            if (field_index == str.fields.len - 1) {
+                                result.location = Location.range(first_field_location.?, field_loc.location);
+                            }
+                        },
+                        .failure => |failure| {
+                            return .{ .failure = failure };
+                        },
                     }
                 }
 
-                return result;
+                return .{ .success = result };
             },
             else => {
                 unreachable;
@@ -74,8 +104,11 @@ fn parseInner(self: *Parser, comptime T: type) !Location.DeepApplyLOC(T) {
     }
 }
 
-pub fn parseLeaky(allocator: std.mem.Allocator, comptime T: type, tokens: std.ArrayList(Token)) !Location.DeepApplyLOC(T) {
-    var parser = Parser{ .allocator = allocator, .rem_tokens = tokens };
+pub fn parseLeaky(allocator: std.mem.Allocator, comptime T: type, tokens: std.ArrayList(Token)) !ParseResult(T) {
+    var copy_tokens = std.ArrayList(Token).init(allocator);
+    try copy_tokens.appendSlice(tokens.items);
+    
+    var parser = Parser{ .allocator = allocator, .rem_tokens = copy_tokens };
     std.mem.reverse(Token, parser.rem_tokens.items);
 
     return try parser.parseInner(T);
@@ -94,14 +127,57 @@ pub fn parseLeaky(allocator: std.mem.Allocator, comptime T: type, tokens: std.Ar
 //     },
 // };
 
-const Relation = struct {
+const RelationFlat = struct {
     name: Terminal(V.IDENTIFIER),
     _0: Terminal(V.LEFT_BRACE),
     _1: Terminal(V.EOF),
     // attributes: []const Attribute,
 };
 
-test {
+test "encountered wrong token" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const allocator = arena.allocator();
+    defer arena.deinit();
+
+    var tokens = std.ArrayList(Token).init(allocator);
+
+    // Relation
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "rel0" });
+    try tokens.append(.{ .variant = V.LEFT_BRACE });
+    try tokens.append(.{ .variant = V.LEFT_BRACE });
+
+    const actual = try parseLeaky(allocator, RelationFlat, tokens);
+    const expected = ParseResult(RelationFlat){
+        .failure = .{
+            .expected = &.{V.EOF},
+            .found = tokens.items[2],
+        },
+    };
+    try testing.expectEqualDeep(expected, actual);
+}
+
+test "ran out of tokens" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const allocator = arena.allocator();
+    defer arena.deinit();
+
+    var tokens = std.ArrayList(Token).init(allocator);
+
+    // Relation
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "rel0" });
+    try tokens.append(.{ .variant = V.LEFT_BRACE });
+
+    const actual = try parseLeaky(allocator, RelationFlat, tokens);
+    const expected = ParseResult(RelationFlat){
+        .failure = .{
+            .expected = &.{V.EOF},
+            .found = null,
+        },
+    };
+    try testing.expectEqualDeep(expected, actual);
+}
+
+test "success" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     const allocator = arena.allocator();
     defer arena.deinit();
@@ -161,30 +237,33 @@ test {
         },
     });
 
-    const expected: Location.DeepApplyLOC(Relation) = .{
-        .value = .{
-            .name = .{
-                .value = .{ .value = "rel0" },
-                .location = tokens.items[0].location,
+    const expected: ParseResult(RelationFlat) = .{
+        .success = .{
+            .value = .{
+                .name = .{
+                    .value = .{ .value = "rel0" },
+                    .location = tokens.items[0].location,
+                },
+                ._0 = .{
+                    .value = .{},
+                    .location = tokens.items[1].location,
+                },
+                ._1 = .{
+                    .value = .{},
+                    .location = tokens.items[2].location,
+                },
             },
-            ._0 = .{
-                .value = .{},
-                .location = tokens.items[1].location,
+            .location = .{
+                .offset_start = 0,
+                .offset_end = 6,
+                .line_start = 0,
+                .line_end = 0,
+                .column_start = 0,
+                .column_end = 6,
             },
-            ._1 = .{
-                .value = .{},
-                .location = tokens.items[2].location,
-            },
-        },
-        .location = .{
-            .offset_start = 0,
-            .offset_end = 6,
-            .line_start = 0,
-            .line_end = 0,
-            .column_start = 0,
-            .column_end = 6,
         },
     };
-    const actual = try parseLeaky(allocator, Relation, tokens);
+
+    const actual = try parseLeaky(allocator, RelationFlat, tokens);
     try testing.expectEqualDeep(expected, actual);
 }
