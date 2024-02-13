@@ -107,7 +107,7 @@ fn parseInner(self: *Parser, comptime T: type) ParseResult(T) {
                 std.debug.print("\n\nsize : {}", .{pointer.size});
                 if (pointer.size == .One) {
                     std.debug.print("\n\n\n\n\nasdf\n\n\n\n\n", .{});
-                    
+
                     // @compileError("Does not support pointers");
                     const parse_result = self.parseInner(C);
                     _ = parse_result;
@@ -210,19 +210,61 @@ const RelationUnion = struct {
     attributes: AttributeUnion,
 };
 
-fn printAttribute(attribute: applyLocation(Attribute)) void {
-    std.debug.print("\nAT: {s} - {s}", .{attribute.loc_value.name.loc_value.term_value.?, attribute.loc_value.ty.loc_value.term_value.?});
+fn prettyPrintType(comptime T: type) []const u8 {
+    var output: []const u8 = "";
+    
+    switch (@typeInfo(T)) {
+        .Struct => |str| {
+            inline for (str.fields) |field| {
+                output = output ++ " " ++ field.name ++ ": (" ++ prettyPrintType(field.type) ++ ")";
+            }
+        },
+        .Union => |uni| {
+            inline for (uni.fields) |field| {
+                output = output ++ " " ++ field.name ++ ": (" ++ prettyPrintType(field.type) ++ ")";
+            }
+        },
+        .Pointer => |ptr| {
+            _ = ptr;
+            return "ptr";
+        },
+        else => {
+            return @typeName(T);
+        },
+    }
+
+    return output;
 }
 
-fn printAttributeUnion(attribute_union: applyLocation(AttributeUnion)) void {
-    switch(attribute_union.loc_value) {
+fn printAttribute(attribute: anytype) void {
+    std.debug.print("\nAT: {s} - {s}", .{ attribute.loc_value.name.loc_value.term_value.?, attribute.loc_value.ty.loc_value.term_value.? });
+}
+
+fn printAttributeUnion(attribute_union: anytype) void {
+    switch (attribute_union.loc_value) {
         .base => |attribute| printAttribute(attribute),
         .continuation => |continuation| {
             std.debug.print("\nCT", .{});
             printAttribute(continuation.loc_value.start);
-            std.debug.print("\n{any}\n", .{@TypeOf(continuation.loc_value)});
+
+            // const val = continuation.loc_value.continued.*;
+            // @compileLog(@typeInfo(@TypeOf(val.loc_value)).Union.fields);
+
+            // const f = @typeInfo(applyLocation(AttributeUnion)).Struct.fields;
+            // const g = @typeInfo(f[0].type).Union.fields;
+
+            // const a = comptime prettyPrintType(applyLocation(AttributeUnion));
+            // const b = comptime prettyPrintType(@TypeOf(val));
+            
+            // @compileLog(a);
+            // @compileLog(b);
+
+            // @compileLog(comptime std.mem.eql(u8, a, b));
+            
+
+            // std.debug.print("\n{any}\n", .{@typeInfo(@TypeOf(continuation.loc_value))});
             std.debug.print("\n{s}\n", .{@typeName(applyLocation(Attribute))});
-            // printAttributeUnion(.{ .loc_value = continuation });
+            // printAttributeUnion(val);
         },
     }
     // _ = attribute_union;
@@ -280,11 +322,9 @@ test "union struct" {
                 .loc_value = .{
                     .start = attribute1,
                     ._0 = .{ .loc_value = .{} },
-                    .continued = .{
-                        .loc_value = &.{
-                            .loc_value = .{
-                                .base = attribute2,
-                            },
+                    .continued = &.{
+                        .loc_value = .{
+                            .base = attribute2,
                         },
                     },
                 },

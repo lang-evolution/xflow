@@ -41,17 +41,13 @@ pub fn LOC(comptime T: type) type {
 
 const MAX_POINTERS = 1000;
 
-const CachedPointer = struct {
-    name: []const u8,
-};
-
 pub fn applyLocation(comptime T: type) type {
-    const cached_pointers: [MAX_POINTERS]CachedPointer = undefined;
-    const cached_pointers_offset = 0;
-    return applyLocationInner(T, cached_pointers, cached_pointers_offset);
+    const covered_pointers: [MAX_POINTERS][]const u8 = undefined;
+    const covered_pointers_offset = 0;
+    return applyLocationInner(T, covered_pointers, covered_pointers_offset);
 }
 
-fn applyLocationInner(comptime T: type, cached_pointers: [MAX_POINTERS]CachedPointer, cached_pointers_offset: usize) type {
+fn applyLocationInner(comptime T: type, covered_pointers: [MAX_POINTERS][]const u8, covered_pointers_offset: usize) type {
     if (comptime Parser.getTerminalDefault(T)) |_| {
         return LOC(T);
     } else if (comptime T == []const u8) {
@@ -62,7 +58,7 @@ fn applyLocationInner(comptime T: type, cached_pointers: [MAX_POINTERS]CachedPoi
                 var new_fields: [old_struct.fields.len]std.builtin.Type.StructField = undefined;
                 inline for (old_struct.fields, 0..) |field, field_index| {
                     var new_field = field;
-                    new_field.type = applyLocationInner(field.type, cached_pointers, cached_pointers_offset);
+                    new_field.type = applyLocationInner(field.type, covered_pointers, covered_pointers_offset);
                     new_fields[field_index] = new_field;
                 }
 
@@ -73,23 +69,23 @@ fn applyLocationInner(comptime T: type, cached_pointers: [MAX_POINTERS]CachedPoi
             },
             .Pointer => |old_pointer| {
                 if (comptime old_pointer.size == .One) {
-                    for (0..cached_pointers_offset) |cached_pointers_index| {
-                        const cached_pointer = cached_pointers[cached_pointers_index];
-                        if (std.mem.eql(u8, cached_pointer.name, @typeName(T))) {
+                    for (0..covered_pointers_offset) |covered_pointers_index| {
+                        const covered_pointer = covered_pointers[covered_pointers_index];
+                        if (std.mem.eql(u8, covered_pointer, @typeName(T))) {
                             return T;
                         }
                     }
 
-                    var new_cached_pointers: [MAX_POINTERS]CachedPointer = cached_pointers;
-                    new_cached_pointers[cached_pointers_offset] = CachedPointer{ .name = @typeName(T) };
-                    const new_cached_pointers_offset = cached_pointers_offset + 1;
+                    var new_covered_pointers: [MAX_POINTERS][]const u8 = covered_pointers;
+                    new_covered_pointers[covered_pointers_offset] = @typeName(T);
+                    const new_covered_pointers_offset = covered_pointers_offset + 1;
                     
                     var new_pointer = old_pointer;
-                    new_pointer.child = applyLocationInner(new_pointer.child, new_cached_pointers, new_cached_pointers_offset);
-                    return LOC(@Type(.{ .Pointer = new_pointer }));
+                    new_pointer.child = applyLocationInner(new_pointer.child, new_covered_pointers, new_covered_pointers_offset);
+                    return @Type(.{ .Pointer = new_pointer });
                 } else {
                     var new_pointer = old_pointer;
-                    new_pointer.child = applyLocationInner(new_pointer.child, cached_pointers, cached_pointers_offset);
+                    new_pointer.child = applyLocationInner(new_pointer.child, covered_pointers, covered_pointers_offset);
                     return LOC(@Type(.{ .Pointer = new_pointer }));
                 }
             },
@@ -97,7 +93,7 @@ fn applyLocationInner(comptime T: type, cached_pointers: [MAX_POINTERS]CachedPoi
                 var new_fields: [old_union.fields.len]std.builtin.Type.UnionField = undefined;
                 inline for (old_union.fields, 0..) |field, field_index| {
                     var new_field = field;
-                    new_field.type = applyLocationInner(field.type, cached_pointers, cached_pointers_offset);
+                    new_field.type = applyLocationInner(field.type, covered_pointers, covered_pointers_offset);
                     new_fields[field_index] = new_field;
                 }
 
