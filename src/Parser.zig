@@ -198,7 +198,7 @@ const AttributeUnion = union(enum) {
     continuation: struct {
         start: Attribute,
         _0: Terminal(V.COMMA),
-        // continued: *const AttributeUnion,
+        continued: *const AttributeUnion,
     },
 };
 
@@ -231,18 +231,6 @@ test "union struct" {
     try tokens.append(.{ .variant = V.COLON });
     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_ty" });
 
-    // const attribute1 = applyLocation(AttributeUnion){
-    //     .loc_value = .{
-    //         .base = .{
-    //             .loc_value = .{
-    //                 .name = .{ .loc_value = .{ .term_value = "attr0_name" } },
-    //                 ._0 = .{ .loc_value = .{} },
-    //                 .ty = .{ .loc_value = .{ .term_value = "attr0_ty" } },
-    //             },
-    //         },
-    //     },
-    // };
-
     const attribute2 = .{
         .loc_value = .{
             .name = .{ .loc_value = .{ .term_value = "attr1_name" } },
@@ -265,13 +253,13 @@ test "union struct" {
                 .loc_value = .{
                     .start = attribute1,
                     ._0 = .{ .loc_value = .{} },
-                    // .continued = .{
-                    //     .loc_value = &.{
-                    //         .loc_value = .{
-                    //             .base = attribute2,
-                    //         },
-                    //     },
-                    // },
+                    .continued = .{
+                        .loc_value = &.{
+                            .loc_value = .{
+                                .base = attribute2,
+                            },
+                        },
+                    },
                     // .ty = .{ .loc_value = .{ .term_value = "attr0_ty" } },
                 },
             },
@@ -279,7 +267,6 @@ test "union struct" {
     };
 
     _ = attribute0;
-    _ = attribute2;
 
     // const actual = parseLeaky(allocator, RelationUnion, tokens.items);
     // const expected = ParseResult(RelationUnion){

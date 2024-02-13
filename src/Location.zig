@@ -39,7 +39,19 @@ pub fn LOC(comptime T: type) type {
     };
 }
 
+const MAX_POINTERS = 1000;
+
+const CachedPointer = struct {
+    name: []const u8,
+};
+
 pub fn applyLocation(comptime T: type) type {
+    const cached_pointers: [MAX_POINTERS]CachedPointer = undefined;
+    const cached_pointers_offset = 0;
+    return applyLocationInner(T, cached_pointers, cached_pointers_offset);
+}
+
+fn applyLocationInner(comptime T: type, cached_pointers: [MAX_POINTERS]CachedPointer, cached_pointers_offset: usize) type {
     if (comptime Parser.getTerminalDefault(T)) |_| {
         return LOC(T);
     } else if (comptime T == []const u8) {
@@ -50,7 +62,7 @@ pub fn applyLocation(comptime T: type) type {
                 var new_fields: [old_struct.fields.len]std.builtin.Type.StructField = undefined;
                 inline for (old_struct.fields, 0..) |field, field_index| {
                     var new_field = field;
-                    new_field.type = applyLocation(field.type);
+                    new_field.type = applyLocationInner(field.type, cached_pointers, cached_pointers_offset);
                     new_fields[field_index] = new_field;
                 }
 
@@ -61,22 +73,23 @@ pub fn applyLocation(comptime T: type) type {
             },
             .Pointer => |old_pointer| {
                 if (comptime old_pointer.size == .One) {
-                    // for (0..self.used_pointer_current) |used_pointer_index| {
-                    //     if (std.mem.eql(u8, self.used_pointers[used_pointer_index], @typeName(T))) {
-                    //         return T;
-                    //     }
-                    // }
-                    // self.used_pointers[self.used_pointer_current] = @typeName(T);
-                    // self.used_pointer_current += 1;
+                    for (0..cached_pointers_offset) |cached_pointers_index| {
+                        const cached_pointer = cached_pointers[cached_pointers_index];
+                        if (std.mem.eql(u8, cached_pointer.name, @typeName(T))) {
+                            return T;
+                        }
+                    }
+
+                    var new_cached_pointers: [MAX_POINTERS]CachedPointer = cached_pointers;
+                    new_cached_pointers[cached_pointers_offset] = CachedPointer{ .name = @typeName(T) };
+                    const new_cached_pointers_offset = cached_pointers_offset + 1;
                     
-                    // var new_pointer = old_pointer;
-                    // new_pointer.child = applyLocation(new_pointer.child);
-                    // return LOC(@Type(.{ .Pointer = new_pointer }));
-                    
-                    return T;
+                    var new_pointer = old_pointer;
+                    new_pointer.child = applyLocationInner(new_pointer.child, new_cached_pointers, new_cached_pointers_offset);
+                    return LOC(@Type(.{ .Pointer = new_pointer }));
                 } else {
                     var new_pointer = old_pointer;
-                    new_pointer.child = applyLocation(new_pointer.child);
+                    new_pointer.child = applyLocationInner(new_pointer.child, cached_pointers, cached_pointers_offset);
                     return LOC(@Type(.{ .Pointer = new_pointer }));
                 }
             },
@@ -84,7 +97,7 @@ pub fn applyLocation(comptime T: type) type {
                 var new_fields: [old_union.fields.len]std.builtin.Type.UnionField = undefined;
                 inline for (old_union.fields, 0..) |field, field_index| {
                     var new_field = field;
-                    new_field.type = applyLocation(field.type);
+                    new_field.type = applyLocationInner(field.type, cached_pointers, cached_pointers_offset);
                     new_fields[field_index] = new_field;
                 }
 
