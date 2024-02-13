@@ -278,75 +278,75 @@ fn printRelationUnion(relation_union: ParseResult(RelationUnion)) void {
 }
 
 test "union struct" {
-    // var arena = std.heap.ArenaAllocator.init(testing.allocator);
-    // const allocator = arena.allocator();
-    // defer arena.deinit();
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const allocator = arena.allocator();
+    defer arena.deinit();
 
-    // var tokens = std.ArrayList(Token).init(allocator);
+    var tokens = std.ArrayList(Token).init(allocator);
 
-    // // Relation
-    // try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "rel0" });
-    // try tokens.append(.{ .variant = V.LEFT_BRACE });
+    // Relation
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "rel0" });
+    try tokens.append(.{ .variant = V.LEFT_BRACE });
 
-    // // Attribute 0
-    // try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_name" });
-    // try tokens.append(.{ .variant = V.COLON });
-    // try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_ty" });
+    // Attribute 0
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_name" });
+    try tokens.append(.{ .variant = V.COLON });
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_ty" });
 
-    // try tokens.append(.{ .variant = V.COMMA });
+    try tokens.append(.{ .variant = V.COMMA });
 
-    // // Attribute 1
-    // try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_name" });
-    // try tokens.append(.{ .variant = V.COLON });
-    // try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_ty" });
+    // Attribute 1
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_name" });
+    try tokens.append(.{ .variant = V.COLON });
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_ty" });
 
-    // const attribute2 = .{
-    //     .loc_value = .{
-    //         .name = .{ .loc_value = .{ .term_value = "attr1_name" } },
-    //         ._0 = .{ .loc_value = .{} },
-    //         .ty = .{ .loc_value = .{ .term_value = "attr1_ty" } },
-    //     },
-    // };
+    const attribute2 = .{
+        .loc_value = .{
+            .name = .{ .loc_value = .{ .term_value = "attr1_name" } },
+            ._0 = .{ .loc_value = .{} },
+            .ty = .{ .loc_value = .{ .term_value = "attr1_ty" } },
+        },
+    };
 
-    // const attribute1 = .{
-    //     .loc_value = .{
-    //         .name = .{ .loc_value = .{ .term_value = "attr0_name" } },
-    //         ._0 = .{ .loc_value = .{} },
-    //         .ty = .{ .loc_value = .{ .term_value = "attr0_ty" } },
-    //     },
-    // };
+    const attribute1 = .{
+        .loc_value = .{
+            .name = .{ .loc_value = .{ .term_value = "attr0_name" } },
+            ._0 = .{ .loc_value = .{} },
+            .ty = .{ .loc_value = .{ .term_value = "attr0_ty" } },
+        },
+    };
 
-    // const attribute0 = applyLocation(AttributeUnion){
-    //     .loc_value = .{
-    //         .continuation = .{
-    //             .loc_value = .{
-    //                 .start = attribute1,
-    //                 ._0 = .{ .loc_value = .{} },
-    //                 .continued = &.{
-    //                     .loc_value = .{
-    //                         .base = attribute2,
-    //                     },
-    //                 },
-    //             },
-    //         },
-    //     },
-    // };
+    const attribute0 = applyLocation(AttributeUnion){
+        .loc_value = .{
+            .continuation = .{
+                .loc_value = .{
+                    .start = attribute1,
+                    ._0 = .{ .loc_value = .{} },
+                    .continued = &.{
+                        .loc_value = .{
+                            .base = attribute2,
+                        },
+                    },
+                },
+            },
+        },
+    };
 
-    // const actual = parseLeaky(allocator, RelationUnion, tokens.items);
-    // const expected = ParseResult(RelationUnion){
-    //     .success = .{
-    //         .loc_value = .{
-    //             .name = .{ .loc_value = .{ .term_value = "rel0" } },
-    //             ._0 = .{ .loc_value = .{} },
-    //             .attributes = attribute0,
-    //         },
-    //     },
-    // };
+    const actual = parseLeaky(allocator, RelationUnion, tokens.items);
+    const expected = ParseResult(RelationUnion){
+        .success = .{
+            .loc_value = .{
+                .name = .{ .loc_value = .{ .term_value = "rel0" } },
+                ._0 = .{ .loc_value = .{} },
+                .attributes = attribute0,
+            },
+        },
+    };
 
-    // printRelationUnion(expected);
-    // printRelationUnion(actual);
+    printRelationUnion(expected);
+    printRelationUnion(actual);
 
-    // // try testing.expectEqualDeep(expected, actual);
+    // try testing.expectEqualDeep(expected, actual);
 }
 
 // const AttributeSlice = struct {
