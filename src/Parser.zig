@@ -19,7 +19,7 @@ pub const Failure = struct {
 
 pub fn ParseResult(comptime T: type) type {
     return union(enum) {
-        success: applyLocation(T),
+        success: T,
         failure: Failure,
     };
 }
@@ -45,7 +45,10 @@ pub fn getTerminalDefault(comptime T: type) ?V {
     return null;
 }
 
-fn parseInner(self: *Parser, comptime T: type) ParseResult(T) {
+fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
+    @compileLog(G);
+    
+    const T = @typeInfo(G).Struct.fields[0].type;
     if (comptime getTerminalDefault(T)) |default_value| {
         if (self.tokens.len > self.token_offset) {
             const token = self.tokens[self.token_offset];
@@ -78,7 +81,8 @@ fn parseInner(self: *Parser, comptime T: type) ParseResult(T) {
     } else {
         switch (@typeInfo(T)) {
             .Struct => |str| {
-                var result: applyLocation(T) = .{ .loc_value = undefined, .location = Location.zero };
+                @compileLog("struct", T);
+                var result: G = .{ .loc_value = undefined, .location = Location.zero };
 
                 var first_field_location: ?Location = null;
                 inline for (str.fields, 0..) |field, field_index| {
@@ -104,6 +108,7 @@ fn parseInner(self: *Parser, comptime T: type) ParseResult(T) {
             },
             .Pointer => |pointer| {
                 const C = pointer.child;
+                @compileLog("pointer", C);
                 std.debug.print("\n\nsize : {}", .{pointer.size});
                 if (pointer.size == .One) {
                     std.debug.print("\n\n\n\n\nasdf\n\n\n\n\n", .{});
@@ -126,7 +131,7 @@ fn parseInner(self: *Parser, comptime T: type) ParseResult(T) {
                     //     },
                     // }
                 } else {
-                    var results = std.ArrayList(applyLocation(C)).init(self.allocator);
+                    var results = std.ArrayList(C).init(self.allocator);
 
                     var first_item_location: ?Location = null;
                     var last_item_location: ?Location = null;
@@ -159,12 +164,13 @@ fn parseInner(self: *Parser, comptime T: type) ParseResult(T) {
                 }
             },
             .Union => |un| {
+                @compileLog("union", un);
                 var last_failure: ?Failure = null;
 
                 inline for (un.fields) |field| {
                     switch (self.parseInner(field.type)) {
                         .success => |result| {
-                            const result_type = ParseResult(T);
+                            const result_type = ParseResult(G);
                             const result_union_loc = @typeInfo(result_type).Union.fields[0].type;
                             const result_union = @typeInfo(result_union_loc).Struct.fields[0].type;
                             return .{ .success = .{ .loc_value = @unionInit(result_union, field.name, result) } };
@@ -316,7 +322,7 @@ test "union struct" {
         },
     };
 
-    const attribute0 = applyLocation(AttributeUnion){
+    const attribute0 = .{
         .loc_value = .{
             .continuation = .{
                 .loc_value = .{
@@ -332,8 +338,8 @@ test "union struct" {
         },
     };
 
-    const actual = parseLeaky(allocator, RelationUnion, tokens.items);
-    const expected = ParseResult(RelationUnion){
+    const actual = parseLeaky(allocator, applyLocation(RelationUnion), tokens.items);
+    const expected = .{
         .success = .{
             .loc_value = .{
                 .name = .{ .loc_value = .{ .term_value = "rel0" } },
@@ -342,9 +348,11 @@ test "union struct" {
             },
         },
     };
+    _ = actual;
+    _ = expected;
 
-    printRelationUnion(expected);
-    printRelationUnion(actual);
+    // printRelationUnion(expected);
+    // printRelationUnion(actual);
 
     // try testing.expectEqualDeep(expected, actual);
 }
