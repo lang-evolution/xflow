@@ -104,8 +104,10 @@ fn parseInner(self: *Parser, comptime T: type) ParseResult(T) {
             },
             .Pointer => |pointer| {
                 const C = pointer.child;
+                std.debug.print("\n\nsize : {}", .{pointer.size});
                 if (pointer.size == .One) {
-                    std.debug.print("\nasdf", .{});
+                    std.debug.print("\n\n\n\n\nasdf\n\n\n\n\n", .{});
+                    
                     // @compileError("Does not support pointers");
                     const parse_result = self.parseInner(C);
                     _ = parse_result;
@@ -208,6 +210,31 @@ const RelationUnion = struct {
     attributes: AttributeUnion,
 };
 
+fn printAttribute(attribute: applyLocation(Attribute)) void {
+    std.debug.print("\nAT: {s} - {s}", .{attribute.loc_value.name.loc_value.term_value.?, attribute.loc_value.ty.loc_value.term_value.?});
+}
+
+fn printAttributeUnion(attribute_union: applyLocation(AttributeUnion)) void {
+    switch(attribute_union.loc_value) {
+        .base => |attribute| printAttribute(attribute),
+        .continuation => |continuation| {
+            std.debug.print("\nCT", .{});
+            printAttribute(continuation.loc_value.start);
+            std.debug.print("\n{any}\n", .{@TypeOf(continuation.loc_value)});
+            std.debug.print("\n{s}\n", .{@typeName(applyLocation(Attribute))});
+            // printAttributeUnion(.{ .loc_value = continuation });
+        },
+    }
+    // _ = attribute_union;
+}
+
+fn printRelationUnion(relation_union: ParseResult(RelationUnion)) void {
+    std.debug.print("\n\n", .{});
+    std.debug.print("\nRU: {s}", .{relation_union.success.loc_value.name.loc_value.term_value.?});
+    printAttributeUnion(relation_union.success.loc_value.attributes);
+    std.debug.print("\n\n", .{});
+}
+
 test "union struct" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     const allocator = arena.allocator();
@@ -260,24 +287,24 @@ test "union struct" {
                             },
                         },
                     },
-                    // .ty = .{ .loc_value = .{ .term_value = "attr0_ty" } },
                 },
             },
         },
     };
 
-    _ = attribute0;
+    const actual = parseLeaky(allocator, RelationUnion, tokens.items);
+    const expected = ParseResult(RelationUnion){
+        .success = .{
+            .loc_value = .{
+                .name = .{ .loc_value = .{ .term_value = "rel0" } },
+                ._0 = .{ .loc_value = .{} },
+                .attributes = attribute0,
+            },
+        },
+    };
 
-    // const actual = parseLeaky(allocator, RelationUnion, tokens.items);
-    // const expected = ParseResult(RelationUnion){
-    //     .success = .{
-    //         .loc_value = .{
-    //             .name = .{ .loc_value = .{ .term_value = "rel0" } },
-    //             ._0 = .{ .loc_value = .{} },
-    //             .attributes = .{ .loc_value = &.{attribute0} },
-    //         },
-    //     },
-    // };
+    printRelationUnion(expected);
+    printRelationUnion(actual);
 
     // try testing.expectEqualDeep(expected, actual);
 }
