@@ -3,7 +3,8 @@ const testing = std.testing;
 const Token = @import("./Token.zig");
 const V = Token.Variant;
 const Location = @import("./Location.zig");
-const applyLocation = Location.applyLocation;
+const ApplyLocation = @import("./ApplyLocation.zig");
+const applyLocation = ApplyLocation.applyLocation;
 
 allocator: std.mem.Allocator,
 tokens: []const Token,
@@ -46,7 +47,20 @@ pub fn getTerminalDefault(comptime T: type) ?V {
 }
 
 fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
-    @compileLog(G);
+    // @compileLog(G);
+    switch(@typeInfo(G)) {
+        .Pointer => |ptr| {
+            switch(self.parseInner(ptr.child)) {
+                .success => |result| {
+                    return .{ .success = &result };
+                },
+                .failure => |failure| {
+                   return .{ .failure = failure }; 
+                },
+            }
+        },
+        else => {},
+    }
     
     const T = @typeInfo(G).Struct.fields[0].type;
     if (comptime getTerminalDefault(T)) |default_value| {
@@ -81,7 +95,6 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
     } else {
         switch (@typeInfo(T)) {
             .Struct => |str| {
-                @compileLog("struct", T);
                 var result: G = .{ .loc_value = undefined, .location = Location.zero };
 
                 var first_field_location: ?Location = null;
@@ -108,7 +121,6 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
             },
             .Pointer => |pointer| {
                 const C = pointer.child;
-                @compileLog("pointer", C);
                 std.debug.print("\n\nsize : {}", .{pointer.size});
                 if (pointer.size == .One) {
                     std.debug.print("\n\n\n\n\nasdf\n\n\n\n\n", .{});
@@ -164,7 +176,6 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
                 }
             },
             .Union => |un| {
-                @compileLog("union", un);
                 var last_failure: ?Failure = null;
 
                 inline for (un.fields) |field| {
@@ -202,12 +213,13 @@ const Attribute = struct {
 };
 
 const AttributeUnion = union(enum) {
-    base: Attribute,
     continuation: struct {
         start: Attribute,
         _0: Terminal(V.COMMA),
-        continued: *const AttributeUnion,
+        // TODO 
+        // continued: *const AttributeUnion,
     },
+    base: Attribute,
 };
 
 const RelationUnion = struct {
@@ -216,7 +228,7 @@ const RelationUnion = struct {
     attributes: AttributeUnion,
 };
 
-fn prettyPrintType(comptime T: type) []const u8 {
+pub fn prettyPrintType(comptime T: type) []const u8 {
     var output: []const u8 = "";
     
     switch (@typeInfo(T)) {
