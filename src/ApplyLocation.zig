@@ -5,12 +5,24 @@ const LOC = Location.LOC;
 
 const ConvertedPointer = struct {
     fully_qualified_name: []const u8,
-    pointers_to_update: []const *type,
+    names_to_update: []const []const u8,
 };
 
 converted_pointers: []const ConvertedPointer = &.{},
 
 const ApplyLocation = @This();
+
+fn replaceSliceIndex(comptime T: type, slice: []const T, index: usize, new_value: T) []const T {
+    var copy: [slice.len]T = undefined;
+    for (0..slice.len) |loop_index| {
+        if (index == loop_index) {
+            copy[loop_index] = new_value;
+        } else {
+            copy[loop_index] = slice[loop_index];
+        }
+    }
+    return &copy;
+}
 
 pub fn applyLocation(comptime T: type) type {
     var apply_location = ApplyLocation{};
@@ -18,7 +30,7 @@ pub fn applyLocation(comptime T: type) type {
 }
 
 fn appendConvertedPointer(self: *ApplyLocation, comptime fully_qualified_name: []const u8) void {
-    const new_converted_pointers: []const ConvertedPointer = &.{.{ .fully_qualified_name = fully_qualified_name, .pointers_to_update = &.{} }};
+    const new_converted_pointers: []const ConvertedPointer = &.{.{ .fully_qualified_name = fully_qualified_name, .names_to_update = &.{} }};
     self.converted_pointers = self.converted_pointers ++ new_converted_pointers;
 }
 
@@ -48,11 +60,13 @@ fn applyLocationInner(self: *ApplyLocation, comptime T: type) type {
                     for (0..self.converted_pointers.len) |converted_pointer_index| {
                         var converted_pointer = self.converted_pointers[converted_pointer_index];
                         if (std.mem.eql(u8, converted_pointer.fully_qualified_name, @typeName(C))) {
-                            var new_pointer = old_pointer;
-                            const new_child_pointers: []const *type = &.{&new_pointer.child};
-                            converted_pointer.pointers_to_update = converted_pointer.pointers_to_update ++ new_child_pointers;
-                            // self.converted_pointers[converted_pointer_index] = converted_pointer;
-                            return @Type(.{ .Pointer = new_pointer });
+                            
+                            const new_pointer = old_pointer;
+                            const ty = @Type(.{ .Pointer = new_pointer });
+                            const new_names: []const []const u8 = &.{@typeName(ty)};
+                            converted_pointer.names_to_update = converted_pointer.names_to_update ++ new_names;
+                            self.converted_pointers = replaceSliceIndex(ConvertedPointer, self.converted_pointers, converted_pointer_index, converted_pointer);
+                            return ty;
                         }
                     }
 
@@ -60,8 +74,8 @@ fn applyLocationInner(self: *ApplyLocation, comptime T: type) type {
                     self.appendConvertedPointer(@typeName(C));
                     new_pointer.child = self.applyLocationInner(new_pointer.child);
                     for (self.converted_pointers) |converted_pointer| {
-                        for (converted_pointer.pointers_to_update) |pointer_to_update| {
-                            pointer_to_update.* = void;
+                        for (converted_pointer.names_to_update) |pointer_to_update| {
+                            @compileLog("asdf", pointer_to_update);
                         }
                     }
                     return @Type(.{ .Pointer = new_pointer });

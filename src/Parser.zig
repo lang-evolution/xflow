@@ -47,7 +47,7 @@ pub fn getTerminalDefault(comptime T: type) ?V {
 }
 
 fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
-    // @compileLog(G);
+    @compileLog(G);
     switch(@typeInfo(G)) {
         .Pointer => |ptr| {
             switch(self.parseInner(ptr.child)) {
@@ -216,8 +216,7 @@ const AttributeUnion = union(enum) {
     continuation: struct {
         start: Attribute,
         _0: Terminal(V.COMMA),
-        // TODO 
-        // continued: *const AttributeUnion,
+        continued: *const AttributeUnion,
     },
     base: Attribute,
 };
