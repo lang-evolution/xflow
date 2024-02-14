@@ -7,13 +7,14 @@ const LOC = Location.LOC;
 waiting_pointers: []WaitingPointer = @constCast(&.{}),
 converted_types: []ConvertedType = @constCast(&.{}),
 
+const WaitingPointer = struct {
+    name: []const u8,
+    ptr: *type,
+};
+
 const ConvertedType = struct {
     name: []const u8,
     ty: type,
-};
-
-const WaitingPointer = struct {
-    name: []const u8,
 };
 
 fn appendToArray(comptime T: type, arr1: []T, item: T) []T {
@@ -82,10 +83,10 @@ fn applyInner(self: *DeepLOC, comptime T: type) type {
                     if (converted_type) |converted_type_inner| {
                         result = converted_type_inner;
                     } else {
-                        @compileLog("waiting");
-                        self.waiting_pointers = appendToArray(WaitingPointer, self.waiting_pointers, .{ .name = @typeName(C) });
+                        var ty: type = void;
+                        self.waiting_pointers = appendToArray(WaitingPointer, self.waiting_pointers, .{ .name = @typeName(C), .ptr = &ty });
                         do_not_add_converted = true;
-                        result = void;
+                        result = ty;
                     }
                 } else {
                     var new_pointer = old_pointer;
@@ -120,16 +121,11 @@ fn applyInner(self: *DeepLOC, comptime T: type) type {
 pub fn apply(comptime T: type) type {
     var deep_loc = DeepLOC{};
 
-    var ty: type = T;
+    const ty: type = deep_loc.applyInner(T);
 
-    while (true) {
-        @compileLog("LOOP START -----");
-        ty = deep_loc.applyInner(T);
-        if (deep_loc.waiting_pointers.len == 0) {
-            return ty;
-        }
-        deep_loc.waiting_pointers = @constCast(&.{});
-        @compileLog("LOOP END -----");
+    for (deep_loc.waiting_pointers) |waiting_pointer| {
+       @compileLog(waiting_pointer.name);
+       waiting_pointer.ptr.* = u64;
     }
 
     return ty;
