@@ -3,8 +3,7 @@ const testing = std.testing;
 const Token = @import("./Token.zig");
 const V = Token.Variant;
 const Location = @import("./Location.zig");
-const ApplyLocation = @import("./ApplyLocation.zig");
-const applyLocation = ApplyLocation.applyLocation;
+const DeepLOC = @import("./DeepLOC.zig");
 
 allocator: std.mem.Allocator,
 tokens: []const Token,
@@ -280,7 +279,7 @@ fn printAttributeUnion(attribute_union: anytype) void {
             
 
             // std.debug.print("\n{any}\n", .{@typeInfo(@TypeOf(continuation.loc_value))});
-            std.debug.print("\n{s}\n", .{@typeName(applyLocation(Attribute))});
+            std.debug.print("\n{s}\n", .{@typeName(DeepLOC.apply(Attribute))});
             // printAttributeUnion(val);
         },
     }
@@ -349,7 +348,7 @@ test "union struct" {
         },
     };
 
-    const actual = parseLeaky(allocator, applyLocation(RelationUnion), tokens.items);
+    const actual = parseLeaky(allocator, DeepLOC.apply(RelationUnion), tokens.items);
     const expected = .{
         .success = .{
             .loc_value = .{
