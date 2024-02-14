@@ -215,7 +215,7 @@ const AttributeUnion = union(enum) {
     continuation: struct {
         start: Attribute,
         _0: Terminal(V.COMMA),
-        // continued: *const AttributeUnion,
+        continued: *const AttributeUnion,
     },
     base: Attribute,
 };
