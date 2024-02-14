@@ -19,9 +19,9 @@ fn appendToArray(comptime T: type, arr1: []T, item: T) []T {
 
 fn applyInner(self: *DeepLOC, comptime T: type) type {
     if (comptime Parser.getTerminalDefault(T)) |_| {
-        return T;
+        return LOC(T);
     } else if (comptime T == []const u8) {
-        return []const u8;
+        return LOC([]const u8);
     } else {
         var result: type = undefined;
 
