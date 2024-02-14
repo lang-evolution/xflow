@@ -71,23 +71,17 @@ fn applyInner(self: *DeepLOC, comptime T: type) type {
             },
             .Pointer => |old_pointer| {
                 if (old_pointer.size == .One) {
-                    const C = old_pointer.child;
-                    var converted_type: ?type = null;
-                    for (self.converted_types) |loop_converted_type| {
-                        if (std.mem.eql(u8, loop_converted_type.name, @typeName(C))) {
-                            converted_type = loop_converted_type.ty;
-                            break;
-                        }
-                    }
 
-                    if (converted_type) |converted_type_inner| {
-                        result = converted_type_inner;
-                    } else {
-                        var ty: type = void;
-                        self.waiting_pointers = appendToArray(WaitingPointer, self.waiting_pointers, .{ .name = @typeName(C), .ptr = &ty });
-                        do_not_add_converted = true;
-                        result = ty;
-                    }
+                    
+                    const C = old_pointer.child;
+                    // var ty: type = void;
+                    const new_pointer = old_pointer;
+                    result = @Type(.{ .Pointer = new_pointer });
+                    const ty_ptr = &result;
+                    self.waiting_pointers = appendToArray(WaitingPointer, self.waiting_pointers, .{ .name = @typeName(C), .ptr = ty_ptr });
+
+                    do_not_add_converted = true;
+                    // ty_ptr.* = i32;
                 } else {
                     var new_pointer = old_pointer;
                     new_pointer.child = self.apply(new_pointer.child);
@@ -124,8 +118,8 @@ pub fn apply(comptime T: type) type {
     const ty: type = deep_loc.applyInner(T);
 
     for (deep_loc.waiting_pointers) |waiting_pointer| {
-       @compileLog(waiting_pointer.name);
-       waiting_pointer.ptr.* = u64;
+        @compileLog(waiting_pointer.name);
+        waiting_pointer.ptr.* = u64;
     }
 
     return ty;
