@@ -92,6 +92,7 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
             };
         }
     } else {
+        // @compileLog(T);
         switch (@typeInfo(T)) {
             .Struct => |str| {
                 var result: G = .{ .loc_value = undefined, .location = Location.zero };
