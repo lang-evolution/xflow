@@ -5,13 +5,12 @@ const Parser = @import("./Parser.zig");
 const DeepLOC = @This();
 
 waiting_pointers: []WaitingPointer,
-// converted_types: []ConvertedType,
 converted_pointers: []ConvertedPointer,
 
-// const ConvertedType = struct {
-//     name: []const u8,
-//     ty: ScanType,
-// };
+const ConvertedType = struct {
+    name: []const u8,
+    ty: ScanType,
+};
 
 const ConvertedPointer = struct {
     ref: *const ScanType,
@@ -34,6 +33,7 @@ const Field = struct {
 const ScanType = union(enum) {
     Struct: struct {
         fields: []const Field,
+        data: std.builtin.Type.Struct,
     },
     Pointer: struct {
         child: *const ScanType,
@@ -41,7 +41,7 @@ const ScanType = union(enum) {
     },
     Union: struct {
         fields: []const Field,
-        tag_type: ?type,
+        data: std.builtin.Type.Union,
     },
     LOC: *const ScanType,
     Opaque: type,
@@ -68,14 +68,15 @@ fn fromBuiltinType(comptime self: *DeepLOC, comptime T: type) ScanType {
                 for (str.fields, 0..) |field, field_index| {
                     sc_fields[field_index] = .{ .name = field.name, .ty = &self.fromBuiltinType(field.type) };
                 }
-                result = ScanType{ .LOC = &ScanType{ .Struct = .{ .fields = &sc_fields } } };
+                result = ScanType{ .LOC = &ScanType{ .Struct = .{ .fields = &sc_fields, .data = str } } };
             },
             .Pointer => |pointer| {
                 const C = pointer.child;
                 if (pointer.size == .One) {
+                    @compileLog(C);
                     var waiting_pointer_ref: ?*ScanType = null;
                     for (self.waiting_pointers) |waiting_pointer| {
-                        if (std.mem.eql(u8, waiting_pointer.name, @typeName(T))) {
+                        if (std.mem.eql(u8, waiting_pointer.name, @typeName(C))) {
                             waiting_pointer_ref = waiting_pointer.ref;
                         }
                     }
@@ -91,6 +92,8 @@ fn fromBuiltinType(comptime self: *DeepLOC, comptime T: type) ScanType {
                         var waiting_pointer_value: ScanType = ScanType{ .Opaque = void };
                         const waiting_pointer = &waiting_pointer_value;
                         self.waiting_pointers = appendToArray(WaitingPointer, self.waiting_pointers, .{ .name = @typeName(C), .ref = waiting_pointer });
+
+                        _ = self.fromBuiltinType(pointer.child);
 
                         result = ScanType{
                             .Pointer = .{
@@ -113,7 +116,7 @@ fn fromBuiltinType(comptime self: *DeepLOC, comptime T: type) ScanType {
                 for (uni.fields, 0..) |field, field_index| {
                     sc_fields[field_index] = .{ .name = field.name, .ty = &self.fromBuiltinType(field.type) };
                 }
-                result = ScanType{ .LOC = &ScanType{ .Union = .{ .fields = &sc_fields, .tag_type = uni.tag_type } } };
+                result = ScanType{ .LOC = &ScanType{ .Union = .{ .fields = &sc_fields, .data = uni } } };
             },
             else => {
                 result = ScanType{ .LOC = &ScanType{ .Opaque = T } };
@@ -146,15 +149,10 @@ fn toBuiltinType(self: *DeepLOC, comptime S: ScanType) type {
                     .alignment = 0,
                 };
             }
-            return @Type(.{
-                // TODO save struct data in scantypes
-                .Struct = .{
-                    .layout = .Auto,
-                    .fields = &fields,
-                    .decls = &.{},
-                    .is_tuple = false,
-                },
-            });
+
+            var new_struct = str.data;
+            new_struct.fields = &fields;
+            return @Type(.{ .Struct = new_struct });
         },
         .Pointer => |ptr| {
             var existing_converted_pointer_type: ?type = null;
@@ -184,14 +182,9 @@ fn toBuiltinType(self: *DeepLOC, comptime S: ScanType) type {
                 };
             }
 
-            return @Type(.{
-                .Union = .{
-                    .layout = .Auto,
-                    .fields = &fields,
-                    .decls = &.{},
-                    .tag_type = uni.tag_type,
-                },
-            });
+            var new_union = uni.data;
+            new_union.fields = &fields;
+            return @Type(.{ .Union = new_union });
         },
         .Opaque => |ty| {
             return ty;
@@ -201,9 +194,6 @@ fn toBuiltinType(self: *DeepLOC, comptime S: ScanType) type {
         },
     }
 }
-
-// TODO
-// While some fields found, replace
 
 pub fn apply(comptime T: type) type {
     var deep_loc = DeepLOC{
