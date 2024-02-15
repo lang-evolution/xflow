@@ -1,36 +1,19 @@
 const std = @import("std");
 const DeepLOC = @This();
+const Location = @import("./Location.zig");
+const Parser = @import("./Parser.zig");
+const LOC = Location.LOC;
 
-waiting_pointers: []WaitingPointer,
-converted_types: []ConvertedType,
-
-const ConvertedType = struct {
-    name: []const u8,
-    ty: ScanType,
-};
+waiting_pointers: []WaitingPointer = @constCast(&.{}),
+converted_types: []ConvertedType = @constCast(&.{}),
 
 const WaitingPointer = struct {
     name: []const u8,
 };
 
-const Field = struct {
+const ConvertedType = struct {
     name: []const u8,
-    ty: *const ScanType,
-};
-
-const ScanType = union {
-    Struct: struct {
-        fields: []const Field,
-    },
-    Pointer: struct {
-        child: *const ScanType,
-        one: bool,
-    },
-    Union: struct {
-        fields: []const Field,
-    },
-    LOC: *const ScanType,
-    Opaque: type,
+    ty: type,
 };
 
 fn appendToArray(comptime T: type, arr1: []T, item: T) []T {
@@ -40,88 +23,139 @@ fn appendToArray(comptime T: type, arr1: []T, item: T) []T {
     return @constCast(c);
 }
 
-fn fromBuiltinType(comptime self: *DeepLOC, comptime T: type) ScanType {
-    var result: ScanType = undefined;
-
+fn isLOC(comptime T: type) bool {
     switch (@typeInfo(T)) {
         .Struct => |str| {
-            var sc_fields: [str.fields.len]Field = undefined;
-            for (str.fields, 0..) |field, field_index| {
-                sc_fields[field_index] = .{ .name = field.name, .ty = &self.fromBuiltinType(field.type) };
-            }
-            result = ScanType{ .LOC = &ScanType{ .Struct = .{ .fields = &sc_fields } } };
-        },
-        .Pointer => |pointer| {
-            if (pointer.size == .One) {
-                var waiting_pointer_exists = false;
-                for (self.waiting_pointers) |waiting_pointer| {
-                    if (std.mem.eql(u8, waiting_pointer.name, @typeName(T))) {
-                        waiting_pointer_exists = true;
-                    }
-                }
-
-                if (waiting_pointer_exists) {
-                    result = ScanType{ .Opaque = void };
-                } else {
-                    var waiting_pointer_value: ScanType = ScanType{ .Opaque = void };
-                    const waiting_pointer = &waiting_pointer_value;
-                    self.waiting_pointers = appendToArray(WaitingPointer, self.waiting_pointers, .{ .name = @typeName(T) });
-                    waiting_pointer.* = self.fromBuiltinType(pointer.child);
-
-                    for (self.converted_types) |converted_type| {
-                        if (std.mem.eql(u8, converted_type.name, @typeName(T))) {
-                            waiting_pointer.* = converted_type.ty;
-                        }
-                    }
-
-                    result = ScanType{
-                        .Pointer = .{
-                            .child = waiting_pointer,
-                            .one = true,
-                        },
-                    };
-                }
-            } else {
-                result = ScanType{
-                    .Pointer = .{
-                        .child = &ScanType{ .LOC = &self.fromBuiltinType(pointer.child) },
-                        .one = pointer.size == .One,
-                    },
-                };
-            }
-        },
-        .Union => |uni| {
-            var sc_fields: [uni.fields.len]Field = undefined;
-            for (uni.fields, 0..) |field, field_index| {
-                sc_fields[field_index] = .{ .name = field.name, .ty = &self.fromBuiltinType(field.type) };
-            }
-            result = ScanType{ .Union = .{ .fields = &sc_fields } };
-        },
-        else => {
-            result = ScanType{ .LOC = &ScanType{ .Opaque = T } };
+            return LOC(str.fields[0].type) == T;
         },
     }
 
-    self.converted_types = appendToArray(ConvertedType, self.converted_types, .{ .name = @typeName(T), .ty = result });
-
-    // for (self.waiting_pointers) |*waiting_pointer| {
-    //     if (std.mem.eql(u8, waiting_pointer.name, @typeName(T))) {
-    //         waiting_pointer.ref = &result;
-    //     }
-    // }
-
-    return result;
+    return false;
 }
 
-// fn toBuiltinType(comptime T: Type
+fn applyInner(self: *DeepLOC, comptime T: type) type {
+    if (comptime Parser.getTerminalDefault(T)) |_| {
+        return LOC(T);
+    } else if (comptime T == []const u8) {
+        return LOC([]const u8);
+    } else {
+        var result: type = undefined;
 
-// TODO
-// While some fields found, replace
+        switch (@typeInfo(T)) {
+            .Struct => |old_struct| {
+                var new_fields: [old_struct.fields.len]std.builtin.Type.StructField = undefined;
+                inline for (old_struct.fields, 0..) |field, field_index| {
+                    var new_field = field;
+                    new_field.type = self.applyInner(field.type);
+                    new_fields[field_index] = new_field;
+                }
+
+                var new_struct = old_struct;
+                new_struct.fields = &new_fields;
+                result = LOC(@Type(.{ .Struct = new_struct }));
+            },
+            .Union => |old_union| {
+                var new_fields: [old_union.fields.len]std.builtin.Type.UnionField = undefined;
+                inline for (old_union.fields, 0..) |field, field_index| {
+                    var new_field = field;
+                    new_field.type = self.applyInner(field.type);
+                    new_fields[field_index] = new_field;
+                }
+
+                var new_union = old_union;
+                new_union.fields = &new_fields;
+                result = LOC(@Type(.{ .Union = new_union }));
+            },
+            .Pointer => |pointer| {
+                if (pointer.size == .One) {
+                    var waiting_pointer_exists = false;
+                    for (self.waiting_pointers) |waiting_pointer| {
+                        if (std.mem.eql(u8, waiting_pointer.name, @typeName(T))) {
+                            waiting_pointer_exists = true;
+                        }
+                    }
+
+                    if (waiting_pointer_exists) {
+                        var converted_type_exists = false;
+                        for (self.converted_types) |converted_type| {
+                            if (std.mem.eql(u8, converted_type.name, @typeName(pointer.child))) {
+                                @compileLog(converted_type);
+                                converted_type_exists = true;
+                                var new_pointer = pointer;
+                                new_pointer.child = converted_type.ty;
+                                result = @Type(.{ .Pointer = new_pointer });
+                            }
+                        }
+                        if (!converted_type_exists) {
+                            result = void;
+                        }
+                    } else {
+                        var waiting_pointer: type = void;
+                        self.waiting_pointers = appendToArray(WaitingPointer, self.waiting_pointers, .{ .name = @typeName(T) });
+                        waiting_pointer = self.applyInner(pointer.child);
+                        self.converted_types = appendToArray(ConvertedType, self.converted_types, .{ .name = @typeName(pointer.child), .ty = waiting_pointer });
+                        waiting_pointer = self.applyInner(pointer.child);
+
+                        // for (self.converted_types) |converted_type| {
+                        //     if (std.mem.eql(u8, converted_type.name, @typeName(pointer.child))) {
+                        //         @compileLog(converted_type.name, converted_type.ty);
+                        //         waiting_pointer = converted_type.ty;
+                        //     }
+                        // }
+
+                        var new_pointer = pointer;
+                        new_pointer.child = waiting_pointer;
+                        result = @Type(.{ .Pointer = new_pointer });
+                    }
+                } else {
+                    var new_pointer = pointer;
+                    new_pointer.child = self.applyInner(new_pointer.child);
+                    result = LOC(@Type(.{ .Pointer = new_pointer }));
+                }
+
+                // if (old_pointer.size == .One) {
+
+                //     // TODO - only add to waiting pointer if pointer is not already waiting,
+                //     // also scan inside the pointer
+
+                //     const C = old_pointer.child;
+                //     // var ty: type = void;
+                //     const new_pointer = old_pointer;
+                //     result = @Type(.{ .Pointer = new_pointer });
+                //     const ty_ptr = &result;
+                //     self.waiting_pointers = appendToArray(WaitingPointer, self.waiting_pointers, .{ .name = @typeName(C) });
+
+                //     do_not_add_converted = true;
+                //     // ty_ptr.* = i32;
+                // } else {
+                //     var new_pointer = old_pointer;
+                //     new_pointer.child = self.apply(new_pointer.child);
+                //     result = @Type(.{ .Pointer = new_pointer });
+                // }
+            },
+            else => {
+                result = T;
+            },
+        }
+
+        var converted_type_exists = false;
+        for (self.converted_types) |converted_type| {
+            if (std.mem.eql(u8, converted_type.name, @typeName(T))) {
+                converted_type_exists = true;
+                break;
+            }
+        }
+
+        // if (!converted_type_exists) {
+        const new_converted = .{ .name = @typeName(T), .ty = result };
+        self.converted_types = appendToArray(ConvertedType, self.converted_types, new_converted);
+        // }
+
+        return result;
+    }
+}
 
 pub fn apply(comptime T: type) type {
-    var deep_loc = DeepLOC{ .waiting_pointers = &.{}, .converted_types = &.{} };
-    const scan_types = deep_loc.fromBuiltinType(T);
-    _ = scan_types;
-
-    return T;
+    var deep_loc = DeepLOC{};
+    return deep_loc.applyInner(T);
 }
