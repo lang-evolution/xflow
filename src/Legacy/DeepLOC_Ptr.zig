@@ -72,6 +72,8 @@ fn applyInner(self: *DeepLOC, comptime T: type) type {
             .Pointer => |old_pointer| {
                 if (old_pointer.size == .One) {
 
+                    // TODO - only add to waiting pointer if pointer is not already waiting,
+                    // also scan inside the pointer
                     
                     const C = old_pointer.child;
                     // var ty: type = void;
