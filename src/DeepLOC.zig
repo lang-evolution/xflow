@@ -6,10 +6,10 @@ const LOC = Location.LOC;
 
 waiting_pointers: []WaitingPointer = @constCast(&.{}),
 converted_types: []ConvertedType = @constCast(&.{}),
-deleteme_last_waiting_pointer: type = undefined,
 
 const WaitingPointer = struct {
     name: []const u8,
+    pointer: *type,
 };
 
 const ConvertedType = struct {
@@ -24,70 +24,6 @@ fn appendToArray(comptime T: type, arr1: []T, item: T) []T {
     return @constCast(c);
 }
 
-fn getInnerLOC(comptime T: type) ?type {
-    switch (@typeInfo(T)) {
-        .Struct => |str| {
-            if (str.fields.len >= 1) {
-                const inner_field = str.fields[0].type;
-                if (LOC(inner_field) == T) {
-                    return inner_field;
-                }
-            }
-        },
-        else => {},
-    }
-
-    return null;
-}
-
-fn replaceVoid(self: *DeepLOC, comptime T: type, comptime R: type) type {
-    if (getInnerLOC(T)) |inner_field| {
-        return LOC(self.replaceVoid(inner_field, R));
-    } else if (Parser.getTerminalDefault(T)) |_| {
-        return T;
-    } else if (T == []const u8) {
-        return []const u8;
-    } else {
-        switch (@typeInfo(T)) {
-            .Struct => |old_struct| {
-                var new_fields: [old_struct.fields.len]std.builtin.Type.StructField = undefined;
-                inline for (old_struct.fields, 0..) |field, field_index| {
-                    var new_field = field;
-                    new_field.type = self.replaceVoid(field.type, R);
-                    new_fields[field_index] = new_field;
-                }
-
-                var new_struct = old_struct;
-                new_struct.fields = &new_fields;
-                return @Type(.{ .Struct = new_struct });
-            },
-            .Union => |old_union| {
-                var new_fields: [old_union.fields.len]std.builtin.Type.UnionField = undefined;
-                inline for (old_union.fields, 0..) |field, field_index| {
-                    var new_field = field;
-                    new_field.type = self.replaceVoid(field.type, R);
-                    new_fields[field_index] = new_field;
-                }
-
-                var new_union = old_union;
-                new_union.fields = &new_fields;
-                return @Type(.{ .Union = new_union });
-            },
-            .Pointer => |old_pointer| {
-                var new_pointer = old_pointer;
-                new_pointer.child = self.replaceVoid(old_pointer.child, R);
-                return LOC(@Type(.{ .Pointer = new_pointer }));
-            },
-            .Void => {
-                return R;
-            },
-            else => {
-                return T;
-            },
-        }
-    }
-}
-
 fn applyInner(self: *DeepLOC, comptime T: type) type {
     if (comptime Parser.getTerminalDefault(T)) |_| {
         return LOC(T);
@@ -95,8 +31,6 @@ fn applyInner(self: *DeepLOC, comptime T: type) type {
         return LOC([]const u8);
     } else {
         var result: type = undefined;
-
-        var last_waiting_pointer: ?type = null;
 
         switch (@typeInfo(T)) {
             .Struct => |old_struct| {
@@ -136,17 +70,16 @@ fn applyInner(self: *DeepLOC, comptime T: type) type {
                     if (waiting_pointer_exists) {
                         return void;
                     } else {
-                        var waiting_pointer: type = void;
-                        self.waiting_pointers = appendToArray(WaitingPointer, self.waiting_pointers, .{ .name = @typeName(C) });
-                        waiting_pointer = self.applyInner(pointer.child);
-                        waiting_pointer = self.replaceVoid(waiting_pointer, waiting_pointer);
-
-                        last_waiting_pointer = waiting_pointer;
-                        self.deleteme_last_waiting_pointer = waiting_pointer;
+                        var waiting_pointer_value: type = void;
+                        var waiting_pointer: *type = &waiting_pointer_value;
+                        self.waiting_pointers = appendToArray(WaitingPointer, self.waiting_pointers, .{ .name = @typeName(C), .pointer = waiting_pointer });
+                        waiting_pointer_value = self.applyInner(pointer.child);
 
                         var new_pointer = pointer;
-                        new_pointer.child = waiting_pointer;
+                        new_pointer.child = waiting_pointer_value;
                         result = @Type(.{ .Pointer = new_pointer });
+                        // waiting_pointer
+                        waiting_pointer = @constCast(&@typeInfo(result).Pointer.child);
                     }
                 } else {
                     var new_pointer = pointer;
@@ -159,17 +92,26 @@ fn applyInner(self: *DeepLOC, comptime T: type) type {
             },
         }
 
+        self.converted_types = appendToArray(ConvertedType, self.converted_types, .{ .name = @typeName(T), .ty = T });
+
         return result;
     }
 }
 
-pub fn apply(comptime T: type) type {
-    var ty: type = T;
-    var deep_loc = DeepLOC{};
-    @compileLog("----------- SECOND");
+fn replaceWaitingPointers(self: *DeepLOC) void {
+    for (self.waiting_pointers) |waiting_pointer| {
+        for (self.converted_types) |converted_type| {
+            if (std.mem.eql(u8, waiting_pointer.name, converted_type.name)) {
+                @compileLog("asdf");
+                waiting_pointer.pointer.* = converted_type.ty;
+            }
+        }
+    }
+}
 
-    ty = deep_loc.applyInner(T);
-    ty = deep_loc.replaceVoid(ty, deep_loc.deleteme_last_waiting_pointer);
-    
+pub fn apply(comptime T: type) type {
+    var deep_loc = DeepLOC{};
+    const ty = deep_loc.applyInner(T);
+    deep_loc.replaceWaitingPointers();
     return ty;
 }
