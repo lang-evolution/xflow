@@ -5,7 +5,6 @@ const Parser = @import("./Parser.zig");
 const DeepLOC = @This();
 
 waiting_pointers: []WaitingPointer,
-converted_pointers: []ConvertedPointer,
 
 const ConvertedType = struct {
     name: []const u8,
@@ -73,7 +72,6 @@ fn fromBuiltinType(comptime self: *DeepLOC, comptime T: type) ScanType {
             .Pointer => |pointer| {
                 const C = pointer.child;
                 if (pointer.size == .One) {
-                    @compileLog(C);
                     var waiting_pointer_ref: ?*ScanType = null;
                     for (self.waiting_pointers) |waiting_pointer| {
                         if (std.mem.eql(u8, waiting_pointer.name, @typeName(C))) {
@@ -93,8 +91,6 @@ fn fromBuiltinType(comptime self: *DeepLOC, comptime T: type) ScanType {
                         const waiting_pointer = &waiting_pointer_value;
                         self.waiting_pointers = appendToArray(WaitingPointer, self.waiting_pointers, .{ .name = @typeName(C), .ref = waiting_pointer });
 
-                        _ = self.fromBuiltinType(pointer.child);
-
                         result = ScanType{
                             .Pointer = .{
                                 .child = waiting_pointer,
@@ -106,7 +102,7 @@ fn fromBuiltinType(comptime self: *DeepLOC, comptime T: type) ScanType {
                     result = ScanType{
                         .Pointer = .{
                             .child = &ScanType{ .LOC = &self.fromBuiltinType(pointer.child) },
-                            .one = pointer.size == .One,
+                            .data = pointer,
                         },
                     };
                 }
@@ -154,23 +150,8 @@ fn toBuiltinType(self: *DeepLOC, comptime S: ScanType) type {
             new_struct.fields = &fields;
             return @Type(.{ .Struct = new_struct });
         },
-        .Pointer => |ptr| {
-            var existing_converted_pointer_type: ?type = null;
-            for (self.converted_pointers) |converted_pointer| {
-                if (converted_pointer.ref == ptr.child) {
-                    existing_converted_pointer_type = converted_pointer.ty;
-                }
-            }
-
-            var new_ptr = ptr.data;
-            if (existing_converted_pointer_type) |existing_type| {
-                new_ptr.child = existing_type;
-            } else {
-                self.converted_pointers = appendToArray(ConvertedPointer, self.converted_pointers, .{ .ref = ptr.child, .ty = new_ptr.child });
-                new_ptr.child = self.toBuiltinType(ptr.child.*);
-            }
-
-            return @Type(.{ .Pointer = new_ptr });
+        .Pointer => |_| {
+            @compileError("Pointers are not supported at this stage");
         },
         .Union => |uni| {
             var fields: [uni.fields.len]std.builtin.Type.UnionField = undefined;
@@ -198,7 +179,6 @@ fn toBuiltinType(self: *DeepLOC, comptime S: ScanType) type {
 pub fn apply(comptime T: type) type {
     var deep_loc = DeepLOC{
         .waiting_pointers = &.{},
-        .converted_pointers = &.{},
     };
     const scan_type = deep_loc.fromBuiltinType(T);
     return deep_loc.toBuiltinType(scan_type);

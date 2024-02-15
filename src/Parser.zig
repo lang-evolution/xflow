@@ -3,7 +3,7 @@ const testing = std.testing;
 const Token = @import("./Token.zig");
 const V = Token.Variant;
 const Location = @import("./Location.zig");
-const DeepLOC = @import("./DeepLOC.zig");
+const RecursiveLOC = @import("./RecursiveLOC.zig");
 
 allocator: std.mem.Allocator,
 tokens: []const Token,
@@ -280,7 +280,7 @@ fn printAttributeUnion(attribute_union: anytype) void {
             
 
             // std.debug.print("\n{any}\n", .{@typeInfo(@TypeOf(continuation.loc_value))});
-            std.debug.print("\n{s}\n", .{@typeName(DeepLOC.apply(Attribute))});
+            std.debug.print("\n{s}\n", .{@typeName(RecursiveLOC.apply(Attribute))});
             // printAttributeUnion(val);
         },
     }
@@ -349,7 +349,7 @@ test "union struct" {
         },
     };
 
-    const actual = parseLeaky(allocator, DeepLOC.apply(RelationUnion), tokens.items);
+    const actual = parseLeaky(allocator, RecursiveLOC.apply(RelationUnion), tokens.items);
     const expected = .{
         .success = .{
             .loc_value = .{
@@ -542,3 +542,7 @@ test "union struct" {
 //     const actual = parseLeaky(allocator, RelationFlat, tokens.items);
 //     try testing.expectEqualDeep(expected, actual);
 // }
+
+test "refAllDecls" {
+    testing.refAllDecls(@This());
+}
