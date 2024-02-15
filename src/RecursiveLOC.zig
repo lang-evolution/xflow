@@ -1,6 +1,7 @@
 const std = @import("std");
 const shared = @import("./shared.zig");
 const Location = @import("./Location.zig");
+const Parser = @import("./Parser.zig");
 const testing = std.testing;
 const Type = std.builtin.Type;
 
@@ -8,24 +9,33 @@ const RecursiveLOC = @This();
 
 waiting_pointers: []WaitingPointer = &.{},
 refs: []*Type = &.{},
+removed_refs: []RemovedRef = &.{},
+
+const RemovedRef = struct {
+    pretty_name: []const u8,
+    cached_type: type,
+};
 
 const WaitingPointer = struct {
     name: []const u8,
     ref: *Type,
+    pointer_data: std.builtin.Type.Pointer,
 };
 
 const RecursiveLOCInvalidType = struct {};
 
 // Recover this '_' through comptime @typeName hackery
 fn Ref(comptime _: usize) type {
-    return packed struct { __ref_dummy: void };
+    return packed struct {};
 }
 
 fn refInnerValue(self: *RecursiveLOC, comptime ref: anytype) ?*Type {
-    if (@hasField(ref, "__ref_dummy")) {
-        const replace_first = "RecursiveLOC.Ref(";
+    const replace_first = "RecursiveLOC.Ref(";
+    const name = @typeName(ref);
+    const starts_with_prefix = name.len > replace_first.len and std.mem.eql(u8, name[0..replace_first.len], replace_first);
+
+    if (starts_with_prefix) {
         const replace_last = ")";
-        const name = @typeName(ref);
         const number_chars: []const u8 = name[replace_first.len .. name.len - replace_last.len];
 
         const number = std.fmt.parseInt(usize, number_chars, 10) catch {
@@ -46,6 +56,12 @@ fn appendRef(self: *RecursiveLOC, ref: *Type) usize {
 
 fn augmentWithRefs(self: *RecursiveLOC, comptime T: type) type {
     comptime {
+        if (Parser.getTerminalDefault(T)) |_| {
+            return T;
+        } else if (T == []const u8) {
+            return T;
+        }
+
         var result: *Type = undefined;
 
         switch (@typeInfo(T)) {
@@ -93,6 +109,7 @@ fn augmentWithRefs(self: *RecursiveLOC, comptime T: type) type {
                         self.waiting_pointers = shared.appendToArray(WaitingPointer, self.waiting_pointers, .{
                             .name = @typeName(C),
                             .ref = waiting_pointer,
+                            .pointer_data = old_pointer,
                         });
 
                         result = waiting_pointer;
@@ -109,7 +126,10 @@ fn augmentWithRefs(self: *RecursiveLOC, comptime T: type) type {
 
         for (self.waiting_pointers) |waiting_pointer| {
             if (std.mem.eql(u8, waiting_pointer.name, @typeName(T))) {
-                waiting_pointer.ref.* = result.*;
+                // const new = waiting_pointer.pointer_data;
+                // new.child = Ref(self.appendRef(result));
+                // const new = .{ .Pointer = .{ .size = .One,  } };
+                // waiting_pointer.ref.* = result.*;
             }
         }
 
@@ -119,11 +139,18 @@ fn augmentWithRefs(self: *RecursiveLOC, comptime T: type) type {
 
 fn removeRefs(self: *RecursiveLOC, comptime R: type) type {
     comptime {
+        for (self.removed_refs) |removed_ref| {
+            if (std.mem.eql(u8, removed_ref.pretty_name, Parser.prettyPrintType(R))) {
+                return removed_ref.cached_type;
+            }
+        }
+        
         var T = R;
         if (self.refInnerValue(T)) |ref| {
-            @compileLog(T, ref);
             T = @Type(ref.*);
         }
+
+        var result: type = undefined;
 
         switch (@typeInfo(T)) {
             .Struct => |old_struct| {
@@ -136,7 +163,7 @@ fn removeRefs(self: *RecursiveLOC, comptime R: type) type {
 
                 var new_struct = old_struct;
                 new_struct.fields = &new_fields;
-                return @Type(.{ .Struct = new_struct });
+                result = Location.LOC(@Type(.{ .Struct = new_struct }));
             },
             .Union => |old_union| {
                 var new_fields: [old_union.fields.len]std.builtin.Type.UnionField = undefined;
@@ -148,20 +175,29 @@ fn removeRefs(self: *RecursiveLOC, comptime R: type) type {
 
                 var new_union = old_union;
                 new_union.fields = &new_fields;
-                return @Type(.{ .Union = new_union });
+                result = Location.LOC(@Type(.{ .Union = new_union }));
             },
             .Pointer => |old_pointer| {
                 _ = old_pointer;
-                @compileError("need tohandle pointers");
+                @compileError("need to handle pointers");
+                // return T;
                 // var new_pointer = old_pointer;
 
                 // if (new_pointer.size == .One) {
                 // }
             },
             else => {
-                return T;
+                if (Parser.getTerminalDefault(T)) |_| {
+                    result = Location.LOC(T);
+                } else {
+                    result = T;
+                }
             },
         }
+
+        self.removed_refs = shared.appendToArray(RemovedRef, self.removed_refs, .{ .pretty_name = Parser.prettyPrintType(T), .cached_type = T });
+
+        return result;
     }
 }
 
