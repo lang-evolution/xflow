@@ -3,7 +3,7 @@ const testing = std.testing;
 const Token = @import("./Token.zig");
 const V = Token.Variant;
 const Location = @import("./Location.zig");
-const RecursiveLOC = @import("./RecursiveLOC.zig");
+const PtrLOC = @import("./PtrLOC.zig");
 
 allocator: std.mem.Allocator,
 tokens: []const Token,
@@ -267,7 +267,7 @@ fn printAttributeUnion(attribute_union: anytype) void {
             // @compileLog(comptime std.mem.eql(u8, a, b));
 
             // std.debug.print("\n{any}\n", .{@typeInfo(@TypeOf(continuation.loc_value))});
-            std.debug.print("\n{s}\n", .{@typeName(RecursiveLOC.apply(Attribute))});
+            std.debug.print("\n{s}\n", .{@typeName(PtrLOC.apply(Attribute))});
             // printAttributeUnion(val);
         },
     }
@@ -340,7 +340,7 @@ test "union struct" {
         },
     };
 
-    const actual = parseLeaky(allocator, RecursiveLOC.apply(RelationUnion), tokens.items);
+    const actual = parseLeaky(allocator, PtrLOC.apply(RelationUnion), tokens.items);
     const expected: @TypeOf(actual) = .{
         .success = .{
             .loc_value = .{
