@@ -133,11 +133,10 @@ fn applyInner(comptime T: Type, comptime waiting_pointers: []const WaitingPointe
 
                         result = applyInner(waiting_pointer_value, new_waiting_pointers);
                     }
-
-                    // result = handler_data.handlerFn(.{ .Pointer = old_pointer }, true);
                 } else {
-                    @compileError("TODO handle slices");
-                    // new_pointer.child = handler_data.handlerFn(iterType(old_pointer.child, D, handler_data));
+                    const apply_result = applyInner(@typeInfo(old_pointer.child), new_waiting_pointers);
+                    new_pointer.child = Location.LOC(@Type(apply_result.ty));
+                    return .{ .ty = .{ .Pointer = new_pointer }, .waiting_pointers = apply_result.waiting_pointers };
                 }
             },
             else => {
