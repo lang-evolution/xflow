@@ -16,11 +16,13 @@ const WaitingPointer = struct {
     pointer_data: std.builtin.Type.Pointer,
 };
 
-const RecursiveLOCInvalidType = struct {};
+const RecursiveLOCInvalidType = struct {
+    recursive_loc_invalid_field: void,
+};
 
 // Recover this '_' through comptime @typeName hackery
 fn Ref(comptime _: usize) type {
-    return packed struct {};
+    return packed struct { ref_invalid_field: void };
 }
 
 fn refInnerValue(self: *RecursiveLOC, comptime ref: anytype) ?*Type {
@@ -121,10 +123,7 @@ fn augmentWithRefs(self: *RecursiveLOC, comptime T: type) type {
 
         for (self.waiting_pointers) |waiting_pointer| {
             if (std.mem.eql(u8, waiting_pointer.name, @typeName(T))) {
-                // const new = waiting_pointer.pointer_data;
-                // new.child = Ref(self.appendRef(result));
-                // const new = .{ .Pointer = .{ .size = .One,  } };
-                // waiting_pointer.ref.* = result.*;
+                waiting_pointer.ref.* = result.*;
             }
         }
 
@@ -173,8 +172,8 @@ fn removeRefs(self: *RecursiveLOC, comptime R: type) type {
             },
             .Pointer => |old_pointer| {
                 var new_pointer = old_pointer;
+                new_pointer.alignment = 1;
                 if (new_pointer.size == .One) {
-                    new_pointer.child = self.removeRefs(old_pointer.child);
                     result = Location.LOC(@Type(.{ .Pointer = new_pointer }));
                 } else {
                     new_pointer.child = self.removeRefs(old_pointer.child);

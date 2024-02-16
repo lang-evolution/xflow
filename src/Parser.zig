@@ -49,21 +49,6 @@ pub fn getTerminalDefault(comptime T: type) ?V {
 }
 
 fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
-    // @compileLog(G);
-    // switch(@typeInfo(G)) {
-    //     .Pointer => |ptr| {
-    //         switch(self.parseInner(ptr.child)) {
-    //             .success => |result| {
-    //                 return .{ .success = @alignCast(&result) };
-    //             },
-    //             .failure => |failure| {
-    //                return .{ .failure = failure };
-    //             },
-    //         }
-    //     },
-    //     else => {},
-    // }
-
     const T = @typeInfo(G).Struct.fields[0].type;
     if (comptime getTerminalDefault(T)) |default_value| {
         if (self.tokens.len > self.token_offset) {
@@ -289,7 +274,7 @@ fn printAttributeUnion(attribute_union: anytype) void {
     // _ = attribute_union;
 }
 
-fn printRelationUnion(relation_union: ParseResult(RelationUnion)) void {
+fn printRelationUnion(relation_union: anytype) void {
     std.debug.print("\n\n", .{});
     std.debug.print("\nRU: {s}", .{relation_union.success.loc_value.name.loc_value.term_value.?});
     printAttributeUnion(relation_union.success.loc_value.attributes);
@@ -335,15 +320,19 @@ test "union struct" {
         },
     };
 
+    // _ = attribute2;
+
     const attribute0 = .{
         .loc_value = .{
             .continuation = .{
                 .loc_value = .{
                     .start = attribute1,
                     ._0 = .{ .loc_value = .{} },
-                    .continued = &.{
-                        .loc_value = .{
-                            .base = attribute2,
+                    .continued = .{
+                        .loc_value = &.{
+                            .loc_value = .{
+                                .base = attribute2,
+                            },
                         },
                     },
                 },
@@ -352,7 +341,7 @@ test "union struct" {
     };
 
     const actual = parseLeaky(allocator, RecursiveLOC.apply(RelationUnion), tokens.items);
-    const expected = .{
+    const expected: @TypeOf(actual) = .{
         .success = .{
             .loc_value = .{
                 .name = .{ .loc_value = .{ .term_value = "rel0" } },
@@ -361,10 +350,10 @@ test "union struct" {
             },
         },
     };
-    _ = actual;
-    _ = expected;
+    // _ = actual;
+    // _ = expected;
 
-    // printRelationUnion(expected);
+    printRelationUnion(expected);
     // printRelationUnion(actual);
 
     // try testing.expectEqualDeep(expected, actual);
