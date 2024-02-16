@@ -33,12 +33,15 @@ fn Terminal(comptime variant: V) type {
 
 pub fn getTerminalDefault(comptime T: type) ?V {
     switch (@typeInfo(T)) {
-        .Struct => |str| if (str.fields[0].default_value) |default_value| {
-            const typed_default_value = @as(*str.fields[0].type, @constCast(@ptrCast(default_value))).*;
-            if (Terminal(typed_default_value) == T) {
-                return typed_default_value;
+        .Struct => |str| if (str.fields.len > 0) {
+            if (str.fields[0].default_value) |default_value| {
+                const typed_default_value = @as(*str.fields[0].type, @constCast(@ptrCast(default_value))).*;
+                if (Terminal(typed_default_value) == T) {
+                    return typed_default_value;
+                }
             }
         },
+
         else => {},
     }
 
@@ -47,20 +50,20 @@ pub fn getTerminalDefault(comptime T: type) ?V {
 
 fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
     // @compileLog(G);
-    switch(@typeInfo(G)) {
-        .Pointer => |ptr| {
-            switch(self.parseInner(ptr.child)) {
-                .success => |result| {
-                    return .{ .success = &result };
-                },
-                .failure => |failure| {
-                   return .{ .failure = failure }; 
-                },
-            }
-        },
-        else => {},
-    }
-    
+    // switch(@typeInfo(G)) {
+    //     .Pointer => |ptr| {
+    //         switch(self.parseInner(ptr.child)) {
+    //             .success => |result| {
+    //                 return .{ .success = @alignCast(&result) };
+    //             },
+    //             .failure => |failure| {
+    //                return .{ .failure = failure };
+    //             },
+    //         }
+    //     },
+    //     else => {},
+    // }
+
     const T = @typeInfo(G).Struct.fields[0].type;
     if (comptime getTerminalDefault(T)) |default_value| {
         if (self.tokens.len > self.token_offset) {
@@ -229,7 +232,7 @@ const RelationUnion = struct {
 
 pub fn prettyPrintType(comptime T: type) []const u8 {
     var output: []const u8 = "";
-    
+
     switch (@typeInfo(T)) {
         .Struct => |str| {
             inline for (str.fields) |field| {
@@ -272,12 +275,11 @@ fn printAttributeUnion(attribute_union: anytype) void {
 
             // const a = comptime prettyPrintType(applyLocation(AttributeUnion));
             // const b = comptime prettyPrintType(@TypeOf(val));
-            
+
             // @compileLog(a);
             // @compileLog(b);
 
             // @compileLog(comptime std.mem.eql(u8, a, b));
-            
 
             // std.debug.print("\n{any}\n", .{@typeInfo(@TypeOf(continuation.loc_value))});
             std.debug.print("\n{s}\n", .{@typeName(RecursiveLOC.apply(Attribute))});

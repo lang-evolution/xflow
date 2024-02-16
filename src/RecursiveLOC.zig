@@ -9,12 +9,6 @@ const RecursiveLOC = @This();
 
 waiting_pointers: []WaitingPointer = &.{},
 refs: []*Type = &.{},
-removed_refs: []RemovedRef = &.{},
-
-const RemovedRef = struct {
-    pretty_name: []const u8,
-    cached_type: type,
-};
 
 const WaitingPointer = struct {
     name: []const u8,
@@ -41,7 +35,6 @@ fn refInnerValue(self: *RecursiveLOC, comptime ref: anytype) ?*Type {
         const number = std.fmt.parseInt(usize, number_chars, 10) catch {
             @compileError("Failed to parse '" ++ name ++ "' as Ref; Expected format: 'RecursiveLOC.Ref(1)'");
         };
-
         return self.refs[number];
     } else {
         return null;
@@ -102,7 +95,7 @@ fn augmentWithRefs(self: *RecursiveLOC, comptime T: type) type {
                     }
 
                     if (waiting_pointer_ref) |ref| {
-                        result = ref;
+                        new_pointer.child = Ref(self.appendRef(ref));
                     } else {
                         var waiting_pointer_value: Type = @typeInfo(RecursiveLOCInvalidType);
                         const waiting_pointer = &waiting_pointer_value;
@@ -112,8 +105,10 @@ fn augmentWithRefs(self: *RecursiveLOC, comptime T: type) type {
                             .pointer_data = old_pointer,
                         });
 
-                        result = waiting_pointer;
+                        // result = waiting_pointer;
+                        new_pointer.child = Ref(self.appendRef(waiting_pointer));
                     }
+                    result = @constCast(&.{ .Pointer = new_pointer });
                 } else {
                     new_pointer.child = self.augmentWithRefs(old_pointer.child);
                     result = @constCast(&.{ .Pointer = new_pointer });
@@ -139,15 +134,14 @@ fn augmentWithRefs(self: *RecursiveLOC, comptime T: type) type {
 
 fn removeRefs(self: *RecursiveLOC, comptime R: type) type {
     comptime {
-        for (self.removed_refs) |removed_ref| {
-            if (std.mem.eql(u8, removed_ref.pretty_name, Parser.prettyPrintType(R))) {
-                return removed_ref.cached_type;
-            }
-        }
-        
         var T = R;
+
         if (self.refInnerValue(T)) |ref| {
             T = @Type(ref.*);
+        }
+
+        if (Parser.getTerminalDefault(T)) |_| {
+            return Location.LOC(T);
         }
 
         var result: type = undefined;
@@ -178,24 +172,19 @@ fn removeRefs(self: *RecursiveLOC, comptime R: type) type {
                 result = Location.LOC(@Type(.{ .Union = new_union }));
             },
             .Pointer => |old_pointer| {
-                _ = old_pointer;
-                @compileError("need to handle pointers");
-                // return T;
-                // var new_pointer = old_pointer;
-
-                // if (new_pointer.size == .One) {
-                // }
-            },
-            else => {
-                if (Parser.getTerminalDefault(T)) |_| {
-                    result = Location.LOC(T);
+                var new_pointer = old_pointer;
+                if (new_pointer.size == .One) {
+                    new_pointer.child = self.removeRefs(old_pointer.child);
+                    result = Location.LOC(@Type(.{ .Pointer = new_pointer }));
                 } else {
-                    result = T;
+                    new_pointer.child = self.removeRefs(old_pointer.child);
+                    result = Location.LOC(@Type(.{ .Pointer = new_pointer }));
                 }
             },
+            else => {
+                result = T;
+            },
         }
-
-        self.removed_refs = shared.appendToArray(RemovedRef, self.removed_refs, .{ .pretty_name = Parser.prettyPrintType(T), .cached_type = T });
 
         return result;
     }
