@@ -16,6 +16,12 @@ const RecursiveLOC = @This();
 
 waiting_pointers: []WaitingPointer = &.{},
 refs: []*Type = &.{},
+removed_refs: []RemovedRef = &.{},
+
+const RemovedRef = struct {
+    ref: *Type,
+    conversion_result: type,
+};
 
 const WaitingPointer = struct {
     name: []const u8,
@@ -158,7 +164,17 @@ fn removeRefs(self: *RecursiveLOC, comptime R: type) type {
     comptime {
         var T = R;
 
+        var maybe_ref: ?*Type = null;
+
         if (self.refInnerValue(T)) |ref| {
+
+            for (self.removed_refs) |removed_ref| {
+                if (ref == removed_ref.ref) {
+                    return removed_ref.conversion_result;
+                }
+            }
+            
+            maybe_ref = ref;
             T = @Type(ref.*);
         }
 
@@ -201,6 +217,7 @@ fn removeRefs(self: *RecursiveLOC, comptime R: type) type {
                 var new_pointer = old_pointer;
                 new_pointer.alignment = 1;
                 if (new_pointer.size == .One) {
+                    // new_pointer.child = self.removeRefs(old_pointer.child);
                     result = @Type(.{ .Pointer = new_pointer });
                 } else {
                     new_pointer.child = self.removeRefs(old_pointer.child);
@@ -212,12 +229,17 @@ fn removeRefs(self: *RecursiveLOC, comptime R: type) type {
             },
         }
 
+        if (maybe_ref) |ref| {
+            self.removed_refs = shared.appendToArray(RemovedRef, self.removed_refs, .{ .ref = ref, .conversion_result = result });
+        }
+
         return result;
     }
 }
 
 pub fn apply(comptime T: type) type {
     var recursive_loc = RecursiveLOC{};
+    _ = recursive_loc.augmentWithRefs(T);
     const R = recursive_loc.augmentWithRefs(T);
     return recursive_loc.removeRefs(R);
 }
