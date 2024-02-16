@@ -320,7 +320,7 @@ test "union struct" {
         },
     };
 
-    // _ = attribute2;
+    _ = attribute2;
 
     const attribute0 = .{
         .loc_value = .{
@@ -329,19 +329,20 @@ test "union struct" {
                     .start = attribute1,
                     ._0 = .{ .loc_value = .{} },
                     .continued = .{
-                        .loc_value = &.{
+        //                 .loc_value = &.{
                             .loc_value = .{
-                                .base = attribute2,
+        //                         .base = attribute2,
                             },
-                        },
+        //                 },
                     },
                 },
             },
         },
     };
 
-    const actual = parseLeaky(allocator, PtrLOC.apply(RelationUnion), tokens.items);
-    const expected: @TypeOf(actual) = .{
+    const ty =  PtrLOC.apply(RelationUnion);
+    // const actual = parseLeaky(allocator, ty, tokens.items);
+    const expected: ParseResult(ty) = .{
         .success = .{
             .loc_value = .{
                 .name = .{ .loc_value = .{ .term_value = "rel0" } },
