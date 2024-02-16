@@ -1,3 +1,10 @@
+/// Here we resursively apply LOC (Location information) to a data structure.
+/// Since we're dealing with recursion we have to do pointer manipulation.
+/// Pointer manipulation however won't work on normal Zig builtin @typeInfo structs
+/// since they deep copy everything once @typeInfo is converted back to a type.
+/// Therefore we delay the conversion to types by storing references to builtin.Types
+/// inside a Ref type. First we convert to ref types and add the location information.
+/// Then we convert back from ref types.
 const std = @import("std");
 const shared = @import("./shared.zig");
 const Location = @import("./Location.zig");
@@ -17,12 +24,12 @@ const WaitingPointer = struct {
 };
 
 const RecursiveLOCInvalidType = struct {
-    recursive_loc_invalid_field: void,
+    recursive_loc_field_should_never_exist: void,
 };
 
 // Recover this '_' through comptime @typeName hackery
 fn Ref(comptime _: usize) type {
-    return packed struct { ref_invalid_field: void };
+    return packed struct { ref_field_should_never_exist: void };
 }
 
 fn refInnerValue(self: *RecursiveLOC, comptime ref: anytype) ?*Type {
@@ -127,8 +134,24 @@ fn augmentWithRefs(self: *RecursiveLOC, comptime T: type) type {
             }
         }
 
-        return Ref(self.appendRef(result));
+        return Location.LOC(Ref(self.appendRef(result)));
     }
+}
+
+fn getLOCValueType(comptime T: type) ?type {
+    switch (@typeInfo(T)) {
+        .Struct => |str| {
+            if (str.fields.len > 0) {
+                const value_type = str.fields[0].type;
+                if (Location.LOC(value_type) == T) {
+                    return value_type;
+                }
+            }
+        },
+        else => {},
+    }
+
+    return null;
 }
 
 fn removeRefs(self: *RecursiveLOC, comptime R: type) type {
@@ -141,6 +164,10 @@ fn removeRefs(self: *RecursiveLOC, comptime R: type) type {
 
         if (Parser.getTerminalDefault(T)) |_| {
             return Location.LOC(T);
+        }
+
+        if (getLOCValueType(T)) |loc_value_type| {
+            return Location.LOC(self.removeRefs(loc_value_type));
         }
 
         var result: type = undefined;
@@ -156,7 +183,7 @@ fn removeRefs(self: *RecursiveLOC, comptime R: type) type {
 
                 var new_struct = old_struct;
                 new_struct.fields = &new_fields;
-                result = Location.LOC(@Type(.{ .Struct = new_struct }));
+                result = @Type(.{ .Struct = new_struct });
             },
             .Union => |old_union| {
                 var new_fields: [old_union.fields.len]std.builtin.Type.UnionField = undefined;
@@ -168,16 +195,16 @@ fn removeRefs(self: *RecursiveLOC, comptime R: type) type {
 
                 var new_union = old_union;
                 new_union.fields = &new_fields;
-                result = Location.LOC(@Type(.{ .Union = new_union }));
+                result = @Type(.{ .Union = new_union });
             },
             .Pointer => |old_pointer| {
                 var new_pointer = old_pointer;
                 new_pointer.alignment = 1;
                 if (new_pointer.size == .One) {
-                    result = Location.LOC(@Type(.{ .Pointer = new_pointer }));
+                    result = @Type(.{ .Pointer = new_pointer });
                 } else {
                     new_pointer.child = self.removeRefs(old_pointer.child);
-                    result = Location.LOC(@Type(.{ .Pointer = new_pointer }));
+                    result = @Type(.{ .Pointer = new_pointer });
                 }
             },
             else => {
