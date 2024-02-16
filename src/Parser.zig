@@ -55,17 +55,8 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
         .Pointer => |pointer| {
             switch (self.parseInner(pointer.child)) {
                 .success => |result| {
-                    std.debug.print("\n\nRES: {}\n\n\n\n", .{result});
-                    // // const a = .{ .success = &result };
-                    // const a = result;
-                    // std.debug.print("\nA: \n\n\n\n", .{});
-                    // const b = &a;
-                    // std.debug.print("\nB: \n\n\n\n", .{});
-                    // const c =  .{ .success = b };
-                    // std.debug.print("\nC: \n\n\n\n", .{});
-                    // std.debug.print("\n\nRES: {}\n\n\n\n", .{result});
-                    return .{ .success = &result };
-                    // return &result;
+                    const copy = self.allocator.dupe(@TypeOf(result), &.{result}) catch unreachable;
+                    return .{ .success = &copy[0] };
                 },
                 .failure => |failure| {
                     return .{ .failure = failure };
