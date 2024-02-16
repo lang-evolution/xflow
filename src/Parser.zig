@@ -24,10 +24,11 @@ pub fn ParseResult(comptime T: type) type {
     };
 }
 
-fn Terminal(comptime variant: V) type {
+pub fn Terminal(comptime variant: V) type {
     return struct {
         variant: V = variant,
         term_value: ?[]const u8 = null,
+        __findme_is_terminal: void = {},
     };
 }
 
@@ -50,6 +51,7 @@ pub fn getTerminalDefault(comptime T: type) ?V {
 
 fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
     const T = @typeInfo(G).Struct.fields[0].type;
+    
     if (comptime getTerminalDefault(T)) |default_value| {
         if (self.tokens.len > self.token_offset) {
             const token = self.tokens[self.token_offset];
@@ -320,7 +322,8 @@ test "union struct" {
         },
     };
 
-    _ = attribute2;
+    // _ = attribute2;
+    // _ = attribute1;
 
     const attribute0 = .{
         .loc_value = .{
@@ -329,19 +332,19 @@ test "union struct" {
                     .start = attribute1,
                     ._0 = .{ .loc_value = .{} },
                     .continued = .{
-        //                 .loc_value = &.{
-                            .loc_value = .{
-        //                         .base = attribute2,
-                            },
-        //                 },
+                        // //                 .loc_value = &.{
+                        .loc_value = .{
+                            .base = attribute2,
+                        },
+                        // },
                     },
                 },
             },
         },
     };
 
-    const ty =  PtrLOC.apply(RelationUnion);
-    // const actual = parseLeaky(allocator, ty, tokens.items);
+    const ty = PtrLOC.apply(RelationUnion);
+    const actual = parseLeaky(allocator, ty, tokens.items);
     const expected: ParseResult(ty) = .{
         .success = .{
             .loc_value = .{
@@ -351,7 +354,7 @@ test "union struct" {
             },
         },
     };
-    // _ = actual;
+    _ = actual;
     // _ = expected;
 
     printRelationUnion(expected);

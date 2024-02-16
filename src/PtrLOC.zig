@@ -37,26 +37,45 @@ fn getLOCType(comptime T: type) ?type {
     return null;
 }
 
-pub fn applyInner(comptime T: type, comptime waiting_pointers: []const WaitingPointer) ApplyResult {
+fn isTerminal(comptime T: Type) bool {
+    switch (T) {
+        .Struct => |str| {
+            for (str.fields) |field| {
+                if (std.mem.eql(u8, field.name, "__findme_is_terminal")) {
+                    return true;
+                }
+            }
+        },
+        else => {},
+    }
+
+    return false;
+}
+
+pub fn applyInner(comptime T: Type, comptime waiting_pointers: []const WaitingPointer) ApplyResult {
     comptime {
-        if (Parser.getTerminalDefault(T)) |_| {
-            return .{ .ty = @typeInfo(T), .waiting_pointers = waiting_pointers };
-        } else if (T == []const u8) {
-            return .{ .ty = @typeInfo(T), .waiting_pointers = waiting_pointers };
+        if (isTerminal(T)) {
+            // @compileLog(T);
+            return .{ .ty = T, .waiting_pointers = waiting_pointers };
+        } else if (@Type(T) == []const u8) {
+            return .{ .ty = T, .waiting_pointers = waiting_pointers };
         }
+
+        // @compileLog(@Type(T) == ?[]const u8);
 
         var result: ApplyResult = undefined;
 
         var new_waiting_pointers: []const WaitingPointer = waiting_pointers;
 
-        switch (@typeInfo(T)) {
+        switch (T) {
             .Struct => |old_struct| {
                 var new_fields: [old_struct.fields.len]std.builtin.Type.StructField = undefined;
                 for (old_struct.fields, 0..) |field, field_index| {
                     var new_field = field;
-                    const apply_result = applyInner(field.type, new_waiting_pointers);
+                    const apply_result = applyInner(@typeInfo(field.type), new_waiting_pointers);
                     new_waiting_pointers = apply_result.waiting_pointers;
 
+                    // TODO remove me
                     for (new_waiting_pointers) |waiting_pointer| {
                         waiting_pointer.ref.* = @typeInfo(u64);
                     }
@@ -73,13 +92,14 @@ pub fn applyInner(comptime T: type, comptime waiting_pointers: []const WaitingPo
                 var new_fields: [old_union.fields.len]std.builtin.Type.UnionField = undefined;
                 for (old_union.fields, 0..) |field, field_index| {
                     var new_field = field;
-                    const apply_result = applyInner(field.type, new_waiting_pointers);
+                    const apply_result = applyInner(@typeInfo(field.type), new_waiting_pointers);
                     new_waiting_pointers = apply_result.waiting_pointers;
 
+                    // TODO remove me
                     for (new_waiting_pointers) |waiting_pointer| {
                         waiting_pointer.ref.* = @typeInfo(u64);
                     }
-                    
+
                     new_field.type = Location.LOC(@Type(apply_result.ty));
                     new_fields[field_index] = new_field;
                 }
@@ -96,15 +116,14 @@ pub fn applyInner(comptime T: type, comptime waiting_pointers: []const WaitingPo
                 if (new_pointer.size == .One) {
                     var waiting_pointer_ref: ?*Type = null;
                     for (waiting_pointers) |waiting_pointer| {
-                        if (std.mem.eql(u8, waiting_pointer.name, Parser.prettyPrintType(C))) {
+                        if (std.mem.eql(u8, waiting_pointer.name, @typeName(C))) {
                             waiting_pointer_ref = waiting_pointer.ref;
                         }
                     }
                     if (waiting_pointer_ref) |ref| {
-                        result = ref;
-                        @compileError("asdf");
+                        result = .{ .ty = ref.*, .waiting_pointers = new_waiting_pointers };
                     } else {
-                        var waiting_pointer_value: Type = @typeInfo(RecursiveLOCInvalidType);
+                        var waiting_pointer_value: Type = @typeInfo(old_pointer.child);
                         const ref = &waiting_pointer_value;
 
                         const additional_waiting_pointers: []const WaitingPointer = &.{.{
@@ -112,7 +131,9 @@ pub fn applyInner(comptime T: type, comptime waiting_pointers: []const WaitingPo
                             .name = @typeName(C),
                         }};
 
-                        result = .{ .ty = waiting_pointer_value, .waiting_pointers = new_waiting_pointers ++ additional_waiting_pointers };
+                        new_waiting_pointers = new_waiting_pointers ++ additional_waiting_pointers;
+
+                        result = applyInner(waiting_pointer_value, new_waiting_pointers);
                     }
 
                     // result = handler_data.handlerFn(.{ .Pointer = old_pointer }, true);
@@ -122,14 +143,14 @@ pub fn applyInner(comptime T: type, comptime waiting_pointers: []const WaitingPo
                 }
             },
             else => {
-                result = .{ .ty = @typeInfo(T), .waiting_pointers = new_waiting_pointers };
+                result = .{ .ty = T, .waiting_pointers = new_waiting_pointers };
             },
         }
 
         // @compileLog(@typeName(T));
         for (new_waiting_pointers) |waiting_pointer| {
-            if (std.mem.eql(u8, waiting_pointer.name, @typeName(T))) {
-                @compileLog(@typeName(T));
+            if (std.mem.eql(u8, waiting_pointer.name, @typeName(@Type(T)))) {
+                // @compileLog(T);
                 waiting_pointer.ref.* = @typeInfo(u64);
             }
         }
@@ -139,6 +160,6 @@ pub fn applyInner(comptime T: type, comptime waiting_pointers: []const WaitingPo
 }
 
 pub fn apply(comptime T: type) type {
-    const result = applyInner(T, @constCast(&.{}));
+    const result = applyInner(@typeInfo(T), @constCast(&.{}));
     return Location.LOC(@Type(result.ty));
 }
