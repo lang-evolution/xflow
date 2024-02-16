@@ -4,6 +4,7 @@ const Token = @import("./Token.zig");
 const V = Token.Variant;
 const Location = @import("./Location.zig");
 const PtrLOC = @import("./PtrLOC.zig");
+const Type = std.builtin.Type;
 
 allocator: std.mem.Allocator,
 tokens: []const Token,
@@ -32,17 +33,16 @@ pub fn Terminal(comptime variant: V) type {
     };
 }
 
-pub fn getTerminalDefault(comptime T: type) ?V {
+pub fn getTerminalVariant(comptime T: type) ?V {
     switch (@typeInfo(T)) {
-        .Struct => |str| if (str.fields.len > 0) {
-            if (str.fields[0].default_value) |default_value| {
-                const typed_default_value = @as(*str.fields[0].type, @constCast(@ptrCast(default_value))).*;
-                if (Terminal(typed_default_value) == T) {
-                    return typed_default_value;
+        .Struct => |str| {
+            for (str.fields) |field| {
+                if (std.mem.eql(u8, field.name, "__findme_is_terminal")) {
+                    const terminal: T = .{};
+                    return terminal.variant;
                 }
             }
         },
-
         else => {},
     }
 
@@ -52,7 +52,7 @@ pub fn getTerminalDefault(comptime T: type) ?V {
 fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
     const T = @typeInfo(G).Struct.fields[0].type;
     
-    if (comptime getTerminalDefault(T)) |default_value| {
+    if (comptime getTerminalVariant(T)) |default_value| {
         if (self.tokens.len > self.token_offset) {
             const token = self.tokens[self.token_offset];
             if (default_value == token.variant) {
@@ -82,7 +82,6 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
             };
         }
     } else {
-        // @compileLog(T);
         switch (@typeInfo(T)) {
             .Struct => |str| {
                 var result: G = .{ .loc_value = undefined, .location = Location.zero };
@@ -322,9 +321,6 @@ test "union struct" {
         },
     };
 
-    // _ = attribute2;
-    // _ = attribute1;
-
     const attribute0 = .{
         .loc_value = .{
             .continuation = .{
@@ -332,11 +328,9 @@ test "union struct" {
                     .start = attribute1,
                     ._0 = .{ .loc_value = .{} },
                     .continued = .{
-                        // //                 .loc_value = &.{
                         .loc_value = .{
                             .base = attribute2,
                         },
-                        // },
                     },
                 },
             },
@@ -348,17 +342,18 @@ test "union struct" {
     const expected: ParseResult(ty) = .{
         .success = .{
             .loc_value = .{
-                .name = .{ .loc_value = .{ .term_value = "rel0" } },
+                .name = .{ .loc_value = .{ .term_value = "rel0" }
+                },
                 ._0 = .{ .loc_value = .{} },
                 .attributes = attribute0,
             },
         },
     };
-    _ = actual;
+    // _ = actual;
     // _ = expected;
 
     printRelationUnion(expected);
-    // printRelationUnion(actual);
+    printRelationUnion(actual);
 
     // try testing.expectEqualDeep(expected, actual);
 }
