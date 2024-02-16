@@ -84,6 +84,7 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
     } else {
         switch (@typeInfo(T)) {
             .Struct => |str| {
+                @compileLog(T);
                 var result: G = .{ .loc_value = undefined, .location = Location.zero };
 
                 // for (str.fields) |field| {
@@ -222,147 +223,78 @@ const RelationUnion = struct {
     attributes: AttributeUnion,
 };
 
-pub fn prettyPrintType(comptime T: type) []const u8 {
-    var output: []const u8 = "";
+test "union_struct" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const allocator = arena.allocator();
+    defer arena.deinit();
 
-    switch (@typeInfo(T)) {
-        .Struct => |str| {
-            inline for (str.fields) |field| {
-                output = output ++ " " ++ field.name ++ ": (" ++ prettyPrintType(field.type) ++ ")";
-            }
-        },
-        .Union => |uni| {
-            inline for (uni.fields) |field| {
-                output = output ++ " " ++ field.name ++ ": (" ++ prettyPrintType(field.type) ++ ")";
-            }
-        },
-        .Pointer => |ptr| {
-            _ = ptr;
-            return "ptr";
-        },
-        else => {
-            return @typeName(T);
-        },
-    }
+    var tokens = std.ArrayList(Token).init(allocator);
 
-    return output;
+    // Relation
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "rel0" });
+    try tokens.append(.{ .variant = V.LEFT_BRACE });
+
+    // Attribute 0
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_name" });
+    try tokens.append(.{ .variant = V.COLON });
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_ty" });
+
+    try tokens.append(.{ .variant = V.COMMA });
+
+    // Attribute 1
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_name" });
+    try tokens.append(.{ .variant = V.COLON });
+    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_ty" });
+
+    const attribute2 = .{
+        .loc_value = .{
+            .name = .{ .loc_value = .{ .term_value = "attr1_name" } },
+            ._0 = .{ .loc_value = .{} },
+            .ty = .{ .loc_value = .{ .term_value = "attr1_ty" } },
+        },
+    };
+
+    const attribute1 = .{
+        .loc_value = .{
+            .name = .{ .loc_value = .{ .term_value = "attr0_name" } },
+            ._0 = .{ .loc_value = .{} },
+            .ty = .{ .loc_value = .{ .term_value = "attr0_ty" } },
+        },
+    };
+
+    const attribute0 = .{
+        .loc_value = .{
+            .continuation = .{
+                .loc_value = .{
+                    .start = attribute1,
+                    ._0 = .{ .loc_value = .{} },
+                    .continued = .{
+                        .loc_value = .{
+                            .base = attribute2,
+                        },
+                    },
+                },
+            },
+        },
+    };
+
+    const ty = PtrLOC.apply(RelationUnion);
+    const actual = parseLeaky(allocator, ty, tokens.items);
+    const expected: ParseResult(ty) = .{
+        .success = .{
+            .loc_value = .{
+                .name = .{ .loc_value = .{ .term_value = "rel0" }
+                },
+                ._0 = .{ .loc_value = .{} },
+                .attributes = attribute0,
+            },
+        },
+    };
+    // _ = actual;
+    // _ = expected;
+
+    try testing.expectEqualDeep(expected, actual);
 }
-
-fn printAttribute(attribute: anytype) void {
-    std.debug.print("\nAT: {s} - {s}", .{ attribute.loc_value.name.loc_value.term_value.?, attribute.loc_value.ty.loc_value.term_value.? });
-}
-
-fn printAttributeUnion(attribute_union: anytype) void {
-    switch (attribute_union.loc_value) {
-        .base => |attribute| printAttribute(attribute),
-        .continuation => |continuation| {
-            std.debug.print("\nCT", .{});
-            printAttribute(continuation.loc_value.start);
-
-            // const val = continuation.loc_value.continued.*;
-            // @compileLog(@typeInfo(@TypeOf(val.loc_value)).Union.fields);
-
-            // const f = @typeInfo(applyLocation(AttributeUnion)).Struct.fields;
-            // const g = @typeInfo(f[0].type).Union.fields;
-
-            // const a = comptime prettyPrintType(applyLocation(AttributeUnion));
-            // const b = comptime prettyPrintType(@TypeOf(val));
-
-            // @compileLog(a);
-            // @compileLog(b);
-
-            // @compileLog(comptime std.mem.eql(u8, a, b));
-
-            // std.debug.print("\n{any}\n", .{@typeInfo(@TypeOf(continuation.loc_value))});
-            std.debug.print("\n{s}\n", .{@typeName(PtrLOC.apply(Attribute))});
-            // printAttributeUnion(val);
-        },
-    }
-    // _ = attribute_union;
-}
-
-fn printRelationUnion(relation_union: anytype) void {
-    std.debug.print("\n\n", .{});
-    std.debug.print("\nRU: {s}", .{relation_union.success.loc_value.name.loc_value.term_value.?});
-    printAttributeUnion(relation_union.success.loc_value.attributes);
-    std.debug.print("\n\n", .{});
-}
-
-// test "union struct" {
-//     var arena = std.heap.ArenaAllocator.init(testing.allocator);
-//     const allocator = arena.allocator();
-//     defer arena.deinit();
-
-//     var tokens = std.ArrayList(Token).init(allocator);
-
-//     // Relation
-//     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "rel0" });
-//     try tokens.append(.{ .variant = V.LEFT_BRACE });
-
-//     // Attribute 0
-//     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_name" });
-//     try tokens.append(.{ .variant = V.COLON });
-//     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0_ty" });
-
-//     try tokens.append(.{ .variant = V.COMMA });
-
-//     // Attribute 1
-//     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_name" });
-//     try tokens.append(.{ .variant = V.COLON });
-//     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_ty" });
-
-//     const attribute2 = .{
-//         .loc_value = .{
-//             .name = .{ .loc_value = .{ .term_value = "attr1_name" } },
-//             ._0 = .{ .loc_value = .{} },
-//             .ty = .{ .loc_value = .{ .term_value = "attr1_ty" } },
-//         },
-//     };
-
-//     const attribute1 = .{
-//         .loc_value = .{
-//             .name = .{ .loc_value = .{ .term_value = "attr0_name" } },
-//             ._0 = .{ .loc_value = .{} },
-//             .ty = .{ .loc_value = .{ .term_value = "attr0_ty" } },
-//         },
-//     };
-
-//     const attribute0 = .{
-//         .loc_value = .{
-//             .continuation = .{
-//                 .loc_value = .{
-//                     .start = attribute1,
-//                     ._0 = .{ .loc_value = .{} },
-//                     .continued = .{
-//                         .loc_value = .{
-//                             .base = attribute2,
-//                         },
-//                     },
-//                 },
-//             },
-//         },
-//     };
-
-//     const ty = PtrLOC.apply(RelationUnion);
-//     const actual = parseLeaky(allocator, ty, tokens.items);
-//     const expected: ParseResult(ty) = .{
-//         .success = .{
-//             .loc_value = .{
-//                 .name = .{ .loc_value = .{ .term_value = "rel0" }
-//                 },
-//                 ._0 = .{ .loc_value = .{} },
-//                 .attributes = attribute0,
-//             },
-//         },
-//     };
-//     // _ = actual;
-//     // _ = expected;
-
-//     printRelationUnion(expected);
-//     printRelationUnion(actual);
-
-//     // try testing.expectEqualDeep(expected, actual);
-// }
 
 const AttributeSlice = struct {
     name: Terminal(V.IDENTIFIER),

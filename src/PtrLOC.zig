@@ -10,6 +10,7 @@ const PtrLOC = @This();
 const WaitingPointer = struct {
     name: []const u8,
     ref: *Type,
+    ptr_data: Type.Pointer,
 };
 
 const ApplyResult = struct {
@@ -52,6 +53,16 @@ fn isTerminal(comptime T: Type) bool {
     return false;
 }
 
+fn replaceWaitingPointers(comptime waiting_pointers: []const WaitingPointer, comptime T: Type) void {
+    for (waiting_pointers) |waiting_pointer| {
+        if (std.mem.eql(u8, shared.prettyPrintType(@Type(T)), shared.prettyPrintType(waiting_pointer.ptr_data.child))) {
+            var old_pointer = waiting_pointer.ptr_data;
+            old_pointer.child = @Type(T);
+            waiting_pointer.ref.* = .{ .Pointer = old_pointer };
+        }
+    }
+}
+
 fn applyInner(comptime T: Type, comptime waiting_pointers: []const WaitingPointer) ApplyResult {
     comptime {
         if (isTerminal(T)) {
@@ -68,41 +79,35 @@ fn applyInner(comptime T: Type, comptime waiting_pointers: []const WaitingPointe
         switch (T) {
             .Struct => |old_struct| {
                 var new_fields: [old_struct.fields.len]std.builtin.Type.StructField = undefined;
+                var new_struct = old_struct;
                 for (old_struct.fields, 0..) |field, field_index| {
                     var new_field = field;
                     const apply_result = applyInner(@typeInfo(field.type), new_waiting_pointers);
                     new_waiting_pointers = apply_result.waiting_pointers;
 
-                    // // TODO remove me
-                    // for (new_waiting_pointers) |waiting_pointer| {
-                    //     waiting_pointer.ref.* = @typeInfo(u64);
-                    // }
+                    replaceWaitingPointers(new_waiting_pointers, .{ .Struct = new_struct });
 
                     new_field.type = Location.LOC(@Type(apply_result.ty));
                     new_fields[field_index] = new_field;
                 }
 
-                var new_struct = old_struct;
                 new_struct.fields = &new_fields;
                 result = .{ .ty = .{ .Struct = new_struct }, .waiting_pointers = new_waiting_pointers };
             },
             .Union => |old_union| {
                 var new_fields: [old_union.fields.len]std.builtin.Type.UnionField = undefined;
+                var new_union = old_union;
                 for (old_union.fields, 0..) |field, field_index| {
                     var new_field = field;
                     const apply_result = applyInner(@typeInfo(field.type), new_waiting_pointers);
                     new_waiting_pointers = apply_result.waiting_pointers;
 
-                    // TODO remove me
-                    // for (new_waiting_pointers) |waiting_pointer| {
-                    //     waiting_pointer.ref.* = @typeInfo(u64);
-                    // }
+                    replaceWaitingPointers(new_waiting_pointers, .{ .Union = new_union });
 
                     new_field.type = Location.LOC(@Type(apply_result.ty));
                     new_fields[field_index] = new_field;
                 }
 
-                var new_union = old_union;
                 new_union.fields = &new_fields;
                 result = .{ .ty = .{ .Union = new_union }, .waiting_pointers = new_waiting_pointers };
             },
@@ -125,6 +130,7 @@ fn applyInner(comptime T: Type, comptime waiting_pointers: []const WaitingPointe
                         const ref = &waiting_pointer_value;
 
                         const additional_waiting_pointers: []const WaitingPointer = &.{.{
+                            .ptr_data = old_pointer,
                             .ref = ref,
                             .name = @typeName(C),
                         }};
@@ -140,17 +146,9 @@ fn applyInner(comptime T: Type, comptime waiting_pointers: []const WaitingPointe
                 }
             },
             else => {
-                result = .{ .ty = T, .waiting_pointers = new_waiting_pointers };
+                result = .{ .ty = @typeInfo(Location.LOC(@Type(T))), .waiting_pointers = new_waiting_pointers };
             },
         }
-
-        // // @compileLog(@typeName(T));
-        // for (new_waiting_pointers) |waiting_pointer| {
-        //     if (std.mem.eql(u8, waiting_pointer.name, @typeName(@Type(T)))) {
-        //         // @compileLog(T);
-        //         waiting_pointer.ref.* = @typeInfo(u64);
-        //     }
-        // }
 
         return result;
     }
