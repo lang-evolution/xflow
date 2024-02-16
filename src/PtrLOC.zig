@@ -37,7 +37,7 @@ fn getLOCType(comptime T: type) ?type {
     return null;
 }
 
-pub fn isTerminal(comptime T: Type) bool {
+fn isTerminal(comptime T: Type) bool {
     switch (T) {
         .Struct => |str| {
             for (str.fields) |field| {
@@ -52,7 +52,7 @@ pub fn isTerminal(comptime T: Type) bool {
     return false;
 }
 
-pub fn applyInner(comptime T: Type, comptime waiting_pointers: []const WaitingPointer) ApplyResult {
+fn applyInner(comptime T: Type, comptime waiting_pointers: []const WaitingPointer) ApplyResult {
     comptime {
         if (isTerminal(T)) {
             // return .{ .ty = @typeInfo(Location.LOC(@Type(T))), .waiting_pointers = waiting_pointers };
