@@ -69,6 +69,7 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
     if (comptime getTerminalVariant(T)) |default_value| {
         if (self.tokens.len > self.token_offset) {
             const token = self.tokens[self.token_offset];
+            std.debug.print("\n{} - {}\n", .{default_value, token.variant});
             if (default_value == token.variant) {
                 self.token_offset += 1;
                 return .{
@@ -88,6 +89,7 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
                 };
             }
         } else {
+            std.debug.print("\nout of tokens", .{});
             return .{
                 .failure = .{
                     .expected = &.{default_value},
@@ -133,11 +135,11 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
                 if (pointer.size == .One) {
                     std.debug.print("\n\n\n\n\nasdf\n\n\n\n\n", .{});
 
-                    // @compileError("Does not support pointers");
-                    const parse_result = self.parseInner(C);
-                    _ = parse_result;
+                    @compileError("TODO: Does not support pointers");
+                    // const parse_result = self.parseInner(C);
+                    // _ = parse_result;
 
-                    return .{ .failure = .{ .expected = &.{}, .found = null } };
+                    // return .{ .failure = .{ .expected = &.{}, .found = null } };
                     // switch (parse_result) {
                     //     .success => |result| {
                     //         // @compileLog(@typeInfo(@TypeOf(result.loc_value)));
@@ -187,6 +189,7 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
                 var last_failure: ?Failure = null;
 
                 inline for (un.fields) |field| {
+                    const prev_offset = self.token_offset;
                     switch (self.parseInner(field.type)) {
                         .success => |result| {
                             const result_type = ParseResult(G);
@@ -196,6 +199,7 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
                         },
                         .failure => |failure| {
                             last_failure = failure;
+                            self.token_offset = prev_offset;
                         },
                     }
                 }
@@ -254,6 +258,7 @@ const RelationUnionGG = LOC(struct {
     name: LOC(Terminal(V.IDENTIFIER)),
     _0: LOC(Terminal(V.LEFT_BRACE)),
     attributes: AttributeUnionGG,
+    _1: LOC(Terminal(V.EOF)),
 });
 
 test "union_struct" {
@@ -278,6 +283,8 @@ test "union_struct" {
     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_name" });
     try tokens.append(.{ .variant = V.COLON });
     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_ty" });
+    
+    try tokens.append(.{ .variant = V.EOF });
 
     const attribute2 = .{
         .loc_value = .{
@@ -295,13 +302,16 @@ test "union_struct" {
         },
     };
 
+    // _ = attribute1;
+    // _ = attribute2;
+
     const attribute0 = .{
         .loc_value = .{
             .continuation = .{
                 .loc_value = .{
                     .start = attribute1,
                     ._0 = .{ .loc_value = .{} },
-                    .continued = .{
+                    .continued = &.{
                         .loc_value = .{
                             .base = attribute2,
                         },
@@ -311,24 +321,25 @@ test "union_struct" {
         },
     };
 
-    _ = attribute0;
+    // _ = attribute0;
 
     // const ty = PtrLOC.apply(RelationUnion);
     const ty = RelationUnionGG;
     const actual = parseLeaky(allocator, ty, tokens.items);
-    // const expected: ParseResult(ty) = .{
-    //     .success = .{
-    //         .loc_value = .{
-    //             .name = .{ .loc_value = .{ .term_value = "rel0" } },
-    //             ._0 = .{ .loc_value = .{} },
-    //             .attributes = attribute0,
-    //         },
-    //     },
-    // };
-    _ = actual;
+    const expected: ParseResult(ty) = .{
+        .success = .{
+            .loc_value = .{
+                .name = .{ .loc_value = .{ .term_value = "rel0" } },
+                ._0 = .{ .loc_value = .{} },
+                .attributes = attribute0,
+                ._1 = .{ .loc_value = .{} },
+            },
+        },
+    };
+    // _ = actual;
     // _ = expected;
 
-    // try testing.expectEqualDeep(expected, actual);
+    try testing.expectEqualDeep(expected, actual);
 }
 
 const AttributeSlice = struct {
