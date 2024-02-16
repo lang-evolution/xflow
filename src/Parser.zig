@@ -55,7 +55,17 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
         .Pointer => |pointer| {
             switch (self.parseInner(pointer.child)) {
                 .success => |result| {
+                    std.debug.print("\n\nRES: {}\n\n\n\n", .{result});
+                    // // const a = .{ .success = &result };
+                    // const a = result;
+                    // std.debug.print("\nA: \n\n\n\n", .{});
+                    // const b = &a;
+                    // std.debug.print("\nB: \n\n\n\n", .{});
+                    // const c =  .{ .success = b };
+                    // std.debug.print("\nC: \n\n\n\n", .{});
+                    // std.debug.print("\n\nRES: {}\n\n\n\n", .{result});
                     return .{ .success = &result };
+                    // return &result;
                 },
                 .failure => |failure| {
                     return .{ .failure = failure };
@@ -69,7 +79,6 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
     if (comptime getTerminalVariant(T)) |default_value| {
         if (self.tokens.len > self.token_offset) {
             const token = self.tokens[self.token_offset];
-            std.debug.print("\n{} - {}\n", .{default_value, token.variant});
             if (default_value == token.variant) {
                 self.token_offset += 1;
                 return .{
@@ -89,7 +98,6 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
                 };
             }
         } else {
-            std.debug.print("\nout of tokens", .{});
             return .{
                 .failure = .{
                     .expected = &.{default_value},
@@ -101,12 +109,6 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
         switch (@typeInfo(T)) {
             .Struct => |str| {
                 var result: G = .{ .loc_value = undefined, .location = Location.zero };
-
-                // for (str.fields) |field| {
-                //     @compileLog(str.fields);
-                // }
-                // @compileLog("");
-
                 var first_field_location: ?Location = null;
                 inline for (str.fields, 0..) |field, field_index| {
                     switch (self.parseInner(field.type)) {
@@ -118,6 +120,7 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
                             }
 
                             if (field_index == str.fields.len - 1) {
+                                // std.debug.print("\n\n\nSUCC: {s} {}\n\n", .{field.name ,result.loc_value});
                                 result.location = Location.range(first_field_location.?, field_loc.location);
                             }
                         },
@@ -131,27 +134,8 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
             },
             .Pointer => |pointer| {
                 const C = pointer.child;
-                std.debug.print("\n\nsize : {}", .{pointer.size});
                 if (pointer.size == .One) {
-                    std.debug.print("\n\n\n\n\nasdf\n\n\n\n\n", .{});
-
-                    @compileError("TODO: Does not support pointers");
-                    // const parse_result = self.parseInner(C);
-                    // _ = parse_result;
-
-                    // return .{ .failure = .{ .expected = &.{}, .found = null } };
-                    // switch (parse_result) {
-                    //     .success => |result| {
-                    //         // @compileLog(@typeInfo(@TypeOf(result.loc_value)));
-                    //         // @compileLog(@typeInfo(*const Parser.AttributeUnion));
-                    //         // const loc_value: *const Parser.AttributeUnion = result.loc_value;
-                    //         // const loc_value: *Parser.AttributeUnion = undefined;
-                    //         return .{ .success = .{ .loc_value = undefined, .location = result.location } };
-                    //     },
-                    //     .failure => |failure| {
-                    //         return .{ .failure = failure };
-                    //     },
-                    // }
+                    @compileError("Reference Pointers should not exist at this stage. Look above for pointer handling code.");
                 } else {
                     var results = std.ArrayList(C).init(self.allocator);
 
@@ -258,7 +242,6 @@ const RelationUnionGG = LOC(struct {
     name: LOC(Terminal(V.IDENTIFIER)),
     _0: LOC(Terminal(V.LEFT_BRACE)),
     attributes: AttributeUnionGG,
-    _1: LOC(Terminal(V.EOF)),
 });
 
 test "union_struct" {
@@ -283,12 +266,11 @@ test "union_struct" {
     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_name" });
     try tokens.append(.{ .variant = V.COLON });
     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_ty" });
-    
-    try tokens.append(.{ .variant = V.EOF });
 
     const attribute2 = .{
         .loc_value = .{
             .name = .{ .loc_value = .{ .term_value = "attr1_name" } },
+            // .name = .{ .loc_value = .{ .term_value = null } },
             ._0 = .{ .loc_value = .{} },
             .ty = .{ .loc_value = .{ .term_value = "attr1_ty" } },
         },
@@ -332,7 +314,6 @@ test "union_struct" {
                 .name = .{ .loc_value = .{ .term_value = "rel0" } },
                 ._0 = .{ .loc_value = .{} },
                 .attributes = attribute0,
-                ._1 = .{ .loc_value = .{} },
             },
         },
     };
