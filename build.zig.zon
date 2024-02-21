@@ -19,6 +19,12 @@
             .url = "https://github.com/xflow-systems/mecha/tarball/build-zig-zon",
             .hash = "1220a4d21e5b238bae25d9cffacca2dbb4b831b5567a6fa235c095ef951449f9a302",
         },
+        .pretty = .{
+            .url = "https://github.com/xftimfayz/pretty/tarball/build-zig-zon",
+            // TODO get correct hash
+            .hash = "1220a4d21e5b238bae25d9cffacca2dbb4b831b5567a6fa235c095ef951449f9a302",
+        },
+    
     },
     .paths = .{
         // This makes *all* files, recursively, included in this package. It is generally
