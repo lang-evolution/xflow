@@ -3,11 +3,7 @@ const testing = std.testing;
 const Token = @import("./Token.zig");
 const V = Token.Variant;
 const Location = @import("./Location.zig");
-const PtrLOC = @import("./PtrLOC.zig");
-const Type = std.builtin.Type;
 const LOC = Location.LOC;
-const shallow_loc = @import("./shallow_loc.zig");
-const SL = shallow_loc.SL;
 
 allocator: std.mem.Allocator,
 tokens: []const Token,
@@ -29,11 +25,11 @@ pub fn ParseResult(comptime T: type) type {
 }
 
 pub fn Terminal(comptime variant: V) type {
-    return struct {
+    return LOC(struct {
         variant: V = variant,
         term_value: ?[]const u8 = null,
         __findme_is_terminal: void = {},
-    };
+    });
 }
 
 pub fn getTerminalVariant(comptime T: type) ?V {
@@ -195,46 +191,25 @@ pub fn parseLeaky(allocator: std.mem.Allocator, comptime T: type, tokens: []cons
     return parser.parseInner(T);
 }
 
-const Attribute = struct {
+const Attribute = LOC(struct {
     name: Terminal(V.IDENTIFIER),
     _0: Terminal(V.COLON),
     ty: Terminal(V.IDENTIFIER),
-};
+});
 
-const AttributeUnion = union(enum) {
-    continuation: struct {
+const AttributeUnion = LOC(union(enum) {
+    continuation: LOC(struct {
         start: Attribute,
         _0: Terminal(V.COMMA),
         continued: *const AttributeUnion,
-    },
+    }),
     base: Attribute,
-};
+});
 
-const RelationUnion = struct {
+const RelationUnion = LOC(struct {
     name: Terminal(V.IDENTIFIER),
     _0: Terminal(V.LEFT_BRACE),
     attributes: AttributeUnion,
-};
-
-const AttributeGG = SL(struct {
-    name: Terminal(V.IDENTIFIER),
-    _0: Terminal(V.COLON),
-    ty: Terminal(V.IDENTIFIER),
-});
-
-const AttributeUnionGG = LOC(union(enum) {
-    continuation: LOC(struct {
-        start: AttributeGG,
-        _0: LOC(Terminal(V.COMMA)),
-        continued: *const AttributeUnionGG,
-    }),
-    base: AttributeGG,
-});
-
-const RelationUnionGG = LOC(struct {
-    name: LOC(Terminal(V.IDENTIFIER)),
-    _0: LOC(Terminal(V.LEFT_BRACE)),
-    attributes: AttributeUnionGG,
 });
 
 test "union_struct" {
@@ -299,7 +274,7 @@ test "union_struct" {
     // _ = attribute0;
 
     // const ty = PtrLOC.apply(RelationUnion);
-    const ty = RelationUnionGG;
+    const ty = RelationUnion;
     const actual = parseLeaky(allocator, ty, tokens.items);
     const expected: ParseResult(ty) = .{
         .success = .{
@@ -316,15 +291,15 @@ test "union_struct" {
     try testing.expectEqualDeep(expected, actual);
 }
 
-const AttributeSlice = struct {
+const AttributeSlice = LOC(struct {
     name: Terminal(V.IDENTIFIER),
-};
+});
 
-const RelationSlice = struct {
+const RelationSlice = LOC(struct {
     name: Terminal(V.IDENTIFIER),
     _0: Terminal(V.LEFT_BRACE),
-    attributes: []const AttributeSlice,
-};
+    attributes: LOC([]const AttributeSlice),
+});
 
 test "nested struct" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
@@ -353,7 +328,7 @@ test "nested struct" {
         },
     };
 
-    const ty = PtrLOC.apply(RelationSlice);
+    const ty = RelationSlice;
     const actual = parseLeaky(allocator, ty, tokens.items);
     const expected = ParseResult(ty){
         .success = .{
@@ -367,12 +342,11 @@ test "nested struct" {
     try testing.expectEqualDeep(expected, actual);
 }
 
-const RelationFlat = struct {
+const RelationFlat = LOC(struct {
     name: Terminal(V.IDENTIFIER),
     _0: Terminal(V.LEFT_BRACE),
     _1: Terminal(V.EOF),
-    // attributes: []const Attribute,
-};
+});
 
 test "encountered wrong token" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
@@ -386,7 +360,7 @@ test "encountered wrong token" {
     try tokens.append(.{ .variant = V.LEFT_BRACE });
     try tokens.append(.{ .variant = V.LEFT_BRACE });
 
-    const ty = PtrLOC.apply(RelationFlat);
+    const ty = RelationFlat;
     const actual = parseLeaky(allocator, ty, tokens.items);
     const expected = ParseResult(ty){
         .failure = .{
@@ -408,7 +382,7 @@ test "ran out of tokens" {
     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "rel0" });
     try tokens.append(.{ .variant = V.LEFT_BRACE });
 
-    const ty = PtrLOC.apply(RelationFlat);
+    const ty = RelationFlat;
     const actual = parseLeaky(allocator, ty, tokens.items);
     const expected = ParseResult(ty){
         .failure = .{
@@ -463,7 +437,7 @@ test "success" {
         },
     });
 
-    const ty = PtrLOC.apply(RelationFlat);
+    const ty = RelationFlat;
     const expected: ParseResult(ty) = .{
         .success = .{
             .loc_value = .{
