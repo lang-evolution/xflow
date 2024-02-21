@@ -6,6 +6,8 @@ const Location = @import("./Location.zig");
 const PtrLOC = @import("./PtrLOC.zig");
 const Type = std.builtin.Type;
 const LOC = Location.LOC;
+const shallow_loc = @import("./shallow_loc.zig");
+const SL = shallow_loc.SL;
 
 allocator: std.mem.Allocator,
 tokens: []const Token,
@@ -214,10 +216,10 @@ const RelationUnion = struct {
     attributes: AttributeUnion,
 };
 
-const AttributeGG = LOC(struct {
-    name: LOC(Terminal(V.IDENTIFIER)),
-    _0: LOC(Terminal(V.COLON)),
-    ty: LOC(Terminal(V.IDENTIFIER)),
+const AttributeGG = SL(struct {
+    name: Terminal(V.IDENTIFIER),
+    _0: Terminal(V.COLON),
+    ty: Terminal(V.IDENTIFIER),
 });
 
 const AttributeUnionGG = LOC(union(enum) {
