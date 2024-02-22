@@ -20,11 +20,9 @@
             .hash = "1220a4d21e5b238bae25d9cffacca2dbb4b831b5567a6fa235c095ef951449f9a302",
         },
         .pretty = .{
-            .url = "https://github.com/xftimfayz/pretty/tarball/build-zig-zon",
-            // TODO get correct hash
-            .hash = "1220a4d21e5b238bae25d9cffacca2dbb4b831b5567a6fa235c095ef951449f9a302",
+            .url = "https://api.github.com/repos/timfayz/pretty/tarball/main",
+            .hash = "1220332319a9a6eebd15e1f865d635594ef3c4bf35ac04a2a63a3661181472ea9543",
         },
-    
     },
     .paths = .{
         // This makes *all* files, recursively, included in this package. It is generally

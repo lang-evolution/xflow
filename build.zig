@@ -103,4 +103,7 @@ pub fn build(b: *std.Build) void {
 fn addDependencies(b: *std.Build, step: *std.Build.Step.Compile, opts: anytype) void {
     const mecha = b.dependency("mecha", opts);
     step.root_module.addImport("mecha", mecha.module("mecha"));
+
+    const pretty = b.dependency("pretty", opts);
+    step.root_module.addImport("pretty", pretty.module("pretty"));
 }
