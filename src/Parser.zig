@@ -58,14 +58,18 @@ pub fn Optional(T: anytype) type {
 fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
     switch (@typeInfo(G)) {
         .Pointer => |pointer| {
-            switch (self.parseInner(pointer.child)) {
-                .success => |result| {
-                    const copy = self.allocator.dupe(@TypeOf(result), &.{result}) catch unreachable;
-                    return .{ .success = &copy[0] };
-                },
-                .failure => |failure| {
-                    return .{ .failure = failure };
-                },
+            if (pointer.size == .One) {
+                switch (self.parseInner(pointer.child)) {
+                    .success => |result| {
+                        const copy = self.allocator.dupe(@TypeOf(result), &.{result}) catch unreachable;
+                        return .{ .success = &copy[0] };
+                    },
+                    .failure => |failure| {
+                        return .{ .failure = failure };
+                    },
+                }
+            } else {
+                @compileError("Slice pointers are not supported - use the union separator pattern instead");
             }
         },
         else => {},
@@ -129,40 +133,40 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
                 return .{ .success = result };
             },
             .Pointer => |pointer| {
-                const C = pointer.child;
                 if (pointer.size == .One) {
                     @compileError("Reference Pointers should not exist at this stage. Look above for pointer handling code.");
                 } else {
-                    var results = std.ArrayList(C).init(self.allocator);
+                    @compileError("Slice pointers are not supported - use the union separator pattern instead");
+                    // var results = std.ArrayList(C).init(self.allocator);
 
-                    var first_item_location: ?Location = null;
-                    var last_item_location: ?Location = null;
+                    // var first_item_location: ?Location = null;
+                    // var last_item_location: ?Location = null;
 
-                    while (true) {
-                        const prev_offset = self.token_offset;
-                        switch (self.parseInner(C)) {
-                            .success => |result| {
-                                if (first_item_location) |_| {} else {
-                                    first_item_location = result.location;
-                                }
-                                last_item_location = result.location;
+                    // while (true) {
+                    //     const prev_offset = self.token_offset;
+                    //     switch (self.parseInner(C)) {
+                    //         .success => |result| {
+                    //             if (first_item_location) |_| {} else {
+                    //                 first_item_location = result.location;
+                    //             }
+                    //             last_item_location = result.location;
 
-                                _ = results.append(result) catch null;
-                            },
-                            .failure => |failure| {
-                                _ = failure;
-                                self.token_offset = prev_offset;
-                                break;
-                            },
-                        }
-                    }
+                    //             _ = results.append(result) catch null;
+                    //         },
+                    //         .failure => |failure| {
+                    //             _ = failure;
+                    //             self.token_offset = prev_offset;
+                    //             break;
+                    //         },
+                    //     }
+                    // }
 
-                    var result_location = Location.zero;
-                    if (first_item_location) |inner_first_item_location| {
-                        result_location = Location.range(inner_first_item_location, last_item_location.?);
-                    }
+                    // var result_location = Location.zero;
+                    // if (first_item_location) |inner_first_item_location| {
+                    //     result_location = Location.range(inner_first_item_location, last_item_location.?);
+                    // }
 
-                    return .{ .success = .{ .loc_value = results.items, .location = result_location } };
+                    // return .{ .success = .{ .loc_value = results.items, .location = result_location } };
                 }
             },
             .Union => |un| {
@@ -295,57 +299,6 @@ test "union_struct" {
     // _ = actual;
     // _ = expected;
 
-    try testing.expectEqualDeep(expected, actual);
-}
-
-const AttributeSlice = LOC(struct {
-    name: Terminal(V.IDENTIFIER),
-});
-
-const RelationSlice = LOC(struct {
-    name: Terminal(V.IDENTIFIER),
-    _0: Terminal(V.LEFT_BRACE),
-    attributes: LOC([]const AttributeSlice),
-});
-
-test "nested struct" {
-    var arena = std.heap.ArenaAllocator.init(testing.allocator);
-    const allocator = arena.allocator();
-    defer arena.deinit();
-
-    var tokens = std.ArrayList(Token).init(allocator);
-
-    // Relation
-    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "rel0" });
-    try tokens.append(.{ .variant = V.LEFT_BRACE });
-
-    // Attributes
-    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr0" });
-    try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1" });
-
-    const attribute0 = .{
-        .loc_value = .{
-            .name = .{ .loc_value = .{ .term_value = "attr0" } },
-        },
-    };
-
-    const attribute1 = .{
-        .loc_value = .{
-            .name = .{ .loc_value = .{ .term_value = "attr1" } },
-        },
-    };
-
-    const ty = RelationSlice;
-    const actual = parseLeaky(allocator, ty, tokens.items);
-    const expected = ParseResult(ty){
-        .success = .{
-            .loc_value = .{
-                .name = .{ .loc_value = .{ .term_value = "rel0" } },
-                ._0 = .{ .loc_value = .{} },
-                .attributes = .{ .loc_value = &.{ attribute0, attribute1 } },
-            },
-        },
-    };
     try testing.expectEqualDeep(expected, actual);
 }
 

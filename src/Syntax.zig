@@ -15,10 +15,19 @@ pub const HeadAttribute = LOC(struct {
     ty: Terminal(V.IDENTIFIER),
 });
 
+pub const HeadAttributes = LOC(union(enum) {
+    continuation: LOC(struct {
+        start: HeadAttribute,
+        _0: Terminal(V.COMMA),
+        continued: *const HeadAttributes,
+    }),
+    base: HeadAttribute,
+});
+
 pub const HeadClause = LOC(struct {
     name: Terminal(V.IDENTIFIER),
     _0: Terminal(V.LEFT_BRACE),
-    attributes: LOC([]const HeadAttribute),
+    attributes: HeadAttributes,
     _1: Terminal(V.RIGHT_BRACE),
 });
 
@@ -66,7 +75,7 @@ test "Empty Rule" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    const rule_src = "Asdf() :- B(@a: b, c: d), D(a: g).";
+    const rule_src = "Asdf(a: g) :- B(@a: b, c: d), D(a: g).";
     
 
     const tokens = Scanner.init(alloc, rule_src).tokens;
