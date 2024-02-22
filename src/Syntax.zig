@@ -75,8 +75,7 @@ test "Empty Rule" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    const rule_src = "Asdf(a: g) :- B(@a: b, c: d), D(a: g).";
-    
+    const rule_src = "Asdf(a: b) :- B(@a: b, c: d), D().";
 
     const tokens = Scanner.init(alloc, rule_src).tokens;
     const parsed = Parser.parseLeaky(alloc, Rule, tokens.items);

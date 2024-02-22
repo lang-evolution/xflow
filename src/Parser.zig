@@ -13,13 +13,13 @@ depth: usize = 0,
 const Parser = @This();
 
 pub const Failure = struct {
-    expected: []const V,
+    expected: V,
     found: ?Token,
 };
 
 pub fn ParseResult(comptime T: type) type {
     return union(enum) {
-        success: T,
+        success: struct { result: T, prev_failures: std.ArrayList(Failure) },
         failure: Failure,
     };
 }
@@ -55,6 +55,27 @@ pub fn Optional(T: anytype) type {
     });
 }
 
+// fn mergeFailures(alloc: std.mem.Allocator, failure0: Failure, failure1: Failure) Failure {
+//     var hash_map = std.AutoHashMap(V, void).init(alloc);
+//     for (failure0.expected) |variant| {
+//         _ = hash_map.put(variant, {}) catch null;
+//     }
+//     for (failure1.expected) |variant| {
+//         _ = hash_map.put(variant, {}) catch null;
+//     }
+//     var new_expected = (alloc.alloc(V, hash_map.count()) catch null).?;
+//     var iter = hash_map.keyIterator();
+//     var key_index: usize = 0;
+//     while (iter.next()) |key| {
+//         new_expected[key_index] = key.*;
+//         key_index += 1;
+//     }
+
+//     std.debug.print("\n{any} {} {any} {any}", .{ new_expected, hash_map.count(), failure0.expected, failure1.expected });
+
+//     return .{ .expected = new_expected, .found = failure0.found };
+// }
+
 fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
     switch (@typeInfo(G)) {
         .Pointer => |pointer| {
@@ -83,16 +104,19 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
                 self.token_offset += 1;
                 return .{
                     .success = .{
-                        .loc_value = .{
-                            .term_value = token.lexeme,
+                        .result = .{
+                            .loc_value = .{
+                                .term_value = token.lexeme,
+                            },
+                            .location = token.location,
                         },
-                        .location = token.location,
+                        .prev_failures = std.ArrayList(Failure).init(self.allocator),
                     },
                 };
             } else {
                 return .{
                     .failure = .{
-                        .expected = &.{default_value},
+                        .expected = default_value,
                         .found = token,
                     },
                 };
@@ -100,7 +124,7 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
         } else {
             return .{
                 .failure = .{
-                    .expected = &.{default_value},
+                    .expected = default_value,
                     .found = null,
                 },
             };
@@ -110,9 +134,12 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
             .Struct => |str| {
                 var result: G = .{ .loc_value = undefined, .location = Location.zero };
                 var first_field_location: ?Location = null;
+                var prev_failures = std.ArrayList(Failure).init(self.allocator);
                 inline for (str.fields, 0..) |field, field_index| {
                     switch (self.parseInner(field.type)) {
-                        .success => |field_loc| {
+                        .success => |success| {
+                            const field_loc = success.result;
+                            _ = prev_failures.appendSlice(success.prev_failures.items) catch null;
                             @field(result.loc_value, field.name) = field_loc;
 
                             if (field_index == 0) {
@@ -130,7 +157,7 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
                     }
                 }
 
-                return .{ .success = result };
+                return .{ .success = .{ .result = result, .prev_failures = prev_failures } };
             },
             .Pointer => |pointer| {
                 if (pointer.size == .One) {
@@ -174,15 +201,25 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
 
                 inline for (un.fields) |field| {
                     const prev_offset = self.token_offset;
+                    var prev_failures = std.ArrayList(Failure).init(self.allocator);
                     switch (self.parseInner(field.type)) {
                         .success => |result| {
                             const result_type = ParseResult(G);
                             const result_union_loc = @typeInfo(result_type).Union.fields[0].type;
                             const result_union = @typeInfo(result_union_loc).Struct.fields[0].type;
-                            return .{ .success = .{ .loc_value = @unionInit(result_union, field.name, result) } };
+                            return .{ .success = .{
+                                .result = .{ .loc_value = @unionInit(result_union, field.name, result) },
+                                .prev_failures = prev_failures,
+                            } };
                         },
                         .failure => |failure| {
+                            // if (last_failure) |inner_last_failure| {
+                            //     last_failure = mergeFailures(self.allocator, failure, inner_last_failure);
+                            //     std.debug.print("\n{}\n", .{inner_last_failure});
+                            // } else {
                             last_failure = failure;
+                            // }
+                            _ = prev_failures.append(failure) catch null;
                             self.token_offset = prev_offset;
                         },
                     }
@@ -288,13 +325,13 @@ test "union_struct" {
     const ty = RelationUnion;
     const actual = parseLeaky(allocator, ty, tokens.items);
     const expected: ParseResult(ty) = .{
-        .success = .{
+        .success = .{ .result = .{
             .loc_value = .{
                 .name = .{ .loc_value = .{ .term_value = "rel0" } },
                 ._0 = .{ .loc_value = .{} },
                 .attributes = attribute0,
             },
-        },
+        }, .prev_failures = std.ArrayList(Failure).init(allocator) },
     };
     // _ = actual;
     // _ = expected;
@@ -324,7 +361,7 @@ test "encountered wrong token" {
     const actual = parseLeaky(allocator, ty, tokens.items);
     const expected = ParseResult(ty){
         .failure = .{
-            .expected = &.{V.EOF},
+            .expected = V.EOF,
             .found = tokens.items[2],
         },
     };
@@ -346,7 +383,7 @@ test "ran out of tokens" {
     const actual = parseLeaky(allocator, ty, tokens.items);
     const expected = ParseResult(ty){
         .failure = .{
-            .expected = &.{V.EOF},
+            .expected = V.EOF,
             .found = null,
         },
     };
@@ -399,7 +436,7 @@ test "success" {
 
     const ty = RelationFlat;
     const expected: ParseResult(ty) = .{
-        .success = .{
+        .success = .{ .result = .{
             .loc_value = .{
                 .name = .{
                     .loc_value = .{ .term_value = "rel0" },
@@ -422,7 +459,7 @@ test "success" {
                 .column_start = 0,
                 .column_end = 6,
             },
-        },
+        }, .prev_failures = std.ArrayList(Failure).init(allocator) },
     };
 
     const actual = parseLeaky(allocator, ty, tokens.items);
