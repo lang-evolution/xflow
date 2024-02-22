@@ -48,9 +48,9 @@ pub fn getTerminalVariant(comptime T: type) ?V {
     return null;
 }
 
-pub fn Optional(inner: anytype) type {
+pub fn Optional(T: anytype) type {
     return LOC(union(enum) {
-        some: inner,
+        some: T,
         none: LOC(struct {}),
     });
 }
