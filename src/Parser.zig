@@ -48,6 +48,13 @@ pub fn getTerminalVariant(comptime T: type) ?V {
     return null;
 }
 
+pub fn Optional(inner: anytype) type {
+    return LOC(union(enum) {
+        some: inner,
+        none: LOC(struct {}),
+    });
+}
+
 fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
     switch (@typeInfo(G)) {
         .Pointer => |pointer| {

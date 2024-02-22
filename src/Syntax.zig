@@ -22,6 +22,7 @@ pub const Head = LOC(struct {
 });
 
 pub const Rule = LOC(struct {
+    at: Parser.Optional(Terminal(V.AT)),
     head: Head,
     _0: Terminal(V.DOT),
 });
@@ -31,7 +32,7 @@ test "Empty Rule" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    const rule_src = "Asdf().";
+    const rule_src = "@Asdf().";
 
     const tokens = Scanner.init(alloc, rule_src).tokens;
     const parsed = Parser.parseLeaky(alloc, Rule, tokens.items);
