@@ -318,6 +318,12 @@ test "union_struct" {
             },
         },
     };
+    
+    var failures = std.ArrayList(Failure).init(allocator);
+    try failures.append(.{
+        .expected = V.COMMA,
+        .found = null,
+    });
 
     // _ = attribute0;
 
@@ -331,13 +337,14 @@ test "union_struct" {
                 ._0 = .{ .loc_value = .{} },
                 .attributes = attribute0,
             },
-        }, .prev_failures = std.ArrayList(Failure).init(allocator) },
+        }, .prev_failures = failures },
     };
     // _ = actual;
-    _ = expected;
+    // _ = expected;
     try pretty.print(allocator, actual, .{});
+    try pretty.print(allocator, tokens.items[5], .{});
 
-    // try testing.expectEqualDeep(expected, actual);
+    try testing.expectEqualDeep(expected, actual);
 }
 
 const RelationFlat = LOC(struct {
