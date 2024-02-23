@@ -81,9 +81,10 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
         .Pointer => |pointer| {
             if (pointer.size == .One) {
                 switch (self.parseInner(pointer.child)) {
-                    .success => |result| {
+                    .success => |success| {
+                        const result = success.result;
                         const copy = self.allocator.dupe(@TypeOf(result), &.{result}) catch unreachable;
-                        return .{ .success = &copy[0] };
+                        return .{ .success = .{ .result = &copy[0], .prev_failures = success.prev_failures } };
                     },
                     .failure => |failure| {
                         return .{ .failure = failure };
@@ -203,12 +204,15 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
                     const prev_offset = self.token_offset;
                     var prev_failures = std.ArrayList(Failure).init(self.allocator);
                     switch (self.parseInner(field.type)) {
-                        .success => |result| {
+                        .success => |success| {
+                            _ = prev_failures.appendSlice(success.prev_failures.items) catch null;
+                            const result = success.result;
                             const result_type = ParseResult(G);
                             const result_union_loc = @typeInfo(result_type).Union.fields[0].type;
                             const result_union = @typeInfo(result_union_loc).Struct.fields[0].type;
+                            const result_result = @typeInfo(result_union).Struct.fields[0].type;
                             return .{ .success = .{
-                                .result = .{ .loc_value = @unionInit(result_union, field.name, result) },
+                                .result = .{ .loc_value = @unionInit(result_result, field.name, result) },
                                 .prev_failures = prev_failures,
                             } };
                         },
