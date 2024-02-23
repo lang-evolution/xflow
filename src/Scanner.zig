@@ -44,7 +44,7 @@ fn current_location(self: *Scanner) Location {
     };
 }
 
-fn append_token(self: *Scanner, variant: Token.Variant) void {
+fn appendToken(self: *Scanner, variant: Token.Variant) void {
     _ = self.tokens.append(.{
         .variant = variant,
         .lexeme = null,
@@ -59,7 +59,7 @@ fn append_error(self: *Scanner, invalid_char: u8) void {
     }) catch null;
 }
 
-fn reached_end(self: *Scanner) bool {
+fn reachedEnd(self: *Scanner) bool {
     return self.offset >= self.input.len;
 }
 
@@ -68,7 +68,7 @@ fn reached_peek_end(self: *Scanner) bool {
 }
 
 fn advance_to_next_char(self: *Scanner) void {
-    const was_newline = !self.reached_end() and self.input[self.offset] == '\n';
+    const was_newline = !self.reachedEnd() and self.input[self.offset] == '\n';
 
     self.offset += 1;
     self.column += 1;
@@ -79,8 +79,8 @@ fn advance_to_next_char(self: *Scanner) void {
     }
 }
 
-fn match_next(self: *Scanner, char: u8) bool {
-    if (self.reached_end()) {
+fn matchNext(self: *Scanner, char: u8) bool {
+    if (self.reachedEnd()) {
         return false;
     } else if (self.input[self.offset + 1] == char) {
         self.advance_to_next_char();
@@ -116,22 +116,22 @@ fn identifier(self: *Scanner) void {
     }) catch null;
 }
 
-fn scan_token(self: *Scanner) void {
+fn scanToken(self: *Scanner) void {
     const c = self.input[self.offset];
 
     switch (c) {
-        '@' => self.append_token(Token.Variant.AT),
+        '@' => self.appendToken(Token.Variant.AT),
         ':' => {
-            if (self.match_next('-')) {
-                self.append_token(Token.Variant.CLAUSE_IMPLIES);
+            if (self.matchNext('-')) {
+                self.appendToken(Token.Variant.CLAUSE_IMPLIES);
             } else {
-                self.append_token(Token.Variant.COLON);
+                self.appendToken(Token.Variant.COLON);
             }
         },
-        '.' => self.append_token(Token.Variant.DOT),
-        '(' => self.append_token(Token.Variant.LEFT_BRACE),
-        ')' => self.append_token(Token.Variant.RIGHT_BRACE),
-        ',' => self.append_token(Token.Variant.COMMA),
+        '.' => self.appendToken(Token.Variant.DOT),
+        '(' => self.appendToken(Token.Variant.LEFT_BRACE),
+        ')' => self.appendToken(Token.Variant.RIGHT_BRACE),
+        ',' => self.appendToken(Token.Variant.COMMA),
         ' ', '\r', '\t', '\n' => {},
         else => {
             if (valid_identifier_first_char(c)) {
@@ -146,17 +146,17 @@ fn scan_token(self: *Scanner) void {
 }
 
 fn scan(self: *Scanner) void {
-    while (!self.reached_end()) {
+    while (!self.reachedEnd()) {
         self.offset_start = self.offset;
         self.column_start = self.column;
 
-        self.scan_token();
+        self.scanToken();
     }
 
     self.offset_start = self.offset;
     self.column_start = self.column;
 
-    self.append_token(Token.Variant.EOF);
+    self.appendToken(Token.Variant.EOF);
 }
 
 test "Correct Single Char Tokens" {
