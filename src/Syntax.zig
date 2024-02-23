@@ -80,5 +80,7 @@ test "Empty Rule" {
     const tokens = Scanner.init(alloc, rule_src).tokens;
     const parsed = Parser.parseLeaky(alloc, Rule, tokens.items);
 
+    // _ = parsed;
+
     try pretty.print(alloc, parsed, .{});
 }
