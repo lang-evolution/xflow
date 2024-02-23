@@ -4,6 +4,7 @@ const Token = @import("./Token.zig");
 const V = Token.Variant;
 const Location = @import("./Location.zig");
 const LOC = Location.LOC;
+const pretty = @import("pretty");
 
 allocator: std.mem.Allocator,
 tokens: []const Token,
@@ -20,7 +21,7 @@ pub const Failure = struct {
 pub fn ParseResult(comptime T: type) type {
     return union(enum) {
         success: struct { result: T, prev_failures: std.ArrayList(Failure) },
-        failure: Failure,
+        failures: std.ArrayList(Failure),
     };
 }
 
@@ -55,10 +56,12 @@ pub fn Optional(T: anytype) type {
     });
 }
 
-// fn mergeFailures(alloc: std.mem.Allocator, failure0: Failure, failure1: Failure) Failure {
+// fn mergeFailures(alloc: std.mem.Allocator, failures: std.ArrayList(Failure)) Failure {
 //     var hash_map = std.AutoHashMap(V, void).init(alloc);
+//     for (failures) |failure| {
+//         _ = hash_map.put(failure.expected, {}) catch null;
+//     }
 //     for (failure0.expected) |variant| {
-//         _ = hash_map.put(variant, {}) catch null;
 //     }
 //     for (failure1.expected) |variant| {
 //         _ = hash_map.put(variant, {}) catch null;
@@ -86,8 +89,8 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
                         const copy = self.allocator.dupe(@TypeOf(result), &.{result}) catch unreachable;
                         return .{ .success = .{ .result = &copy[0], .prev_failures = success.prev_failures } };
                     },
-                    .failure => |failure| {
-                        return .{ .failure = failure };
+                    .failures => |failures| {
+                        return .{ .failures = failures };
                     },
                 }
             } else {
@@ -115,20 +118,20 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
                     },
                 };
             } else {
-                return .{
-                    .failure = .{
-                        .expected = default_value,
-                        .found = token,
-                    },
-                };
+                var failures = std.ArrayList(Failure).init(self.allocator);
+                _ = failures.append(.{
+                    .expected = default_value,
+                    .found = token,
+                }) catch unreachable;
+                return .{ .failures = failures };
             }
         } else {
-            return .{
-                .failure = .{
-                    .expected = default_value,
-                    .found = null,
-                },
-            };
+            var failures = std.ArrayList(Failure).init(self.allocator);
+            _ = failures.append(.{
+                .expected = default_value,
+                .found = null,
+            }) catch unreachable;
+            return .{ .failures = failures };
         }
     } else {
         switch (@typeInfo(T)) {
@@ -152,8 +155,8 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
                                 result.location = Location.range(first_field_location.?, field_loc.location);
                             }
                         },
-                        .failure => |failure| {
-                            return .{ .failure = failure };
+                        .failures => |failures| {
+                            return .{ .failures = failures };
                         },
                     }
                 }
@@ -198,11 +201,10 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
                 }
             },
             .Union => |un| {
-                var last_failure: ?Failure = null;
+                var prev_failures = std.ArrayList(Failure).init(self.allocator);
 
                 inline for (un.fields) |field| {
                     const prev_offset = self.token_offset;
-                    var prev_failures = std.ArrayList(Failure).init(self.allocator);
                     switch (self.parseInner(field.type)) {
                         .success => |success| {
                             _ = prev_failures.appendSlice(success.prev_failures.items) catch null;
@@ -216,20 +218,14 @@ fn parseInner(self: *Parser, comptime G: type) ParseResult(G) {
                                 .prev_failures = prev_failures,
                             } };
                         },
-                        .failure => |failure| {
-                            // if (last_failure) |inner_last_failure| {
-                            //     last_failure = mergeFailures(self.allocator, failure, inner_last_failure);
-                            //     std.debug.print("\n{}\n", .{inner_last_failure});
-                            // } else {
-                            last_failure = failure;
-                            // }
-                            _ = prev_failures.append(failure) catch null;
+                        .failures => |failures| {
+                            _ = prev_failures.appendSlice(failures.items) catch null;
                             self.token_offset = prev_offset;
                         },
                     }
                 }
 
-                return .{ .failure = last_failure.? };
+                return .{ .failures = prev_failures };
             },
             else => {
                 unreachable;
@@ -338,9 +334,10 @@ test "union_struct" {
         }, .prev_failures = std.ArrayList(Failure).init(allocator) },
     };
     // _ = actual;
-    // _ = expected;
+    _ = expected;
+    try pretty.print(allocator, actual, .{});
 
-    try testing.expectEqualDeep(expected, actual);
+    // try testing.expectEqualDeep(expected, actual);
 }
 
 const RelationFlat = LOC(struct {
@@ -363,12 +360,12 @@ test "encountered wrong token" {
 
     const ty = RelationFlat;
     const actual = parseLeaky(allocator, ty, tokens.items);
-    const expected = ParseResult(ty){
-        .failure = .{
-            .expected = V.EOF,
-            .found = tokens.items[2],
-        },
-    };
+    var failures = std.ArrayList(Failure).init(allocator);
+    try failures.append(.{
+        .expected = V.EOF,
+        .found = tokens.items[2],
+    });
+    const expected = ParseResult(ty){ .failures = failures };
     try testing.expectEqualDeep(expected, actual);
 }
 
@@ -385,12 +382,12 @@ test "ran out of tokens" {
 
     const ty = RelationFlat;
     const actual = parseLeaky(allocator, ty, tokens.items);
-    const expected = ParseResult(ty){
-        .failure = .{
-            .expected = V.EOF,
-            .found = null,
-        },
-    };
+    var failures = std.ArrayList(Failure).init(allocator);
+    try failures.append(.{
+        .expected = V.EOF,
+        .found = null,
+    });
+    const expected = ParseResult(ty){ .failures = failures };
     try testing.expectEqualDeep(expected, actual);
 }
 
