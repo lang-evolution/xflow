@@ -132,6 +132,9 @@ fn scanToken(self: *Scanner) void {
         '(' => self.appendToken(Token.Variant.LEFT_BRACE),
         ')' => self.appendToken(Token.Variant.RIGHT_BRACE),
         ',' => self.appendToken(Token.Variant.COMMA),
+        '<' => self.appendToken(Token.Variant.LESS_THAN),
+        '>' => self.appendToken(Token.Variant.GREATER_THAN),
+        '/' => self.appendToken(Token.Variant.FORWARD_SLASH),
         ' ', '\r', '\t', '\n' => {},
         else => {
             if (validIdentifierFirstChar(c)) {

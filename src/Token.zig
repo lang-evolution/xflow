@@ -10,6 +10,9 @@ pub const Variant = enum {
     IDENTIFIER,
     LEFT_BRACE,
     RIGHT_BRACE,
+    LESS_THAN,
+    GREATER_THAN,
+    FORWARD_SLASH,
 };
 
 fn stringify(variant: Variant) []const u8 {
@@ -23,6 +26,9 @@ fn stringify(variant: Variant) []const u8 {
         .IDENTIFIER => "identifier",
         .LEFT_BRACE => "(",
         .RIGHT_BRACE => ")",
+        .LESS_THAN => "<",
+        .GREATER_THAN => ">",
+        .FORWARD_SLASH => "/",
     };
 }
 
