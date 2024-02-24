@@ -70,7 +70,7 @@ pub const Rule = LOC(struct {
     _1: Terminal(V.DOT),
 });
 
-test "Empty Rule" {
+test "Empty Clause Error" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     const alloc = arena.allocator();
     defer arena.deinit();
@@ -78,9 +78,31 @@ test "Empty Rule" {
     const rule_src = "Asdf(a: b) :- B(@a: b, c: d), D().";
 
     const tokens = Scanner.init(alloc, rule_src).tokens;
-    const parsed = Parser.parseLeaky(alloc, Rule, tokens.items);
+    const actual = Parser.parseLeaky(alloc, Rule, tokens.items);
 
-    _ = parsed;
+    var expected_tokens = std.ArrayList(V).init(alloc);
+    try expected_tokens.append(V.AT);
+    try expected_tokens.append(V.IDENTIFIER);
 
-    // try pretty.print(alloc, parsed, .{});
+    const expected : Parser.ParseResult(Rule) = .{
+        .failure_options = .{
+            .expected = expected_tokens,
+            .found = .{
+                .variant = V.RIGHT_BRACE,
+                .lexeme = null,
+                .location = .{
+                    .offset_start = 32,
+                    .offset_end = 33,
+                    .line_start = 0,
+                    .line_end = 0,
+                    .column_start = 32,
+                    .column_end = 33,
+                },
+            },
+        },
+    };
+
+    // try pretty.print(alloc, actual, .{});
+
+    try testing.expectEqualDeep(expected, actual);
 }
