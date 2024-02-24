@@ -116,6 +116,22 @@ fn identifier(self: *Scanner) void {
     }) catch null;
 }
 
+fn quotedText(self: *Scanner, quote_char: u8) void {
+    while (!self.reachedPeekEnd() and self.input[self.offset + 1] != quote_char) {
+        self.advanceToNextChar();
+    }
+
+    if (!self.reachedPeekEnd()) {
+        self.advanceToNextChar();
+    }
+
+    _ = self.tokens.append(.{
+        .variant = Token.Variant.QUOTED_TEXT,
+        .lexeme = self.input[self.offset_start + 1..self.offset],
+        .location = self.currentLocation(),
+    }) catch null;
+}
+
 fn scanToken(self: *Scanner) void {
     const c = self.input[self.offset];
 
@@ -135,6 +151,8 @@ fn scanToken(self: *Scanner) void {
         '<' => self.appendToken(Token.Variant.LESS_THAN),
         '>' => self.appendToken(Token.Variant.GREATER_THAN),
         '/' => self.appendToken(Token.Variant.FORWARD_SLASH),
+        '"' => self.quotedText('"'),
+        '\'' => self.quotedText('\''),
         ' ', '\r', '\t', '\n' => {},
         else => {
             if (validIdentifierFirstChar(c)) {
@@ -317,4 +335,39 @@ test "Identifier of only a single char" {
     });
 
     try testing.expectEqualDeep(expected, Scanner.init(alloc, "V").tokens);
+}
+
+
+test "Quoted text" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    var expected = std.ArrayList(Token).init(alloc);
+    try expected.append(.{
+        .variant = Token.Variant.QUOTED_TEXT,
+        .lexeme = "stuff",
+        .location = .{
+            .offset_start = 0,
+            .offset_end = 7,
+            .line_start = 0,
+            .line_end = 0,
+            .column_start = 0,
+            .column_end = 7,
+        },
+    });
+    try expected.append(.{
+        .variant = Token.Variant.EOF,
+        .lexeme = null,
+        .location = .{
+            .offset_start = 7,
+            .offset_end = 8,
+            .line_start = 0,
+            .line_end = 0,
+            .column_start = 7,
+            .column_end = 8,
+        },
+    });
+
+    try testing.expectEqualDeep(expected, Scanner.init(alloc, "\"stuff\"").tokens);
 }
