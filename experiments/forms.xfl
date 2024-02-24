@@ -75,11 +75,11 @@ AllComments(id, post_id, body) :- Comment(@id: Id, post_id: Id, body: String).
         <button type="submit">New Comment</button>
     </form>
 
-    <div .for="comment_form in CommentForm{ session, post_id }"/>
+    <div .for="comment_form in CommentForm{ session, post_id }">
         <form .save="comment_form as Comment">
             <input placeholder="Body" .save="CommentBody(session, post_id, _value)" />
         </form>
-        <form xfl-delete="comment_form">
+        <form .delete="comment_form">
             <button type="submit">Remove</button>
         </form>
     </div>
