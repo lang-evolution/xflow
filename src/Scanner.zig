@@ -33,7 +33,7 @@ pub fn init(alloc: std.mem.Allocator, input: []const u8) Scanner {
     return scanner;
 }
 
-fn current_location(self: *Scanner) Location {
+fn currentLocation(self: *Scanner) Location {
     return .{
         .offset_start = self.offset_start,
         .offset_end = self.offset + 1,
@@ -48,14 +48,14 @@ fn appendToken(self: *Scanner, variant: Token.Variant) void {
     _ = self.tokens.append(.{
         .variant = variant,
         .lexeme = null,
-        .location = self.current_location(),
+        .location = self.currentLocation(),
     }) catch null;
 }
 
-fn append_error(self: *Scanner, invalid_char: u8) void {
+fn appendError(self: *Scanner, invalid_char: u8) void {
     _ = self.lexical_errors.append(.{
         .invalid_char = invalid_char,
-        .location = self.current_location(),
+        .location = self.currentLocation(),
     }) catch null;
 }
 
@@ -63,11 +63,11 @@ fn reachedEnd(self: *Scanner) bool {
     return self.offset >= self.input.len;
 }
 
-fn reached_peek_end(self: *Scanner) bool {
+fn reachedPeekEnd(self: *Scanner) bool {
     return self.offset + 1 >= self.input.len;
 }
 
-fn advance_to_next_char(self: *Scanner) void {
+fn advanceToNextChar(self: *Scanner) void {
     const was_newline = !self.reachedEnd() and self.input[self.offset] == '\n';
 
     self.offset += 1;
@@ -83,21 +83,21 @@ fn matchNext(self: *Scanner, char: u8) bool {
     if (self.reachedEnd()) {
         return false;
     } else if (self.input[self.offset + 1] == char) {
-        self.advance_to_next_char();
+        self.advanceToNextChar();
         return true;
     } else {
         return false;
     }
 }
 
-pub fn valid_identifier_first_char(c: u8) bool {
+pub fn validIdentifierFirstChar(c: u8) bool {
     return switch (c) {
         '_', 'A'...'Z', 'a'...'z' => true,
         else => false,
     };
 }
 
-pub fn valid_identifier_tail_char(c: u8) bool {
+pub fn validIdentifierTailChar(c: u8) bool {
     return switch (c) {
         '_', '0'...'9', 'A'...'Z', 'a'...'z' => true,
         else => false,
@@ -105,14 +105,14 @@ pub fn valid_identifier_tail_char(c: u8) bool {
 }
 
 fn identifier(self: *Scanner) void {
-    while (!self.reached_peek_end() and valid_identifier_tail_char(self.input[self.offset + 1])) {
-        self.advance_to_next_char();
+    while (!self.reachedPeekEnd() and validIdentifierTailChar(self.input[self.offset + 1])) {
+        self.advanceToNextChar();
     }
 
     _ = self.tokens.append(.{
         .variant = Token.Variant.IDENTIFIER,
         .lexeme = self.input[self.offset_start..self.offset + 1],
-        .location = self.current_location(),
+        .location = self.currentLocation(),
     }) catch null;
 }
 
@@ -134,15 +134,15 @@ fn scanToken(self: *Scanner) void {
         ',' => self.appendToken(Token.Variant.COMMA),
         ' ', '\r', '\t', '\n' => {},
         else => {
-            if (valid_identifier_first_char(c)) {
+            if (validIdentifierFirstChar(c)) {
                 self.identifier();
             } else {
-                self.append_error(c);
+                self.appendError(c);
             }
         },
     }
 
-    self.advance_to_next_char();
+    self.advanceToNextChar();
 }
 
 fn scan(self: *Scanner) void {
