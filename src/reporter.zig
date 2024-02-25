@@ -8,7 +8,7 @@ const Chameleon = @import("chameleon").Chameleon;
 pub fn reportOutput(alloc: std.mem.Allocator, comptime T: type, result: Parser.ParseResult(T), input: []const u8) ![]const u8 {
     comptime var cham = Chameleon.init(.Auto);
     return switch (result) {
-        .success_result => cham.green().bold().underline().fmt("No Errors!"),
+        .success_result => cham.bold().fmt("No Errors!"),
         .failure_options => |failure_options| {
             if (failure_options.found) |found| {
                 const location_error = try allocPrint(alloc, "<stdin_input>:{}:{}:", .{ found.location.line_start + 1, found.location.column_start + 1 });
