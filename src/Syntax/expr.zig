@@ -14,7 +14,12 @@ pub const Property = SepBy(V.DOT, Terminal(V.IDENTIFIER), struct { *const Proper
 
 pub const Values = SepBy(V.COMMA, Value, struct { *const Values });
 
-pub const Value = LOC(struct {
+pub const Value = LOC(union(enum) {
+    quote: Terminal(V.QUOTED_TEXT),
+    non_quote_value: NonQuoteValue,
+});
+
+pub const NonQuoteValue = LOC(struct {
     property: Property,
     call_w_braces: Optional(LOC(struct {
         _0: Terminal(V.LEFT_BRACE),
@@ -87,7 +92,7 @@ test "ForExpr" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    const rule_src = "comment_form in CommentForm{ session, post_id: get_id() }";
+    const rule_src = "comment_form in CommentForm{ session, post_id: get_id('') }";
 
     const tokens = Scanner.init(alloc, rule_src).tokens;
     const actual = Parser.parseLeaky(alloc, End(ForExpr), tokens.items);

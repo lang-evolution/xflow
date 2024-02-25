@@ -40,6 +40,6 @@ test "XFlow File" {
     // try pretty.print(alloc, scan.lexical_errors, .{});
     const actual = Parser.parseLeaky(alloc, XFlowFile, scan.tokens.items);
 
-    // _ = actual.success_result;
-    try pretty.print(alloc, actual, .{});
+    _ = actual.success_result;
+    // try pretty.print(alloc, actual, .{});
 }

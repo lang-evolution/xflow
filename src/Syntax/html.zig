@@ -24,7 +24,10 @@ pub fn MakeKeywordAttribute(keyword: V, expression_type: type) type {
 
 pub const KeywordAttribute = LOC(union(enum) {
     bind_attr: MakeKeywordAttribute(V.DOT_KEYWORD_BIND, Terminal(V.IDENTIFIER)),
+    delete_attr: MakeKeywordAttribute(V.DOT_KEYWORD_DELETE, expr.DeleteExpr),
+    init_attr: MakeKeywordAttribute(V.DOT_KEYWORD_INIT, expr.InitExpr),
     for_attr: MakeKeywordAttribute(V.DOT_KEYWORD_FOR, expr.ForExpr),
+    save_attr: MakeKeywordAttribute(V.DOT_KEYWORD_SAVE, expr.SaveExpr),
 });
 
 pub const BasicAttribute = LOC(struct {
@@ -40,12 +43,10 @@ pub const Attribute = LOC(union(enum) {
     basic: BasicAttribute,
 });
 
-pub const Attributes = SepBy(V.COMMA, Attribute, struct { *const Attributes });
-
 pub const ImmediateEl = LOC(struct {
     _0: Terminal(V.LESS_THAN),
     name: Terminal(V.IDENTIFIER),
-    attributes: Optional(Attributes),
+    attributes: Optional(LOC([]Attribute)),
     _1: Terminal(V.FORWARD_SLASH),
     _2: Terminal(V.GREATER_THAN),
 });
@@ -53,7 +54,7 @@ pub const ImmediateEl = LOC(struct {
 pub const DelayedEl = LOC(struct {
     _0: Terminal(V.LESS_THAN),
     name: Terminal(V.IDENTIFIER),
-    attributes: Optional(Attributes),
+    attributes: Optional(LOC([]Attribute)),
     _1: Terminal(V.GREATER_THAN),
 
     children: LOC([]*const HTML),
@@ -64,13 +65,7 @@ pub const DelayedEl = LOC(struct {
     _4: Terminal(V.GREATER_THAN),
 });
 
-pub const RefArg = LOC(struct {
-    name: Terminal(V.IDENTIFIER),
-    _0: Terminal(V.COLON),
-    value: expr.Value,
-});
-
-pub const RefArgs = SepBy(V.COMMA, RefArg, struct { *const RefArgs });
+pub const RefArgs = SepBy(V.COMMA, expr.Value, struct { *const RefArgs });
 
 pub const ImmediateRef = LOC(struct {
     _0: Terminal(V.LESS_THAN),
@@ -98,12 +93,21 @@ pub const DelayedRef = LOC(struct {
     _6: Terminal(V.GREATER_THAN),
 });
 
+pub const EmbeddedValue = LOC(struct {
+    _0: Terminal(V.LEFT_BRACKET),
+    value: expr.Value,
+    _1: Terminal(V.RIGHT_BRACKET),
+});
+
 pub const HTML = LOC(union(enum) {
     immediate_el: ImmediateEl,
     delayed_el: DelayedEl,
 
     immediate_ref: ImmediateRef,
     delayed_ref: DelayedRef,
+
+    embedded_value: EmbeddedValue,
+    quoted_text: Terminal(V.QUOTED_TEXT),
 });
 
 test "ImmediateEl" {
@@ -141,7 +145,7 @@ test "ImmediateRef" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    const rule_src = "<.Post(a: B)/>";
+    const rule_src = "<.Post(a)/>";
 
     const tokens = Scanner.init(alloc, rule_src).tokens;
     const actual = Parser.parseLeaky(alloc, HTML, tokens.items).success_result;
@@ -156,7 +160,7 @@ test "DelayedRef" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    const rule_src = "<.Post(a: a.B())><div/></.Post>";
+    const rule_src = "<.Post(a)><div/></.Post>";
 
     const tokens = Scanner.init(alloc, rule_src).tokens;
     const actual = Parser.parseLeaky(alloc, HTML, tokens.items);
