@@ -35,7 +35,7 @@ pub const Variant = enum {
     KEYWORD_IN,
 };
 
-fn stringify(variant: Variant) []const u8 {
+pub fn stringify(variant: Variant) []const u8 {
     return switch (variant) {
         .AT => "@",
         .CLAUSE_IMPLIES => ":-",
