@@ -158,6 +158,7 @@ fn scanToken(self: *Scanner) void {
                 self.appendToken(Token.Variant.TEMPLATE_DELIMITER);
             }
         },
+        '=' => self.appendToken(Token.Variant.EQUALS),
         ' ', '\r', '\t', '\n' => {},
         else => {
             if (validIdentifierFirstChar(c)) {

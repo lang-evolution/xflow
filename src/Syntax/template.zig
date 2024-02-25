@@ -8,6 +8,8 @@ const Optional = Parser.Optional;
 const Token = @import("../Token.zig");
 const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
+const html = @import("./html.zig");
+const HTML = html.HTML;
 
 pub const TemplateArg = LOC(struct {
     name: Terminal(V.IDENTIFIER),
@@ -30,6 +32,7 @@ pub const Template = LOC(struct {
     _1: Terminal(V.LEFT_BRACE),
     args: Optional(TemplateArgs),
     _2: Terminal(V.RIGHT_BRACE),
+    html: HTML,
     _3: Terminal(V.TEMPLATE_DELIMITER),
 });
 
@@ -39,10 +42,10 @@ test "Template with empty args" {
     defer arena.deinit();
 
     // const rule_src = "```Post(post: Post)\n```";
-    const rule_src = "```Post()\n```";
+    const rule_src = "```Post()\n<div/>```";
 
     const tokens = Scanner.init(alloc, rule_src).tokens;
-    const actual = Parser.parseLeaky(alloc, Template, tokens.items);
+    const actual = Parser.parseLeaky(alloc, Template, tokens.items).success_result;
 
     _ = actual;
 
@@ -55,10 +58,10 @@ test "Template with args" {
     defer arena.deinit();
 
     // const rule_src = "```Post(post: Post)\n```";
-    const rule_src = "```Post(a: b, c: d)\n```";
+    const rule_src = "```Post(a: b, c: d)\n<div/>```";
 
     const tokens = Scanner.init(alloc, rule_src).tokens;
-    const actual = Parser.parseLeaky(alloc, Template, tokens.items);
+    const actual = Parser.parseLeaky(alloc, Template, tokens.items).success_result;
 
     _ = actual;
 

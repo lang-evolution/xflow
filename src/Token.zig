@@ -16,6 +16,7 @@ pub const Variant = enum {
     DOUBLE_QUOTE,
     SINGLE_QUOTE,
     TEMPLATE_DELIMITER,
+    EQUALS,
 };
 
 fn stringify(variant: Variant) []const u8 {
@@ -35,6 +36,7 @@ fn stringify(variant: Variant) []const u8 {
         .DOUBLE_QUOTE => "\"",
         .SINGLE_QUOTE => "'",
         .TEMPLATE_DELIMITER => "```",
+        .EQUALS => "=",
     };
 }
 

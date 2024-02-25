@@ -10,6 +10,7 @@ const V = Token.Variant;
 const Scanner = @import("./Scanner.zig");
 const rule = @import("./Syntax/rule.zig");
 const template = @import("./Syntax/template.zig");
+const html = @import("./Syntax/html.zig");
 pub const Rule = rule.Rule;
 pub const Template = template.Template;
 
