@@ -70,11 +70,26 @@ pub const DelayedEl = LOC(struct {
     _4: Terminal(V.GREATER_THAN),
 });
 
+pub const RefArg = LOC(struct {
+    name: Terminal(V.IDENTIFIER),
+    _0: Terminal(V.COLON),
+    value: expr.Value,
+});
+
+pub const RefArgs = LOC(union(enum) {
+    continuation: LOC(struct {
+        start: RefArg,
+        _0: Terminal(V.COMMA),
+        continued: *const RefArgs,
+    }),
+    base: RefArg,
+});
+
 pub const ImmediateRef = LOC(struct {
     _0: Terminal(V.LESS_THAN),
     ref: Terminal(V.TEMPLATE_REF),
     _1: Terminal(V.LEFT_BRACE),
-    args: Optional(template.TemplateArgs),
+    args: Optional(RefArgs),
     _2: Terminal(V.RIGHT_BRACE),
     _3: Terminal(V.FORWARD_SLASH),
     _4: Terminal(V.GREATER_THAN),
@@ -84,7 +99,7 @@ pub const DelayedRef = LOC(struct {
     _0: Terminal(V.LESS_THAN),
     ref: Terminal(V.TEMPLATE_REF),
     _1: Terminal(V.LEFT_BRACE),
-    args: Optional(template.TemplateArgs),
+    args: Optional(RefArgs),
     _2: Terminal(V.RIGHT_BRACE),
     _3: Terminal(V.GREATER_THAN),
 
@@ -154,12 +169,12 @@ test "DelayedRef" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    const rule_src = "<.Post(a: B)><div/></.Post>";
+    const rule_src = "<.Post(a: a.B())><div/></.Post>";
 
     const tokens = Scanner.init(alloc, rule_src).tokens;
-    const actual = Parser.parseLeaky(alloc, HTML, tokens.items).success_result;
+    const actual = Parser.parseLeaky(alloc, HTML, tokens.items);
 
-    _ = actual;
+    _ = actual.success_result;
 
     // try pretty.print(alloc, actual, .{});
 }

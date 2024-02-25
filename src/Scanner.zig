@@ -178,6 +178,11 @@ fn templateRef(self: *Scanner) bool {
         return false;
     }
 
+    // We are in the middle of a something.Caps() value
+    if (self.offset > 0 and validIdentifierTailChar(self.input[self.offset - 1])) {
+        return false;
+    }
+
     switch (self.input[self.offset + 1]) {
         'A'...'Z' => {},
         else => {
