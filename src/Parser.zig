@@ -121,7 +121,7 @@ fn parseInner(self: *Parser, comptime G: type) InnerParseResult(G) {
                     },
                 }
             } else {
-                @compileError("Slice pointers are not supported - use the union separator pattern instead");
+                @compileError("Slice pointers are not supported at this stage");
             }
         },
         else => {},
