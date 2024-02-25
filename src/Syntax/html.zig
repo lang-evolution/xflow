@@ -8,6 +8,7 @@ const Optional = Parser.Optional;
 const Token = @import("../Token.zig");
 const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
+const template = @import("./template.zig");
 
 pub fn MakeKeywordAttribute(keyword: V, expression_type: anytype) type {
     return LOC(struct {
@@ -27,7 +28,7 @@ pub const BasicAttribute = LOC(struct {
     name: Terminal(V.IDENTIFIER),
     eq_value: Optional(LOC(struct {
         _0: Terminal(V.EQUALS),
-        value: Terminal(V.IDENTIFIER),
+        value: Terminal(V.QUOTED_TEXT),
     })),
 });
 
@@ -45,24 +46,17 @@ pub const Attributes = LOC(union(enum) {
     base: Attribute,
 });
 
-pub const ImmediatelyClosingEl = LOC(struct {
+pub const ImmediateEl = LOC(struct {
     _0: Terminal(V.LESS_THAN),
-    dot: Optional(Terminal(V.DOT)),
     name: Terminal(V.IDENTIFIER),
     attributes: Optional(Attributes),
     _1: Terminal(V.FORWARD_SLASH),
     _2: Terminal(V.GREATER_THAN),
 });
 
-pub const Tag = LOC(union(enum) {
-    template_ref: Terminal(V.TEMPLATE_REF),
-    builtin: Terminal(V.IDENTIFIER),
-});
-
-pub const DelayedClosingEl = LOC(struct {
+pub const DelayedEl = LOC(struct {
     _0: Terminal(V.LESS_THAN),
-    dot: Optional(Terminal(V.DOT)),
-    name: Tag,
+    name: Terminal(V.IDENTIFIER),
     attributes: Optional(Attributes),
     _1: Terminal(V.GREATER_THAN),
 
@@ -70,23 +64,50 @@ pub const DelayedClosingEl = LOC(struct {
 
     _2: Terminal(V.LESS_THAN),
     _3: Terminal(V.FORWARD_SLASH),
-    dot2: Optional(Terminal(V.DOT)),
-    name2: Tag,
+    name_close: Terminal(V.IDENTIFIER),
     _4: Terminal(V.GREATER_THAN),
 });
 
-pub const HTML = LOC(union(enum) {
-    immediately_closing: ImmediatelyClosingEl,
-    delayed_closing: DelayedClosingEl,
+pub const ImmediateRef = LOC(struct {
+    _0: Terminal(V.LESS_THAN),
+    ref: Terminal(V.TEMPLATE_REF),
+    _1: Terminal(V.LEFT_BRACE),
+    args: Optional(template.TemplateArgs),
+    _2: Terminal(V.RIGHT_BRACE),
+    _3: Terminal(V.FORWARD_SLASH),
+    _4: Terminal(V.GREATER_THAN),
 });
 
-test "ImmediatelyClosingEl" {
+pub const DelayedRef = LOC(struct {
+    _0: Terminal(V.LESS_THAN),
+    ref: Terminal(V.TEMPLATE_REF),
+    _1: Terminal(V.LEFT_BRACE),
+    args: Optional(template.TemplateArgs),
+    _2: Terminal(V.RIGHT_BRACE),
+    _3: Terminal(V.GREATER_THAN),
+
+    children: LOC([]*const HTML),
+
+    _4: Terminal(V.LESS_THAN),
+    _5: Terminal(V.FORWARD_SLASH),
+    ref_close: Terminal(V.TEMPLATE_REF),
+    _6: Terminal(V.GREATER_THAN),
+});
+
+pub const HTML = LOC(union(enum) {
+    immediate_el: ImmediateEl,
+    delayed_el: DelayedEl,
+
+    immediate_ref: ImmediateRef,
+    delayed_ref: DelayedRef,
+});
+
+test "ImmediateEl" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    // const rule_src = "```Post(post: Post)\n```";
-    const rule_src = "<input a=b />";
+    const rule_src = "<input .bind=[a1] />";
 
     const tokens = Scanner.init(alloc, rule_src).tokens;
     const actual = Parser.parseLeaky(alloc, HTML, tokens.items).success_result;
@@ -96,13 +117,42 @@ test "ImmediatelyClosingEl" {
     // try pretty.print(alloc, actual, .{});
 }
 
-test "DelayedClosingEl" {
+test "DelayedEl" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    // const rule_src = "```Post(post: Post)\n```";
-    const rule_src = "<input a=b><div><asdf/></div></input>";
+    const rule_src = "<input a=\"b\"><div><asdf/></div></input>";
+
+    const tokens = Scanner.init(alloc, rule_src).tokens;
+    const actual = Parser.parseLeaky(alloc, HTML, tokens.items).success_result;
+
+    _ = actual;
+
+    // try pretty.print(alloc, actual, .{});
+}
+
+test "ImmediateRef" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    const rule_src = "<.Post(a: B)/>";
+
+    const tokens = Scanner.init(alloc, rule_src).tokens;
+    const actual = Parser.parseLeaky(alloc, HTML, tokens.items).success_result;
+
+    _ = actual;
+
+    // try pretty.print(alloc, actual, .{});
+}
+
+test "DelayedRef" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    const rule_src = "<.Post(a: B)><div/></.Post>";
 
     const tokens = Scanner.init(alloc, rule_src).tokens;
     const actual = Parser.parseLeaky(alloc, HTML, tokens.items).success_result;
