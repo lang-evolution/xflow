@@ -10,11 +10,12 @@ pub const Variant = enum {
     IDENTIFIER,
     LEFT_BRACE,
     RIGHT_BRACE,
+    LEFT_BRACKET,
+    RIGHT_BRACKET,
     LESS_THAN,
     GREATER_THAN,
     FORWARD_SLASH,
-    DOUBLE_QUOTE,
-    SINGLE_QUOTE,
+    QUOTED_TEXT,
     TEMPLATE_DELIMITER,
     EQUALS,
 
@@ -39,11 +40,12 @@ fn stringify(variant: Variant) []const u8 {
         .IDENTIFIER => "identifier",
         .LEFT_BRACE => "(",
         .RIGHT_BRACE => ")",
+        .LEFT_BRACKET => "[",
+        .RIGHT_BRACKET => "]",
         .LESS_THAN => "<",
         .GREATER_THAN => ">",
         .FORWARD_SLASH => "/",
-        .DOUBLE_QUOTE => "\"",
-        .SINGLE_QUOTE => "'",
+        .QUOTED_TEXT => "quoted text",
         .TEMPLATE_DELIMITER => "```",
         .EQUALS => "=",
 
@@ -58,7 +60,10 @@ fn stringify(variant: Variant) []const u8 {
 }
 
 pub fn has_lexeme(variant: Variant) bool {
-    return variant == Variant.IDENTIFIER or variant == Variant.TEMPLATE_REF;
+    return switch (variant) {
+        .IDENTIFIER, .TEMPLATE_REF, .QUOTED_TEXT => true,
+        else => false,
+    };
 }
 
 variant: Variant,

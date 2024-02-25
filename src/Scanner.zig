@@ -7,6 +7,8 @@ const pretty = @import("pretty");
 
 const Scanner = @This();
 
+const V = Token.Variant;
+
 alloc: std.mem.Allocator,
 input: []const u8,
 tokens: std.ArrayList(Token),
@@ -45,7 +47,7 @@ fn currentLocation(self: *Scanner) Location {
     };
 }
 
-fn appendToken(self: *Scanner, variant: Token.Variant) void {
+fn appendToken(self: *Scanner, variant: V) void {
     _ = self.tokens.append(.{
         .variant = variant,
         .lexeme = null,
@@ -111,7 +113,7 @@ fn identifier(self: *Scanner) void {
     }
 
     _ = self.tokens.append(.{
-        .variant = Token.Variant.IDENTIFIER,
+        .variant = V.IDENTIFIER,
         .lexeme = self.input[self.offset_start .. self.offset + 1],
         .location = self.currentLocation(),
     }) catch null;
@@ -139,21 +141,21 @@ fn matchKeyword(self: *Scanner, keyword: []const u8) bool {
     return false;
 }
 
-// fn quotedText(self: *Scanner, quote_char: u8) void {
-//     while (!self.reachedPeekEnd() and self.input[self.offset + 1] != quote_char) {
-//         self.advanceToNextChar();
-//     }
+fn quotedText(self: *Scanner, quote_char: u8) void {
+    while (!self.reachedPeekEnd() and self.input[self.offset + 1] != quote_char) {
+        self.advanceToNextChar();
+    }
 
-//     if (!self.reachedPeekEnd()) {
-//         self.advanceToNextChar();
-//     }
+    if (!self.reachedPeekEnd()) {
+        self.advanceToNextChar();
+    }
 
-//     _ = self.tokens.append(.{
-//         .variant = Token.Variant.QUOTED_TEXT,
-//         .lexeme = self.input[self.offset_start + 1..self.offset],
-//         .location = self.currentLocation(),
-//     }) catch null;
-// }
+    _ = self.tokens.append(.{
+        .variant = V.QUOTED_TEXT,
+        .lexeme = self.input[self.offset_start + 1 .. self.offset],
+        .location = self.currentLocation(),
+    }) catch null;
+}
 
 fn templateRef(self: *Scanner) bool {
     if (self.reachedPeekEnd()) {
@@ -174,7 +176,7 @@ fn templateRef(self: *Scanner) bool {
     }
 
     _ = self.tokens.append(.{
-        .variant = Token.Variant.TEMPLATE_REF,
+        .variant = V.TEMPLATE_REF,
         .lexeme = self.input[self.offset_start + 1 .. self.offset + 1],
         .location = self.currentLocation(),
     }) catch null;
@@ -186,43 +188,45 @@ fn scanToken(self: *Scanner) void {
     const c = self.input[self.offset];
 
     switch (c) {
-        '@' => self.appendToken(Token.Variant.AT),
+        '@' => self.appendToken(V.AT),
         ':' => {
             if (self.matchNext('-')) {
-                self.appendToken(Token.Variant.CLAUSE_IMPLIES);
+                self.appendToken(V.CLAUSE_IMPLIES);
             } else {
-                self.appendToken(Token.Variant.COLON);
+                self.appendToken(V.COLON);
             }
         },
         '.' => {
             if (self.matchKeyword("bind")) {
-                self.appendToken(Token.Variant.KEYWORD_BIND);
+                self.appendToken(V.KEYWORD_BIND);
             } else if (self.matchKeyword("delete")) {
-                self.appendToken(Token.Variant.KEYWORD_DELETE);
+                self.appendToken(V.KEYWORD_DELETE);
             } else if (self.matchKeyword("for")) {
-                self.appendToken(Token.Variant.KEYWORD_FOR);
+                self.appendToken(V.KEYWORD_FOR);
             } else if (self.matchKeyword("init")) {
-                self.appendToken(Token.Variant.KEYWORD_INIT);
+                self.appendToken(V.KEYWORD_INIT);
             } else if (self.matchKeyword("save")) {
-                self.appendToken(Token.Variant.KEYWORD_SAVE);
+                self.appendToken(V.KEYWORD_SAVE);
             } else if (!self.templateRef()) {
-                self.appendToken(Token.Variant.DOT);
+                self.appendToken(V.DOT);
             }
         },
-        '(' => self.appendToken(Token.Variant.LEFT_BRACE),
-        ')' => self.appendToken(Token.Variant.RIGHT_BRACE),
-        ',' => self.appendToken(Token.Variant.COMMA),
-        '<' => self.appendToken(Token.Variant.LESS_THAN),
-        '>' => self.appendToken(Token.Variant.GREATER_THAN),
-        '/' => self.appendToken(Token.Variant.FORWARD_SLASH),
-        '"' => self.appendToken(Token.Variant.DOUBLE_QUOTE),
-        '\'' => self.appendToken(Token.Variant.SINGLE_QUOTE),
+        '(' => self.appendToken(V.LEFT_BRACE),
+        ')' => self.appendToken(V.RIGHT_BRACE),
+        '[' => self.appendToken(V.LEFT_BRACKET),
+        ']' => self.appendToken(V.RIGHT_BRACKET),
+        ',' => self.appendToken(V.COMMA),
+        '<' => self.appendToken(V.LESS_THAN),
+        '>' => self.appendToken(V.GREATER_THAN),
+        '/' => self.appendToken(V.FORWARD_SLASH),
+        '"' => self.quotedText('"'),
+        '\'' => self.quotedText('\''),
         '`' => {
             if (self.matchNext('`') and self.matchNext('`')) {
-                self.appendToken(Token.Variant.TEMPLATE_DELIMITER);
+                self.appendToken(V.TEMPLATE_DELIMITER);
             }
         },
-        '=' => self.appendToken(Token.Variant.EQUALS),
+        '=' => self.appendToken(V.EQUALS),
         ' ', '\r', '\t', '\n' => {},
         else => {
             if (validIdentifierFirstChar(c)) {
@@ -247,7 +251,7 @@ fn scan(self: *Scanner) void {
     self.offset_start = self.offset;
     self.column_start = self.column;
 
-    self.appendToken(Token.Variant.EOF);
+    self.appendToken(V.EOF);
 }
 
 test "Correct Single Char Tokens" {
@@ -257,7 +261,7 @@ test "Correct Single Char Tokens" {
 
     var expected = std.ArrayList(Token).init(alloc);
     try expected.append(.{
-        .variant = Token.Variant.AT,
+        .variant = V.AT,
         .lexeme = null,
         .location = .{
             .offset_start = 0,
@@ -269,7 +273,7 @@ test "Correct Single Char Tokens" {
         },
     });
     try expected.append(.{
-        .variant = Token.Variant.EOF,
+        .variant = V.EOF,
         .lexeme = null,
         .location = .{
             .offset_start = 1,
@@ -312,7 +316,7 @@ test "Token with length two" {
 
     var expected = std.ArrayList(Token).init(alloc);
     try expected.append(.{
-        .variant = Token.Variant.CLAUSE_IMPLIES,
+        .variant = V.CLAUSE_IMPLIES,
         .lexeme = null,
         .location = .{
             .offset_start = 0,
@@ -324,7 +328,7 @@ test "Token with length two" {
         },
     });
     try expected.append(.{
-        .variant = Token.Variant.EOF,
+        .variant = V.EOF,
         .lexeme = null,
         .location = .{
             .offset_start = 2,
@@ -346,7 +350,7 @@ test "Identifier" {
 
     var expected = std.ArrayList(Token).init(alloc);
     try expected.append(.{
-        .variant = Token.Variant.IDENTIFIER,
+        .variant = V.IDENTIFIER,
         .lexeme = "Valid22",
         .location = .{
             .offset_start = 0,
@@ -358,7 +362,7 @@ test "Identifier" {
         },
     });
     try expected.append(.{
-        .variant = Token.Variant.EOF,
+        .variant = V.EOF,
         .lexeme = null,
         .location = .{
             .offset_start = 7,
@@ -380,7 +384,7 @@ test "Identifier of only a single char" {
 
     var expected = std.ArrayList(Token).init(alloc);
     try expected.append(.{
-        .variant = Token.Variant.IDENTIFIER,
+        .variant = V.IDENTIFIER,
         .lexeme = "V",
         .location = .{
             .offset_start = 0,
@@ -392,7 +396,7 @@ test "Identifier of only a single char" {
         },
     });
     try expected.append(.{
-        .variant = Token.Variant.EOF,
+        .variant = V.EOF,
         .lexeme = null,
         .location = .{
             .offset_start = 1,
@@ -414,7 +418,7 @@ test "Template delimiter" {
 
     var expected = std.ArrayList(Token).init(alloc);
     try expected.append(.{
-        .variant = Token.Variant.TEMPLATE_DELIMITER,
+        .variant = V.TEMPLATE_DELIMITER,
         .lexeme = null,
         .location = .{
             .offset_start = 0,
@@ -426,7 +430,7 @@ test "Template delimiter" {
         },
     });
     try expected.append(.{
-        .variant = Token.Variant.EOF,
+        .variant = V.EOF,
         .lexeme = null,
         .location = .{
             .offset_start = 3,
@@ -448,7 +452,7 @@ test "Keywords" {
 
     var expected = std.ArrayList(Token).init(alloc);
     try expected.append(.{
-        .variant = Token.Variant.KEYWORD_DELETE,
+        .variant = V.KEYWORD_DELETE,
         .lexeme = null,
         .location = .{
             .offset_start = 0,
@@ -460,7 +464,7 @@ test "Keywords" {
         },
     });
     try expected.append(.{
-        .variant = Token.Variant.EOF,
+        .variant = V.EOF,
         .lexeme = null,
         .location = .{
             .offset_start = 7,
@@ -485,7 +489,7 @@ test "Template Ref" {
 
     var expected = std.ArrayList(Token).init(alloc);
     try expected.append(.{
-        .variant = Token.Variant.TEMPLATE_REF,
+        .variant = V.TEMPLATE_REF,
         .lexeme = "Post",
         .location = .{
             .offset_start = 0,
@@ -497,7 +501,7 @@ test "Template Ref" {
         },
     });
     try expected.append(.{
-        .variant = Token.Variant.EOF,
+        .variant = V.EOF,
         .lexeme = null,
         .location = .{
             .offset_start = 5,

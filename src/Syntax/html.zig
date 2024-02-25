@@ -9,13 +9,31 @@ const Token = @import("../Token.zig");
 const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
 
-pub const Attribute = LOC(struct {
+pub fn MakeKeywordAttribute(keyword: V, expression_type: anytype) type {
+    return LOC(struct {
+        _0: Terminal(keyword),
+        _1: Terminal(V.EQUALS),
+        _2: Terminal(V.LEFT_BRACKET),
+        bind_expr: expression_type,
+        _3: Terminal(V.RIGHT_BRACKET),
+    });
+}
+
+pub const KeywordAttribute = LOC(union(enum) {
+    bind: MakeKeywordAttribute(V.KEYWORD_BIND, Terminal(V.IDENTIFIER)),
+});
+
+pub const BasicAttribute = LOC(struct {
     name: Terminal(V.IDENTIFIER),
     eq_value: Optional(LOC(struct {
         _0: Terminal(V.EQUALS),
-        // TODO replace this with expression
         value: Terminal(V.IDENTIFIER),
     })),
+});
+
+pub const Attribute = LOC(union(enum) {
+    keyword: KeywordAttribute,
+    basic: BasicAttribute,
 });
 
 pub const Attributes = LOC(union(enum) {
@@ -27,7 +45,7 @@ pub const Attributes = LOC(union(enum) {
     base: Attribute,
 });
 
-pub const ImmediatelyClosingTag = LOC(struct {
+pub const ImmediatelyClosingEl = LOC(struct {
     _0: Terminal(V.LESS_THAN),
     dot: Optional(Terminal(V.DOT)),
     name: Terminal(V.IDENTIFIER),
@@ -36,28 +54,33 @@ pub const ImmediatelyClosingTag = LOC(struct {
     _2: Terminal(V.GREATER_THAN),
 });
 
-pub const DelayedClosingTag = LOC(struct {
+pub const Tag = LOC(union(enum) {
+    template_ref: Terminal(V.TEMPLATE_REF),
+    builtin: Terminal(V.IDENTIFIER),
+});
+
+pub const DelayedClosingEl = LOC(struct {
     _0: Terminal(V.LESS_THAN),
     dot: Optional(Terminal(V.DOT)),
-    name: Terminal(V.IDENTIFIER),
+    name: Tag,
     attributes: Optional(Attributes),
     _1: Terminal(V.GREATER_THAN),
 
     children: LOC([]*const HTML),
-    
+
     _2: Terminal(V.LESS_THAN),
     _3: Terminal(V.FORWARD_SLASH),
     dot2: Optional(Terminal(V.DOT)),
-    name2: Terminal(V.IDENTIFIER),
+    name2: Tag,
     _4: Terminal(V.GREATER_THAN),
 });
 
 pub const HTML = LOC(union(enum) {
-    immediately_closing: ImmediatelyClosingTag,
-    delayed_closing: DelayedClosingTag,
+    immediately_closing: ImmediatelyClosingEl,
+    delayed_closing: DelayedClosingEl,
 });
 
-test "ImmediatelyClosingTag" {
+test "ImmediatelyClosingEl" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     const alloc = arena.allocator();
     defer arena.deinit();
@@ -73,7 +96,7 @@ test "ImmediatelyClosingTag" {
     // try pretty.print(alloc, actual, .{});
 }
 
-test "DelayedClosingTag" {
+test "DelayedClosingEl" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     const alloc = arena.allocator();
     defer arena.deinit();
