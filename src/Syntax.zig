@@ -70,6 +70,11 @@ pub const Rule = LOC(struct {
     _1: Terminal(V.DOT),
 });
 
+pub const XFlowFile = struct {
+    rules: []const Rule,
+    // templates: []const Template,
+};
+
 test "Empty Clause Error" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     const alloc = arena.allocator();

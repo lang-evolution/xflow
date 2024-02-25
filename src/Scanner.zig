@@ -116,21 +116,21 @@ fn identifier(self: *Scanner) void {
     }) catch null;
 }
 
-fn quotedText(self: *Scanner, quote_char: u8) void {
-    while (!self.reachedPeekEnd() and self.input[self.offset + 1] != quote_char) {
-        self.advanceToNextChar();
-    }
+// fn quotedText(self: *Scanner, quote_char: u8) void {
+//     while (!self.reachedPeekEnd() and self.input[self.offset + 1] != quote_char) {
+//         self.advanceToNextChar();
+//     }
 
-    if (!self.reachedPeekEnd()) {
-        self.advanceToNextChar();
-    }
+//     if (!self.reachedPeekEnd()) {
+//         self.advanceToNextChar();
+//     }
 
-    _ = self.tokens.append(.{
-        .variant = Token.Variant.QUOTED_TEXT,
-        .lexeme = self.input[self.offset_start + 1..self.offset],
-        .location = self.currentLocation(),
-    }) catch null;
-}
+//     _ = self.tokens.append(.{
+//         .variant = Token.Variant.QUOTED_TEXT,
+//         .lexeme = self.input[self.offset_start + 1..self.offset],
+//         .location = self.currentLocation(),
+//     }) catch null;
+// }
 
 fn scanToken(self: *Scanner) void {
     const c = self.input[self.offset];
@@ -151,8 +151,13 @@ fn scanToken(self: *Scanner) void {
         '<' => self.appendToken(Token.Variant.LESS_THAN),
         '>' => self.appendToken(Token.Variant.GREATER_THAN),
         '/' => self.appendToken(Token.Variant.FORWARD_SLASH),
-        '"' => self.quotedText('"'),
-        '\'' => self.quotedText('\''),
+        '"' => self.appendToken(Token.Variant.DOUBLE_QUOTE),
+        '\'' => self.appendToken(Token.Variant.SINGLE_QUOTE),
+        '`' => {
+            if (self.matchNext('`') and self.matchNext('`')) {
+                self.appendToken(Token.Variant.TEMPLATE_DELIMITER);
+            }
+        },
         ' ', '\r', '\t', '\n' => {},
         else => {
             if (validIdentifierFirstChar(c)) {
@@ -337,37 +342,36 @@ test "Identifier of only a single char" {
     try testing.expectEqualDeep(expected, Scanner.init(alloc, "V").tokens);
 }
 
-
-test "Quoted text" {
+test "Template delimiter" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     const alloc = arena.allocator();
     defer arena.deinit();
 
     var expected = std.ArrayList(Token).init(alloc);
     try expected.append(.{
-        .variant = Token.Variant.QUOTED_TEXT,
-        .lexeme = "stuff",
+        .variant = Token.Variant.TEMPLATE_DELIMITER,
+        .lexeme = null,
         .location = .{
             .offset_start = 0,
-            .offset_end = 7,
+            .offset_end = 3,
             .line_start = 0,
             .line_end = 0,
             .column_start = 0,
-            .column_end = 7,
+            .column_end = 3,
         },
     });
     try expected.append(.{
         .variant = Token.Variant.EOF,
         .lexeme = null,
         .location = .{
-            .offset_start = 7,
-            .offset_end = 8,
+            .offset_start = 3,
+            .offset_end = 4,
             .line_start = 0,
             .line_end = 0,
-            .column_start = 7,
-            .column_end = 8,
+            .column_start = 3,
+            .column_end = 4,
         },
     });
 
-    try testing.expectEqualDeep(expected, Scanner.init(alloc, "\"stuff\"").tokens);
+    try testing.expectEqualDeep(expected, Scanner.init(alloc, "```").tokens);
 }

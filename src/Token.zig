@@ -14,6 +14,9 @@ pub const Variant = enum {
     LESS_THAN,
     GREATER_THAN,
     FORWARD_SLASH,
+    DOUBLE_QUOTE,
+    SINGLE_QUOTE,
+    TEMPLATE_DELIMITER,
 };
 
 fn stringify(variant: Variant) []const u8 {
@@ -31,6 +34,9 @@ fn stringify(variant: Variant) []const u8 {
         .LESS_THAN => "<",
         .GREATER_THAN => ">",
         .FORWARD_SLASH => "/",
+        .DOUBLE_QUOTE => "\"",
+        .SINGLE_QUOTE => "'",
+        .TEMPLATE_DELIMITER => "```",
     };
 }
 
