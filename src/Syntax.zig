@@ -70,10 +70,14 @@ pub const Rule = LOC(struct {
     _1: Terminal(V.DOT),
 });
 
-pub const XFlowFile = struct {
-    rules: []const Rule,
-    // templates: []const Template,
-};
+pub const Definition = LOC(union(enum) {
+    rule: Rule,
+    // template: Template,
+});
+
+pub const XFlowFile = LOC(struct {
+    definitions: LOC([]const Definition),
+});
 
 test "Empty Clause Error" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
@@ -110,4 +114,17 @@ test "Empty Clause Error" {
     // try pretty.print(alloc, actual, .{});
 
     try testing.expectEqualDeep(expected, actual);
+}
+
+test "XFlow File" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    const rule_src = "A(a: b) :- B(@a: b, c: d). G(a: b) :- F(@a: b, c: d).";
+
+    const tokens = Scanner.init(alloc, rule_src).tokens;
+    const actual = Parser.parseLeaky(alloc, XFlowFile, tokens.items);
+
+    try pretty.print(alloc, actual, .{});
 }

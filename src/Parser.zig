@@ -192,40 +192,50 @@ fn parseInner(self: *Parser, comptime G: type) InnerParseResult(G) {
                 return .{ .success = .{ .result = result, .prev_failures = prev_failures } };
             },
             .Pointer => |pointer| {
+                const C = pointer.child;
                 if (pointer.size == .One) {
                     @compileError("Reference Pointers should not exist at this stage. Look above for pointer handling code.");
                 } else {
-                    @compileError("Slice pointers are not supported - use the union separator pattern instead");
-                    // var results = std.ArrayList(C).init(self.allocator);
+                    // @compileError("Slice pointers are not supported - use the union separator pattern instead");
+                    var results = std.ArrayList(C).init(self.allocator);
 
-                    // var first_item_location: ?Location = null;
-                    // var last_item_location: ?Location = null;
+                    var prev_failures = std.ArrayList(Failure).init(self.allocator);
 
-                    // while (true) {
-                    //     const prev_offset = self.token_offset;
-                    //     switch (self.parseInner(C)) {
-                    //         .success => |result| {
-                    //             if (first_item_location) |_| {} else {
-                    //                 first_item_location = result.location;
-                    //             }
-                    //             last_item_location = result.location;
+                    var first_item_location: ?Location = null;
+                    var last_item_location: ?Location = null;
 
-                    //             _ = results.append(result) catch null;
-                    //         },
-                    //         .failure => |failure| {
-                    //             _ = failure;
-                    //             self.token_offset = prev_offset;
-                    //             break;
-                    //         },
-                    //     }
-                    // }
+                    while (true) {
+                        const prev_offset = self.token_offset;
+                        switch (self.parseInner(C)) {
+                            .success => |success| {
+                                const result = success.result;
+                                _ = prev_failures.appendSlice(success.prev_failures.items) catch unreachable;
+                                if (first_item_location) |_| {} else {
+                                    first_item_location = result.location;
+                                }
+                                last_item_location = result.location;
 
-                    // var result_location = Location.zero;
-                    // if (first_item_location) |inner_first_item_location| {
-                    //     result_location = Location.range(inner_first_item_location, last_item_location.?);
-                    // }
+                                _ = results.append(result) catch unreachable;
+                            },
+                            .failures => |failures| {
+                                _ = prev_failures.appendSlice(failures.items) catch unreachable;
+                                self.token_offset = prev_offset;
+                                break;
+                            },
+                        }
+                    }
 
-                    // return .{ .success = .{ .loc_value = results.items, .location = result_location } };
+                    var result_location = Location.zero;
+                    if (first_item_location) |inner_first_item_location| {
+                        result_location = Location.range(inner_first_item_location, last_item_location.?);
+                    }
+
+                    return .{
+                        .success = .{
+                            .result = .{ .loc_value = results.items, .location = result_location },
+                            .prev_failures = prev_failures,
+                        },
+                    };
                 }
             },
             .Union => |un| {
