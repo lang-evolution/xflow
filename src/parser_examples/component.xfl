@@ -1,5 +1,0 @@
-<.Home>
-    <div .for="message in Messages"/>
-       <span .bind="message.body"></span> 
-    </div>
-</.Home>
