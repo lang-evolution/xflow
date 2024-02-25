@@ -24,7 +24,7 @@ pub const Value = LOC(struct {
         _0: Terminal(V.LEFT_BRACE),
         call: Optional(*const Value),
         _1: Terminal(V.RIGHT_BRACE),
-    })),    
+    })),
 });
 
 pub const QueryVal = LOC(struct {
@@ -61,6 +61,12 @@ pub const ForExpr = LOC(struct {
 
 pub const DeleteExpr = Value;
 
+pub const InitExpr = LOC(struct {
+    value: Value,
+    _0: Terminal(V.KEYWORD_AS),
+    var_name: Terminal(V.IDENTIFIER),
+});
+
 fn End(expr: type) type {
     return LOC(struct {
         expr: expr,
@@ -79,7 +85,7 @@ test "ForExpr" {
     const actual = Parser.parseLeaky(alloc, End(ForExpr), tokens.items);
 
     // try pretty.print(alloc, actual, .{});
-    
+
     _ = actual.success_result;
 }
 
@@ -92,6 +98,21 @@ test "DeleteExpr" {
 
     const tokens = Scanner.init(alloc, rule_src).tokens;
     const actual = Parser.parseLeaky(alloc, End(DeleteExpr), tokens.items);
+
+    // try pretty.print(alloc, actual, .{});
+
+    _ = actual.success_result;
+}
+
+test "InitExpr" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    const rule_src = "asdf() as var0";
+
+    const tokens = Scanner.init(alloc, rule_src).tokens;
+    const actual = Parser.parseLeaky(alloc, End(InitExpr), tokens.items);
 
     // try pretty.print(alloc, actual, .{});
 
