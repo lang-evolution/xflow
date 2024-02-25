@@ -18,6 +18,8 @@ AllComments(id, post_id, body) :- Comment(@id: Id, post_id: Id, body: String).
 </div>
 ```
 
+// Comment
+
 ```Home()
 <div>
     <form .save=[PostForm{ session } as Post] .init=[gen_id() as post_id]>

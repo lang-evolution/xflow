@@ -205,6 +205,12 @@ fn templateRef(self: *Scanner) bool {
     return true;
 }
 
+fn skipLine(self: *Scanner) void {
+    while (!self.reachedPeekEnd() and self.input[self.offset + 1] != '\n') {
+        self.advanceToNextChar();
+    }
+}
+
 fn scanToken(self: *Scanner) void {
     const c = self.input[self.offset];
 
@@ -241,7 +247,13 @@ fn scanToken(self: *Scanner) void {
         ',' => self.appendToken(V.COMMA),
         '<' => self.appendToken(V.LESS_THAN),
         '>' => self.appendToken(V.GREATER_THAN),
-        '/' => self.appendToken(V.FORWARD_SLASH),
+        '/' => {
+            if (self.matchNext('/')) {
+                self.skipLine();
+            } else {
+                self.appendToken(V.FORWARD_SLASH);
+            }
+        },
         '"' => self.quotedText('"'),
         '\'' => self.quotedText('\''),
         '`' => {
