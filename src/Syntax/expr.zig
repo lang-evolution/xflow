@@ -12,11 +12,13 @@ const Scanner = @import("../Scanner.zig");
 
 pub const Property = SepBy(V.DOT, Terminal(V.IDENTIFIER), struct { *const Property });
 
+pub const Values = SepBy(V.COMMA, Value, struct { *const Values });
+
 pub const Value = LOC(struct {
     property: Property,
     call_w_braces: Optional(LOC(struct {
         _0: Terminal(V.LEFT_BRACE),
-        call: Optional(*const Value),
+        call: Optional(*const Values),
         _1: Terminal(V.RIGHT_BRACE),
     })),
 });
@@ -56,20 +58,22 @@ pub const InitAs = LOC(struct {
 
 pub const InitExpr = SepBy(V.COMMA, InitAs, struct { *const InitExpr });
 
-pub const ValueOrQuery = LOC(union(enum) {
-    value: Value,
-    query: Query,
-});
-
-pub const SaveAs = LOC(struct {
-    value_or_query: ValueOrQuery,
-    op_var_name: Optional(LOC(struct {
+pub const SaveValueOrQuery = LOC(union(enum) {
+    query: LOC(struct {
+        query: Query,
         _0: Terminal(V.KEYWORD_AS),
         var_name: Terminal(V.IDENTIFIER),
-    })),
+    }),
+    value: LOC(struct {
+        value: Value,
+        op_var_name: Optional(LOC(struct {
+            _0: Terminal(V.KEYWORD_AS),
+            var_name: Terminal(V.IDENTIFIER),
+        })),
+    }),
 });
 
-pub const SaveExpr = SepBy(V.COMMA, SaveAs, struct { *const SaveExpr });
+pub const SaveExpr = SepBy(V.COMMA, SaveValueOrQuery, struct { *const SaveExpr });
 
 fn End(expr: type) type {
     return LOC(struct {
@@ -128,12 +132,12 @@ test "SaveExpr" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    const rule_src = "asdf.B() as var0, Stuff(), PostForm{ session, asdf: g } as Post";
+    const rule_src = "asdf.B() as some, PostBody(session, _value), PostForm{ session, asdf: g } as Post";
 
     const tokens = Scanner.init(alloc, rule_src).tokens;
     const actual = Parser.parseLeaky(alloc, End(SaveExpr), tokens.items);
 
-    try pretty.print(alloc, actual, .{});
+    // try pretty.print(alloc, actual, .{});
 
-    // _ = actual.success_result;
+    _ = actual.success_result;
 }
