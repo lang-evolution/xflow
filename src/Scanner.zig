@@ -3,6 +3,7 @@ const testing = std.testing;
 const Token = @import("./Token.zig");
 const LexicalError = @import("./LexicalError.zig");
 const Location = @import("./Location.zig");
+const pretty = @import("pretty");
 
 const Scanner = @This();
 
@@ -111,9 +112,31 @@ fn identifier(self: *Scanner) void {
 
     _ = self.tokens.append(.{
         .variant = Token.Variant.IDENTIFIER,
-        .lexeme = self.input[self.offset_start..self.offset + 1],
+        .lexeme = self.input[self.offset_start .. self.offset + 1],
         .location = self.currentLocation(),
     }) catch null;
+}
+
+fn matchKeyword(self: *Scanner, keyword: []const u8) bool {
+    const start_offset = self.offset;
+    const start_line = self.line;
+    const start_column = self.column;
+
+    var count: usize = 0;
+    while (!self.reachedPeekEnd() and self.input[self.offset + 1] == keyword[count]) {
+        self.advanceToNextChar();
+        count += 1;
+
+        if (count == keyword.len) {
+            return true;
+        }
+    }
+
+    self.offset = start_offset;
+    self.line = start_line;
+    self.column = start_column;
+
+    return false;
 }
 
 // fn quotedText(self: *Scanner, quote_char: u8) void {
@@ -132,6 +155,33 @@ fn identifier(self: *Scanner) void {
 //     }) catch null;
 // }
 
+fn templateRef(self: *Scanner) bool {
+    if (self.reachedPeekEnd()) {
+        return false;
+    }
+
+    switch (self.input[self.offset + 1]) {
+        'A'...'Z' => {},
+        else => {
+            return false;
+        },
+    }
+
+    self.advanceToNextChar();
+
+    while (!self.reachedPeekEnd() and validIdentifierTailChar(self.input[self.offset + 1])) {
+        self.advanceToNextChar();
+    }
+
+    _ = self.tokens.append(.{
+        .variant = Token.Variant.TEMPLATE_REF,
+        .lexeme = self.input[self.offset_start + 1 .. self.offset + 1],
+        .location = self.currentLocation(),
+    }) catch null;
+
+    return true;
+}
+
 fn scanToken(self: *Scanner) void {
     const c = self.input[self.offset];
 
@@ -144,7 +194,21 @@ fn scanToken(self: *Scanner) void {
                 self.appendToken(Token.Variant.COLON);
             }
         },
-        '.' => self.appendToken(Token.Variant.DOT),
+        '.' => {
+            if (self.matchKeyword("bind")) {
+                self.appendToken(Token.Variant.KEYWORD_BIND);
+            } else if (self.matchKeyword("delete")) {
+                self.appendToken(Token.Variant.KEYWORD_DELETE);
+            } else if (self.matchKeyword("for")) {
+                self.appendToken(Token.Variant.KEYWORD_FOR);
+            } else if (self.matchKeyword("init")) {
+                self.appendToken(Token.Variant.KEYWORD_INIT);
+            } else if (self.matchKeyword("save")) {
+                self.appendToken(Token.Variant.KEYWORD_SAVE);
+            } else if (!self.templateRef()) {
+                self.appendToken(Token.Variant.DOT);
+            }
+        },
         '(' => self.appendToken(Token.Variant.LEFT_BRACE),
         ')' => self.appendToken(Token.Variant.RIGHT_BRACE),
         ',' => self.appendToken(Token.Variant.COMMA),
@@ -375,4 +439,78 @@ test "Template delimiter" {
     });
 
     try testing.expectEqualDeep(expected, Scanner.init(alloc, "```").tokens);
+}
+
+test "Keywords" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    var expected = std.ArrayList(Token).init(alloc);
+    try expected.append(.{
+        .variant = Token.Variant.KEYWORD_DELETE,
+        .lexeme = null,
+        .location = .{
+            .offset_start = 0,
+            .offset_end = 7,
+            .line_start = 0,
+            .line_end = 0,
+            .column_start = 0,
+            .column_end = 7,
+        },
+    });
+    try expected.append(.{
+        .variant = Token.Variant.EOF,
+        .lexeme = null,
+        .location = .{
+            .offset_start = 7,
+            .offset_end = 8,
+            .line_start = 0,
+            .line_end = 0,
+            .column_start = 7,
+            .column_end = 8,
+        },
+    });
+
+    const actual = Scanner.init(alloc, ".delete").tokens;
+
+    // try pretty.print(alloc, actual, .{});
+    try testing.expectEqualDeep(expected, actual);
+}
+
+test "Template Ref" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    var expected = std.ArrayList(Token).init(alloc);
+    try expected.append(.{
+        .variant = Token.Variant.TEMPLATE_REF,
+        .lexeme = "Post",
+        .location = .{
+            .offset_start = 0,
+            .offset_end = 5,
+            .line_start = 0,
+            .line_end = 0,
+            .column_start = 0,
+            .column_end = 5,
+        },
+    });
+    try expected.append(.{
+        .variant = Token.Variant.EOF,
+        .lexeme = null,
+        .location = .{
+            .offset_start = 5,
+            .offset_end = 6,
+            .line_start = 0,
+            .line_end = 0,
+            .column_start = 5,
+            .column_end = 6,
+        },
+    });
+
+    const actual = Scanner.init(alloc, ".Post").tokens;
+
+    // try pretty.print(alloc, actual, .{});
+    try testing.expectEqualDeep(expected, actual);
 }

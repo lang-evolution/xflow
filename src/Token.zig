@@ -17,6 +17,15 @@ pub const Variant = enum {
     SINGLE_QUOTE,
     TEMPLATE_DELIMITER,
     EQUALS,
+
+    TEMPLATE_REF, // in the format: .Post
+
+    // they all start with a DOT
+    KEYWORD_BIND,
+    KEYWORD_DELETE,
+    KEYWORD_FOR,
+    KEYWORD_INIT,
+    KEYWORD_SAVE,
 };
 
 fn stringify(variant: Variant) []const u8 {
@@ -37,11 +46,19 @@ fn stringify(variant: Variant) []const u8 {
         .SINGLE_QUOTE => "'",
         .TEMPLATE_DELIMITER => "```",
         .EQUALS => "=",
+
+        .TEMPLATE_REF => "template reference",
+
+        .KEYWORD_BIND => "keyword .bind",
+        .KEYWORD_DELETE => "keyword .delete",
+        .KEYWORD_FOR => "keyword .for",
+        .KEYWORD_INIT => "keyword .init",
+        .KEYWORD_SAVE => "keyword .save",
     };
 }
 
 pub fn has_lexeme(variant: Variant) bool {
-    return variant == Variant.IDENTIFIER;
+    return variant == Variant.IDENTIFIER or variant == Variant.TEMPLATE_REF;
 }
 
 variant: Variant,
