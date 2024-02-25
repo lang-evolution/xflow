@@ -21,6 +21,7 @@ pub const Definition = LOC(union(enum) {
 
 pub const XFlowFile = LOC(struct {
     definitions: LOC([]const Definition),
+    end_of_file: Terminal(V.EOF),
 });
 
 test "refAllDecls" {
@@ -32,10 +33,11 @@ test "XFlow File" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    const rule_src = "A(a: b) :- B(@a: b, c: d). G(a: b) :- F(@a: b, c: d).";
+    const rule_src = "A(a: b) :- B(@a: b, c: d). G(a: b) :- F(@a: b, c: d).\n ```Post()<div/>```";
 
-    const tokens = Scanner.init(alloc, rule_src).tokens;
-    const actual = Parser.parseLeaky(alloc, XFlowFile, tokens.items);
+    const scan = Scanner.init(alloc, rule_src);
+    // try pretty.print(alloc, scan.lexical_errors, .{});
+    const actual = Parser.parseLeaky(alloc, XFlowFile, scan.tokens.items).success_result;
 
     _ = actual;
     // try pretty.print(alloc, actual, .{});

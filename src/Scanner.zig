@@ -83,7 +83,7 @@ fn advanceToNextChar(self: *Scanner) void {
 }
 
 fn matchNext(self: *Scanner, char: u8) bool {
-    if (self.reachedEnd()) {
+    if (self.reachedPeekEnd()) {
         return false;
     } else if (self.input[self.offset + 1] == char) {
         self.advanceToNextChar();
@@ -224,6 +224,8 @@ fn scanToken(self: *Scanner) void {
         '`' => {
             if (self.matchNext('`') and self.matchNext('`')) {
                 self.appendToken(V.TEMPLATE_DELIMITER);
+            } else {
+                self.appendError(c);
             }
         },
         '=' => self.appendToken(V.EQUALS),
