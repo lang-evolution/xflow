@@ -52,34 +52,34 @@ AllComments(id, post_id, body) :- Comment(@id: Id, post_id: Id, body: String).
 ----- TEMPLATES
 
 
-```Post(post: Post)
+```Post(children: HTML, post: Post)
 <div>
-    <div .bind="post.name"></div>
-    <div .bind="post.body"></div>
+    <div>[children]</div>
+    <div>[post.name]</div>
+    <div>[post.body]</div>
     <div>
         Comments:
-        
-        <% for comment in AllComments{ post_id: post.id } %>
-            <div .bind="comment.body"></div>
-        <% end %>
+        <div .for=[comment in AllComments{ post_id: post.id }]
+            <div>[comment.body]</div>
+        </div>
     </div>
 </div>
 ```
 
 ```Home
-<form .save="PostForm as Post" .init="gen_id() as post_id">
-    <input placeholder="Name" .save="PostName(session, _value)" />
-    <input placeholder="Body" .save="PostBody(session, _value)" />
+<form .save=[PostForm as Post] .init=[gen_id() as post_id]>
+    <input placeholder="Name" .save=[PostName(session, _value)] />
+    <input placeholder="Body" .save=[PostBody(session, _value)] />
     
-    <form .save="CommentId(session, post_id, gen_id()), CommentBody(session, post_id, '')">
+    <form .save=[CommentId(session, post_id, gen_id()), CommentBody(session, post_id, '')]>
         <button type="submit">New Comment</button>
     </form>
 
-    <div .for="comment_form in CommentForm{ session, post_id }"/>
-        <form .save="comment_form as Comment">
-            <input placeholder="Body" .save="CommentBody(session, post_id, _value)" />
+    <div .for=[comment_form in CommentForm{ session, post_id }]/>
+        <form .save=[comment_form as Comment]>
+            <input placeholder="Body" .save=[CommentBody(session, post_id, _value)] />
         </form>
-        <form .delete="comment_form">
+        <form .delete=[comment_form]>
             <button type="submit">Remove</button>
         </form>
     </div>
@@ -87,7 +87,9 @@ AllComments(id, post_id, body) :- Comment(@id: Id, post_id: Id, body: String).
     <button type="submit">Create Post</button>
 </form>
 
-<div .for="post in AllPosts">
-    <.Post(post) />
+<div .for=[post in AllPosts]>
+    <.Post(post)>
+        stuff
+    </.Post>
 </div>
 ```
