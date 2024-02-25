@@ -21,7 +21,7 @@ pub fn MakeKeywordAttribute(keyword: V, expression_type: anytype) type {
 }
 
 pub const KeywordAttribute = LOC(union(enum) {
-    bind: MakeKeywordAttribute(V.KEYWORD_BIND, Terminal(V.IDENTIFIER)),
+    bind: MakeKeywordAttribute(V.DOT_KEYWORD_BIND, Terminal(V.IDENTIFIER)),
 });
 
 pub const BasicAttribute = LOC(struct {

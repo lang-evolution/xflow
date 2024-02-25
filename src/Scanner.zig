@@ -198,15 +198,15 @@ fn scanToken(self: *Scanner) void {
         },
         '.' => {
             if (self.matchKeyword("bind")) {
-                self.appendToken(V.KEYWORD_BIND);
+                self.appendToken(V.DOT_KEYWORD_BIND);
             } else if (self.matchKeyword("delete")) {
-                self.appendToken(V.KEYWORD_DELETE);
+                self.appendToken(V.DOT_KEYWORD_DELETE);
             } else if (self.matchKeyword("for")) {
-                self.appendToken(V.KEYWORD_FOR);
+                self.appendToken(V.DOT_KEYWORD_FOR);
             } else if (self.matchKeyword("init")) {
-                self.appendToken(V.KEYWORD_INIT);
+                self.appendToken(V.DOT_KEYWORD_INIT);
             } else if (self.matchKeyword("save")) {
-                self.appendToken(V.KEYWORD_SAVE);
+                self.appendToken(V.DOT_KEYWORD_SAVE);
             } else if (!self.templateRef()) {
                 self.appendToken(V.DOT);
             }
@@ -454,7 +454,7 @@ test "Keywords" {
 
     var expected = std.ArrayList(Token).init(alloc);
     try expected.append(.{
-        .variant = V.KEYWORD_DELETE,
+        .variant = V.DOT_KEYWORD_DELETE,
         .lexeme = null,
         .location = .{
             .offset_start = 0,

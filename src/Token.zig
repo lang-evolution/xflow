@@ -22,11 +22,13 @@ pub const Variant = enum {
     TEMPLATE_REF, // in the format: .Post
 
     // they all start with a DOT
-    KEYWORD_BIND,
-    KEYWORD_DELETE,
-    KEYWORD_FOR,
-    KEYWORD_INIT,
-    KEYWORD_SAVE,
+    DOT_KEYWORD_BIND,
+    DOT_KEYWORD_DELETE,
+    DOT_KEYWORD_FOR,
+    DOT_KEYWORD_INIT,
+    DOT_KEYWORD_SAVE,
+
+    // Don't start with a dot
 };
 
 fn stringify(variant: Variant) []const u8 {
@@ -51,11 +53,11 @@ fn stringify(variant: Variant) []const u8 {
 
         .TEMPLATE_REF => "template reference",
 
-        .KEYWORD_BIND => "keyword .bind",
-        .KEYWORD_DELETE => "keyword .delete",
-        .KEYWORD_FOR => "keyword .for",
-        .KEYWORD_INIT => "keyword .init",
-        .KEYWORD_SAVE => "keyword .save",
+        .DOT_KEYWORD_BIND => "keyword .bind",
+        .DOT_KEYWORD_DELETE => "keyword .delete",
+        .DOT_KEYWORD_FOR => "keyword .for",
+        .DOT_KEYWORD_INIT => "keyword .init",
+        .DOT_KEYWORD_SAVE => "keyword .save",
     };
 }
 
