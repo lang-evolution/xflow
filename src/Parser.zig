@@ -68,6 +68,17 @@ pub fn Optional(T: anytype) type {
     });
 }
 
+pub fn SepBy(sep: V, item: type, self: type) type {
+    return LOC(union(enum) {
+        continuation: LOC(struct {
+            start: item,
+            _0: Terminal(sep),
+            continued: @typeInfo(self).Struct.fields[0].type,
+        }),
+        base: item,
+    });
+}
+
 fn getFailureOptions(allocator: std.mem.Allocator, failures: std.ArrayList(Failure)) FailureOptions {
     var max_offset: usize = 0;
 

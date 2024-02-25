@@ -5,6 +5,7 @@ const Parser = @import("../Parser.zig");
 const pretty = @import("pretty");
 const Terminal = Parser.Terminal;
 const Optional = Parser.Optional;
+const SepBy = Parser.SepBy;
 const Token = @import("../Token.zig");
 const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
@@ -39,14 +40,7 @@ pub const Attribute = LOC(union(enum) {
     basic: BasicAttribute,
 });
 
-pub const Attributes = LOC(union(enum) {
-    continuation: LOC(struct {
-        start: Attribute,
-        _0: Terminal(V.COMMA),
-        continued: *const Attributes,
-    }),
-    base: Attribute,
-});
+pub const Attributes = SepBy(V.COMMA, Attribute, struct { *const Attributes });
 
 pub const ImmediateEl = LOC(struct {
     _0: Terminal(V.LESS_THAN),
@@ -76,14 +70,7 @@ pub const RefArg = LOC(struct {
     value: expr.Value,
 });
 
-pub const RefArgs = LOC(union(enum) {
-    continuation: LOC(struct {
-        start: RefArg,
-        _0: Terminal(V.COMMA),
-        continued: *const RefArgs,
-    }),
-    base: RefArg,
-});
+pub const RefArgs = SepBy(V.COMMA, RefArg, struct { *const RefArgs });
 
 pub const ImmediateRef = LOC(struct {
     _0: Terminal(V.LESS_THAN),

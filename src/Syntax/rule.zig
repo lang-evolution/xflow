@@ -5,6 +5,7 @@ const Parser = @import("../Parser.zig");
 const pretty = @import("pretty");
 const Terminal = Parser.Terminal;
 const Optional = Parser.Optional;
+const SepBy = Parser.SepBy;
 const Token = @import("../Token.zig");
 const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
@@ -15,14 +16,7 @@ pub const HeadAttribute = LOC(struct {
     ty: Terminal(V.IDENTIFIER),
 });
 
-pub const HeadAttributes = LOC(union(enum) {
-    continuation: LOC(struct {
-        start: HeadAttribute,
-        _0: Terminal(V.COMMA),
-        continued: *const HeadAttributes,
-    }),
-    base: HeadAttribute,
-});
+pub const HeadAttributes = SepBy(V.COMMA, HeadAttribute, struct { *const HeadAttributes });
 
 pub const HeadClause = LOC(struct {
     name: Terminal(V.IDENTIFIER),
@@ -38,14 +32,7 @@ pub const BodyAttribute = LOC(struct {
     ty: Terminal(V.IDENTIFIER),
 });
 
-pub const BodyAttributes = LOC(union(enum) {
-    continuation: LOC(struct {
-        start: BodyAttribute,
-        _0: Terminal(V.COMMA),
-        continued: *const BodyAttributes,
-    }),
-    base: BodyAttribute,
-});
+pub const BodyAttributes = SepBy(V.COMMA, BodyAttribute, struct { *const BodyAttributes });
 
 pub const BodyClause = LOC(struct {
     name: Terminal(V.IDENTIFIER),
@@ -54,14 +41,7 @@ pub const BodyClause = LOC(struct {
     _1: Terminal(V.RIGHT_BRACE),
 });
 
-pub const Body = LOC(union(enum) {
-    continuation: LOC(struct {
-        start: BodyClause,
-        _0: Terminal(V.COMMA),
-        continued: *const Body,
-    }),
-    base: BodyClause,
-});
+pub const Body = SepBy(V.COMMA, BodyClause, struct { *const Body });
 
 pub const Rule = LOC(struct {
     head: HeadClause,

@@ -5,18 +5,12 @@ const Parser = @import("../Parser.zig");
 const pretty = @import("pretty");
 const Terminal = Parser.Terminal;
 const Optional = Parser.Optional;
+const SepBy = Parser.SepBy;
 const Token = @import("../Token.zig");
 const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
 
-pub const Property = LOC(union(enum) {
-    continuation: LOC(struct {
-        start: Terminal(V.IDENTIFIER),
-        _0: Terminal(V.DOT),
-        continued: *const Property,
-    }),
-    base: Terminal(V.IDENTIFIER),
-});
+pub const Property = SepBy(V.DOT, Terminal(V.IDENTIFIER), struct { *const Property });
 
 pub const Value = LOC(struct {
     property: Property,
@@ -35,14 +29,7 @@ pub const QueryVal = LOC(struct {
     })),
 });
 
-pub const QueryVals = LOC(union(enum) {
-    continuation: LOC(struct {
-        start: QueryVal,
-        _0: Terminal(V.COMMA),
-        continued: *const QueryVals,
-    }),
-    base: QueryVal,
-});
+pub const QueryVals = SepBy(V.COMMA, QueryVal, struct { *const QueryVals });
 
 pub const Query = LOC(struct {
     head_clause_name: Terminal(V.IDENTIFIER),

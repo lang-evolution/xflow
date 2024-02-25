@@ -5,6 +5,7 @@ const Parser = @import("../Parser.zig");
 const pretty = @import("pretty");
 const Terminal = Parser.Terminal;
 const Optional = Parser.Optional;
+const SepBy = Parser.SepBy;
 const Token = @import("../Token.zig");
 const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
@@ -17,14 +18,7 @@ pub const TemplateArg = LOC(struct {
     ty: Terminal(V.IDENTIFIER),
 });
 
-pub const TemplateArgs = LOC(union(enum) {
-    continuation: LOC(struct {
-        start: TemplateArg,
-        _0: Terminal(V.COMMA),
-        continued: *const TemplateArgs,
-    }),
-    base: TemplateArg,
-});
+pub const TemplateArgs = SepBy(V.COMMA, TemplateArg, struct { *const TemplateArgs });
 
 pub const Template = LOC(struct {
     _0: Terminal(V.TEMPLATE_DELIMITER),
