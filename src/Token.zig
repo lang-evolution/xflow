@@ -10,6 +10,8 @@ pub const Variant = enum {
     IDENTIFIER,
     LEFT_BRACE,
     RIGHT_BRACE,
+    LEFT_CURLY_BRACE,
+    RIGHT_CURLY_BRACE,
     LEFT_BRACKET,
     RIGHT_BRACKET,
     LESS_THAN,
@@ -21,7 +23,7 @@ pub const Variant = enum {
 
     TEMPLATE_REF, // in the format: .Post
 
-    // they all start with a DOT
+    // Start with a DOT
     DOT_KEYWORD_BIND,
     DOT_KEYWORD_DELETE,
     DOT_KEYWORD_FOR,
@@ -30,6 +32,7 @@ pub const Variant = enum {
 
     // Don't start with a dot
     KEYWORD_AS,
+    KEYWORD_IN,
 };
 
 fn stringify(variant: Variant) []const u8 {
@@ -43,6 +46,8 @@ fn stringify(variant: Variant) []const u8 {
         .IDENTIFIER => "identifier",
         .LEFT_BRACE => "(",
         .RIGHT_BRACE => ")",
+        .LEFT_CURLY_BRACE => "{",
+        .RIGHT_CURLY_BRACE => "}",
         .LEFT_BRACKET => "[",
         .RIGHT_BRACKET => "]",
         .LESS_THAN => "<",
@@ -61,6 +66,7 @@ fn stringify(variant: Variant) []const u8 {
         .DOT_KEYWORD_SAVE => "keyword .save",
 
         .KEYWORD_AS => "keyword as",
+        .KEYWORD_IN => "keyword in",
     };
 }
 

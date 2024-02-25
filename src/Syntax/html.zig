@@ -9,6 +9,7 @@ const Token = @import("../Token.zig");
 const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
 const template = @import("./template.zig");
+const expr = @import("./expr.zig");
 
 pub fn MakeKeywordAttribute(keyword: V, expression_type: type) type {
     return LOC(struct {
@@ -21,7 +22,8 @@ pub fn MakeKeywordAttribute(keyword: V, expression_type: type) type {
 }
 
 pub const KeywordAttribute = LOC(union(enum) {
-    bind: MakeKeywordAttribute(V.DOT_KEYWORD_BIND, Terminal(V.IDENTIFIER)),
+    bind_attr: MakeKeywordAttribute(V.DOT_KEYWORD_BIND, Terminal(V.IDENTIFIER)),
+    for_attr: MakeKeywordAttribute(V.DOT_KEYWORD_FOR, expr.ForExpr),
 });
 
 pub const BasicAttribute = LOC(struct {

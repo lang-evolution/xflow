@@ -229,6 +229,8 @@ fn scanToken(self: *Scanner) void {
         },
         '(' => self.appendToken(V.LEFT_BRACE),
         ')' => self.appendToken(V.RIGHT_BRACE),
+        '{' => self.appendToken(V.LEFT_CURLY_BRACE),
+        '}' => self.appendToken(V.RIGHT_CURLY_BRACE),
         '[' => self.appendToken(V.LEFT_BRACKET),
         ']' => self.appendToken(V.RIGHT_BRACKET),
         ',' => self.appendToken(V.COMMA),
@@ -249,6 +251,8 @@ fn scanToken(self: *Scanner) void {
         else => {
             if (self.matchKeyword("as", false)) {
                 self.appendToken(V.KEYWORD_AS);
+            } else if (self.matchKeyword("in", false)) {
+                self.appendToken(V.KEYWORD_IN);
             } else if (validIdentifierFirstChar(c)) {
                 self.identifier();
             } else {
