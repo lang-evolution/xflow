@@ -10,13 +10,7 @@ const Token = @import("../Token.zig");
 const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
 
-pub const HeadAttribute = LOC(struct {
-    name: Terminal(V.IDENTIFIER),
-    _0: Terminal(V.COLON),
-    ty: Terminal(V.IDENTIFIER),
-});
-
-pub const HeadAttributes = SepBy(V.COMMA, HeadAttribute, struct { *const HeadAttributes });
+pub const HeadAttributes = SepBy(V.COMMA, Terminal(V.IDENTIFIER), struct { *const HeadAttributes });
 
 pub const HeadClause = LOC(struct {
     name: Terminal(V.IDENTIFIER),
@@ -55,7 +49,7 @@ test "Empty Clause Error" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    const rule_src = "Asdf(a: b) :- B(@a: b, c: d), D().";
+    const rule_src = "Asdf(a) :- B(@a: b, c: d), D().";
 
     const tokens = Scanner.init(alloc, rule_src).tokens;
     const actual = Parser.parseLeaky(alloc, Rule, tokens.items);
@@ -71,12 +65,12 @@ test "Empty Clause Error" {
                 .variant = V.RIGHT_BRACE,
                 .lexeme = null,
                 .location = .{
-                    .offset_start = 32,
-                    .offset_end = 33,
+                    .offset_start = 29,
+                    .offset_end = 30,
                     .line_start = 0,
                     .line_end = 0,
-                    .column_start = 32,
-                    .column_end = 33,
+                    .column_start = 29,
+                    .column_end = 30,
                 },
             },
         },

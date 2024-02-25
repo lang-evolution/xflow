@@ -33,12 +33,13 @@ test "XFlow File" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    const rule_src = "A(a: b) :- B(@a: b, c: d). G(a: b) :- F(@a: b, c: d).\n ```Post()<div/>```";
+    // const rule_src = "A(a: b) :- B(@a: b, c: d). G(a: b) :- F(@a: b, c: d).\n ```Post()<div/>```";
+    const rule_src = @embedFile("./parser_examples/forms.xfl");
 
     const scan = Scanner.init(alloc, rule_src);
     // try pretty.print(alloc, scan.lexical_errors, .{});
-    const actual = Parser.parseLeaky(alloc, XFlowFile, scan.tokens.items).success_result;
+    const actual = Parser.parseLeaky(alloc, XFlowFile, scan.tokens.items);
 
-    _ = actual;
-    // try pretty.print(alloc, actual, .{});
+    // _ = actual.success_result;
+    try pretty.print(alloc, actual, .{});
 }

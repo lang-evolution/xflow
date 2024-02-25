@@ -48,10 +48,6 @@ CommentForm(session, id, post_id, body) :-
 
 AllComments(id, post_id, body) :- Comment(@id: Id, post_id: Id, body: String).
 
-
------ TEMPLATES
-
-
 ```Post(children: HTML, post: Post)
 <div>
     <div>[children]</div>
