@@ -119,18 +119,34 @@ fn identifier(self: *Scanner) void {
     }) catch null;
 }
 
-fn matchKeyword(self: *Scanner, keyword: []const u8) bool {
+fn matchKeyword(self: *Scanner, keyword: []const u8, dot: bool) bool {
     const start_offset = self.offset;
     const start_line = self.line;
     const start_column = self.column;
 
     var count: usize = 0;
-    while (!self.reachedPeekEnd() and self.input[self.offset + 1] == keyword[count]) {
-        self.advanceToNextChar();
-        count += 1;
 
-        if (count == keyword.len) {
-            return true;
+    if (dot) {
+        while (!self.reachedPeekEnd() and self.input[self.offset + 1] == keyword[count]) {
+            self.advanceToNextChar();
+            count += 1;
+
+            if (count == keyword.len) {
+                return true;
+            }
+        }
+    } else {
+        while (!self.reachedEnd() and self.input[self.offset] == keyword[count]) {
+            self.advanceToNextChar();
+            count += 1;
+
+            if (count == keyword.len) {
+                if (!self.reachedEnd() and validIdentifierTailChar(self.input[self.offset])) {
+                    break;
+                } else {
+                    return true;
+                }
+            }
         }
     }
 
@@ -197,15 +213,15 @@ fn scanToken(self: *Scanner) void {
             }
         },
         '.' => {
-            if (self.matchKeyword("bind")) {
+            if (self.matchKeyword("bind", true)) {
                 self.appendToken(V.DOT_KEYWORD_BIND);
-            } else if (self.matchKeyword("delete")) {
+            } else if (self.matchKeyword("delete", true)) {
                 self.appendToken(V.DOT_KEYWORD_DELETE);
-            } else if (self.matchKeyword("for")) {
+            } else if (self.matchKeyword("for", true)) {
                 self.appendToken(V.DOT_KEYWORD_FOR);
-            } else if (self.matchKeyword("init")) {
+            } else if (self.matchKeyword("init", true)) {
                 self.appendToken(V.DOT_KEYWORD_INIT);
-            } else if (self.matchKeyword("save")) {
+            } else if (self.matchKeyword("save", true)) {
                 self.appendToken(V.DOT_KEYWORD_SAVE);
             } else if (!self.templateRef()) {
                 self.appendToken(V.DOT);
@@ -231,7 +247,9 @@ fn scanToken(self: *Scanner) void {
         '=' => self.appendToken(V.EQUALS),
         ' ', '\r', '\t', '\n' => {},
         else => {
-            if (validIdentifierFirstChar(c)) {
+            if (self.matchKeyword("as", false)) {
+                self.appendToken(V.KEYWORD_AS);
+            } else if (validIdentifierFirstChar(c)) {
                 self.identifier();
             } else {
                 self.appendError(c);
@@ -447,7 +465,7 @@ test "Template delimiter" {
     try testing.expectEqualDeep(expected, Scanner.init(alloc, "```").tokens);
 }
 
-test "Keywords" {
+test "Dot Keywords" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     const alloc = arena.allocator();
     defer arena.deinit();
@@ -516,6 +534,43 @@ test "Template Ref" {
     });
 
     const actual = Scanner.init(alloc, ".Post").tokens;
+
+    // try pretty.print(alloc, actual, .{});
+    try testing.expectEqualDeep(expected, actual);
+}
+
+test "Keyword" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    var expected = std.ArrayList(Token).init(alloc);
+    try expected.append(.{
+        .variant = V.KEYWORD_AS,
+        .lexeme = null,
+        .location = .{
+            .offset_start = 0,
+            .offset_end = 3,
+            .line_start = 0,
+            .line_end = 0,
+            .column_start = 0,
+            .column_end = 3,
+        },
+    });
+    try expected.append(.{
+        .variant = V.EOF,
+        .lexeme = null,
+        .location = .{
+            .offset_start = 3,
+            .offset_end = 4,
+            .line_start = 0,
+            .line_end = 0,
+            .column_start = 3,
+            .column_end = 4,
+        },
+    });
+
+    const actual = Scanner.init(alloc, "as").tokens;
 
     // try pretty.print(alloc, actual, .{});
     try testing.expectEqualDeep(expected, actual);

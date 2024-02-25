@@ -10,7 +10,7 @@ const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
 const template = @import("./template.zig");
 
-pub fn MakeKeywordAttribute(keyword: V, expression_type: anytype) type {
+pub fn MakeKeywordAttribute(keyword: V, expression_type: type) type {
     return LOC(struct {
         _0: Terminal(keyword),
         _1: Terminal(V.EQUALS),

@@ -29,6 +29,7 @@ pub const Variant = enum {
     DOT_KEYWORD_SAVE,
 
     // Don't start with a dot
+    KEYWORD_AS,
 };
 
 fn stringify(variant: Variant) []const u8 {
@@ -58,6 +59,8 @@ fn stringify(variant: Variant) []const u8 {
         .DOT_KEYWORD_FOR => "keyword .for",
         .DOT_KEYWORD_INIT => "keyword .init",
         .DOT_KEYWORD_SAVE => "keyword .save",
+
+        .KEYWORD_AS => "keyword as",
     };
 }
 
