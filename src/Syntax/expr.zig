@@ -48,11 +48,28 @@ pub const ForExpr = LOC(struct {
 
 pub const DeleteExpr = Value;
 
-pub const InitExpr = LOC(struct {
+pub const InitAs = LOC(struct {
     value: Value,
     _0: Terminal(V.KEYWORD_AS),
     var_name: Terminal(V.IDENTIFIER),
 });
+
+pub const InitExpr = SepBy(V.COMMA, InitAs, struct { *const InitExpr });
+
+pub const ValueOrQuery = LOC(union(enum) {
+    value: Value,
+    query: Query,
+});
+
+pub const SaveAs = LOC(struct {
+    value_or_query: ValueOrQuery,
+    op_var_name: Optional(LOC(struct {
+        _0: Terminal(V.KEYWORD_AS),
+        var_name: Terminal(V.IDENTIFIER),
+    })),
+});
+
+pub const SaveExpr = SepBy(V.COMMA, SaveAs, struct { *const SaveExpr });
 
 fn End(expr: type) type {
     return LOC(struct {
@@ -96,7 +113,7 @@ test "InitExpr" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    const rule_src = "asdf() as var0";
+    const rule_src = "asdf.B() as var0, other as somethingelse";
 
     const tokens = Scanner.init(alloc, rule_src).tokens;
     const actual = Parser.parseLeaky(alloc, End(InitExpr), tokens.items);
@@ -104,4 +121,19 @@ test "InitExpr" {
     // try pretty.print(alloc, actual, .{});
 
     _ = actual.success_result;
+}
+
+test "SaveExpr" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    const rule_src = "asdf.B() as var0, Stuff(), PostForm{ session, asdf: g } as Post";
+
+    const tokens = Scanner.init(alloc, rule_src).tokens;
+    const actual = Parser.parseLeaky(alloc, End(SaveExpr), tokens.items);
+
+    try pretty.print(alloc, actual, .{});
+
+    // _ = actual.success_result;
 }
