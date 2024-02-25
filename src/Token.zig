@@ -8,7 +8,6 @@ pub const Variant = enum {
     DOT,
     EOF, // End of file
     IDENTIFIER,
-    QUOTED_TEXT,
     LEFT_BRACE,
     RIGHT_BRACE,
     LESS_THAN,
@@ -28,7 +27,6 @@ fn stringify(variant: Variant) []const u8 {
         .DOT => ".",
         .EOF => "end of file",
         .IDENTIFIER => "identifier",
-        .QUOTED_TEXT => "quoted text",
         .LEFT_BRACE => "(",
         .RIGHT_BRACE => ")",
         .LESS_THAN => "<",
