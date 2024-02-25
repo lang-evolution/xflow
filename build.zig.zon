@@ -23,6 +23,10 @@
             .url = "https://api.github.com/repos/timfayz/pretty/tarball/main",
             .hash = "1220332319a9a6eebd15e1f865d635594ef3c4bf35ac04a2a63a3661181472ea9543",
         },
+        .chameleon = .{
+            .url = "https://api.github.com/repos/xflow-systems/chameleon/tarball/main",
+            .hash = "1220a5251fb57d99dc513600498a53d71b8d737e034b16528823d8cd96416004d205",
+        },
     },
     .paths = .{
         // This makes *all* files, recursively, included in this package. It is generally

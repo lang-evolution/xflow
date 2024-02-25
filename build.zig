@@ -106,4 +106,7 @@ fn addDependencies(b: *std.Build, step: *std.Build.Step.Compile, opts: anytype) 
 
     const pretty = b.dependency("pretty", opts);
     step.root_module.addImport("pretty", pretty.module("pretty"));
+
+    const chameleon = b.dependency("chameleon", .{});
+    step.root_module.addImport("chameleon", chameleon.module("chameleon"));
 }
