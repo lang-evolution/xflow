@@ -1,4 +1,11 @@
-CommentForm(session, id, post_id, body) :-
+PostForm(session, id, name, body) :-
+    PostId(@session: Session, id: Id),
+    PostName(@session: Session, name: String),
+    PostBody(@session: Session, body: String). 
+
+AllPosts(id, name, body) :- Post(@id: Id, name: String, body: String).
+
+CommentForm(session, post_id, id, body) :-
     CommentId(@session: Session, @post_id: Id, id: Id),
     CommentBody(@session: Session, @post_id: Id, body: String). 
 
