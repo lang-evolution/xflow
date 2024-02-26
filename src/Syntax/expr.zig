@@ -80,7 +80,7 @@ pub const SaveValueOrQuery = LOC(union(enum) {
 
 pub const SaveExpr = SepBy(V.COMMA, SaveValueOrQuery, struct { *const SaveExpr });
 
-fn End(expr: type) type {
+pub fn End(expr: type) type {
     return LOC(struct {
         expr: expr,
         _0: Terminal(V.EOF),

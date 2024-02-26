@@ -9,7 +9,7 @@ CommentForm(session, post_id, id, body) :-
     CommentId(@session: Session, @post_id: Id, id: Id),
     CommentBody(@session: Session, @post_id: Id, body: String). 
 
-AllComments(id, post_id, body) :- Comment(@id: Id, post_id: Id, body: String).
+AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 
 ```Post(children: HTML, post: Post)
 <div>
