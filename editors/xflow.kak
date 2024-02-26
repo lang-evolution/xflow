@@ -27,10 +27,6 @@ add-highlighter shared/xflow/comment region //     '$'                    fill c
 add-highlighter shared/xflow/script  default-region				          ref prolog
 add-highlighter shared/xflow/tag     region <          >                  regions
 
-add-highlighter shared/xflow/block region \{((#|:|/)\w+)? \} regions
-add-highlighter shared/xflow/block/ default-region fill meta
-add-highlighter shared/xflow/block/inner region -recurse \{ \{((#|:|/)\w+)?\K (?=\}) ref javascript
-
 add-highlighter shared/xflow/tag/base default-region ref html/tag
 add-highlighter shared/xflow/tag/inner region \[         \]	    ref prolog
 add-highlighter shared/xflow/tag/block region -recurse \{ \{ \} ref xflow/block
