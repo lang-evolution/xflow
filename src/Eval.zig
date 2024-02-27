@@ -10,6 +10,7 @@ const Lean = @import("./Lean.zig");
 const Terminal = Parser.Terminal;
 const Token = @import("./Token.zig");
 const V = Token.Variant;
+const LOC = Location.LOC;
 
 const Eval = @This();
 
@@ -43,6 +44,18 @@ pub const Derived = struct {
     fields: std.ArrayList(Field),
 };
 
+pub const DeriveFailure = union(enum) {
+    invalid_type: struct {
+        expected_type: []const u8,
+        actual_type: []const u8,
+    },
+};
+
+pub const DeriveResult = union(enum) {
+    success: std.ArrayList(Derived),
+    failure: LOC(DeriveFailure),
+};
+
 alloc: std.mem.Allocator,
 rules: std.ArrayList(rule.Rule),
 facts: std.ArrayList(Fact),
@@ -51,7 +64,7 @@ pub fn addFact(self: *Eval, fact: Fact) void {
     _ = self.facts.append(fact) catch unreachable;
 }
 
-pub fn derive(self: *Eval) std.ArrayList(Derived) {
+pub fn derive(self: *Eval) DeriveResult {
     const derived = std.ArrayList(Derived).init(self.alloc);
 
     for (self.rules.items) |inner_rule| {
@@ -71,22 +84,36 @@ pub fn derive(self: *Eval) std.ArrayList(Derived) {
         const body = Lean.flatten(self.alloc, rule.BodyClause, inner_rule.loc_value.body);
         for (body.items) |body_clause| {
             const body_clause_name_hash = hash(body_clause.loc_value.name.loc_value.term_value.?);
-            _ = body_clause_name_hash;
 
-            const body_attributes = Lean.flatten(self.alloc, rule.BodyAttribute, body_clause.loc_value.attributes);
-            for (body_attributes.items) |body_attribute| {
-                const body_attribute_name_hash = hash(body_attribute.loc_value.name.loc_value.term_value.?);
-                const body_attribute_type = body_attribute.loc_value.ty.loc_value.term_value.?;
+            for (self.facts.items) |fact| {
+                if (fact.name.hash_out == body_clause_name_hash.hash_out) {
+                    const body_attributes = Lean.flatten(self.alloc, rule.BodyAttribute, body_clause.loc_value.attributes);
+                    _ = body_attributes;
+                    // for (body_attributes.items) |body_attribute| {
+                    //     const body_attribute_name_hash = hash(body_attribute.loc_value.name.loc_value.term_value.?);
+                    //     _ = body_attribute_name_hash;
+                    //     const body_attribute_type = body_attribute.loc_value.ty.loc_value.term_value.?;
 
-                _ = pretty.print(self.alloc, body_attribute_type, .{}) catch unreachable;
-                _ = pretty.print(self.alloc, body_attribute_name_hash, .{}) catch unreachable;
+                    //     // for (self.facts.items) |fact| {
+                    //     //     if (fact.name.hash_out == body_attribute_name_hash.hash_out) {
+                    //     //         for (fact.fields.items) |field| {
+
+                    //     //         }
+                    //     //     }
+                    //     // }
+
+                    //     _ = pretty.print(self.alloc, body_attribute_type, .{}) catch unreachable;
+                    // }
+                    _ = pretty.print(self.alloc, body_clause.loc_value.name.loc_value.term_value.?, .{}) catch unreachable;
+                }
             }
+            // _ = pretty.print(self.alloc, body_clause.loc_value.name.loc_value.term_value.?, .{}) catch unreachable;
         }
 
         // _ = pretty.print(self.alloc, body, .{}) catch unreachable;
     }
 
-    return derived;
+    return .{ .success = derived };
 }
 
 pub fn init(alloc: std.mem.Allocator, file: Syntax.XFlowFile) Eval {
@@ -159,7 +186,7 @@ test "Deriving Facts" {
     var expected_derived = std.ArrayList(Derived).init(alloc);
     try expected_derived.append(.{ .name = hash("PostForm"), .fields = post_form_fields });
 
-    const actual_derived = eval.derive();
+    const actual_derived = eval.derive().success;
 
     try testing.expectEqualDeep(expected_derived, actual_derived);
 }
