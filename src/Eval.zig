@@ -5,6 +5,11 @@ const rule = @import("./Syntax/rule.zig");
 const Syntax = @import("./Syntax.zig");
 const Scanner = @import("./Scanner.zig");
 const Parser = @import("./Parser.zig");
+const pretty = @import("pretty");
+const Lean = @import("./Lean.zig");
+const Terminal = Parser.Terminal;
+const Token = @import("./Token.zig");
+const V = Token.Variant;
 
 const Eval = @This();
 
@@ -48,6 +53,39 @@ pub fn addFact(self: *Eval, fact: Fact) void {
 
 pub fn derive(self: *Eval) std.ArrayList(Derived) {
     const derived = std.ArrayList(Derived).init(self.alloc);
+
+    for (self.rules.items) |inner_rule| {
+        const head = inner_rule.loc_value.head;
+        const name = head.loc_value.name;
+
+        const head_name_hash = hash(name.loc_value.term_value.?);
+        _ = head_name_hash;
+
+        const attributes = Lean.flatten(self.alloc, Terminal(V.IDENTIFIER), head.loc_value.attributes);
+        for (attributes.items) |attribute| {
+            const attribute_name_hash = hash(attribute.loc_value.term_value.?);
+            _ = attribute_name_hash;
+            // _ = pretty.print(self.alloc, attribute_name_hash, .{}) catch unreachable;
+        }
+
+        const body = Lean.flatten(self.alloc, rule.BodyClause, inner_rule.loc_value.body);
+        for (body.items) |body_clause| {
+            const body_clause_name_hash = hash(body_clause.loc_value.name.loc_value.term_value.?);
+            _ = body_clause_name_hash;
+
+            const body_attributes = Lean.flatten(self.alloc, rule.BodyAttribute, body_clause.loc_value.attributes);
+            for (body_attributes.items) |body_attribute| {
+                const body_attribute_name_hash = hash(body_attribute.loc_value.name.loc_value.term_value.?);
+                const body_attribute_type = body_attribute.loc_value.ty.loc_value.term_value.?;
+
+                _ = pretty.print(self.alloc, body_attribute_type, .{}) catch unreachable;
+                _ = pretty.print(self.alloc, body_attribute_name_hash, .{}) catch unreachable;
+            }
+        }
+
+        // _ = pretty.print(self.alloc, body, .{}) catch unreachable;
+    }
+
     return derived;
 }
 
