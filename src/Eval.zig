@@ -12,7 +12,10 @@ const Eval = @This();
 // by storing all names as hashes to we can super-efficiently compare u64's
 // instead of strings
 
-const Hash = u64;
+const Hash = struct {
+    hash_out: u64,
+    // original: []const u8,
+};
 
 pub const Value = union(enum) {
     session: u64,
@@ -66,16 +69,20 @@ pub fn init(alloc: std.mem.Allocator, file: Syntax.XFlowFile) Eval {
     };
 }
 
-fn hash(src: []const u8) u64 {
+fn hash(src: []const u8) Hash {
     const key = [_]u8{0} ** 16;
     var sip_hash = std.hash.SipHash64(4, 8).init(&key);
     sip_hash.update(src);
-    return sip_hash.finalInt();
+    const hash_out: u64 = sip_hash.finalInt();
+    return Hash{
+        .hash_out = hash_out,
+        // .original = src,
+    };
 }
 
 test "hash" {
-    try testing.expectEqual(hash("asdf"), 14566008130134881732);
-    try testing.expectEqual(hash("something"), 5765773755774654586);
+    try testing.expectEqual(hash("asdf").hash_out, 14566008130134881732);
+    try testing.expectEqualDeep(hash("something").hash_out, 5765773755774654586);
 }
 
 test "Deriving Facts" {
@@ -86,32 +93,35 @@ test "Deriving Facts" {
     const rule_src = @embedFile("./parser_examples/forms.xfl");
 
     const scan = Scanner.init(alloc, rule_src);
-    // try pretty.print(alloc, scan.lexical_errors, .{});
     const xflow_file = Parser.parseLeaky(alloc, Syntax.XFlowFile, scan.tokens.items).success_result;
 
     var post_id_fields = std.ArrayList(Field).init(alloc);
     try post_id_fields.append(.{ .name = hash("session"), .value = .{ .session = 100 } });
     try post_id_fields.append(.{ .name = hash("id"), .value = .{ .id = 1 } });
 
+    var post_name_fields = std.ArrayList(Field).init(alloc);
+    try post_name_fields.append(.{ .name = hash("session"), .value = .{ .session = 100 } });
+    try post_name_fields.append(.{ .name = hash("name"), .value = .{ .string = "Post1" } });
+
+    var post_body_fields = std.ArrayList(Field).init(alloc);
+    try post_body_fields.append(.{ .name = hash("session"), .value = .{ .session = 100 } });
+    try post_body_fields.append(.{ .name = hash("body"), .value = .{ .string = "some interesting info" } });
+
     var eval = init(alloc, xflow_file);
     eval.addFact(.{ .name = hash("PostId"), .fields = post_id_fields });
+    eval.addFact(.{ .name = hash("PostName"), .fields = post_name_fields });
+    eval.addFact(.{ .name = hash("PostBody"), .fields = post_body_fields });
 
-    // Add Fact PostId(session: 100, id: 1)
-    // Add Fact PostName(session: 100, name: "Post1")
-    // Add Fact PostBody(session: 100, body: "some interesting info")
+    var post_form_fields = std.ArrayList(Field).init(alloc);
+    try post_form_fields.append(.{ .name = hash("session"), .value = .{ .session = 100 } });
+    try post_form_fields.append(.{ .name = hash("id"), .value = .{ .id = 1 } });
+    try post_form_fields.append(.{ .name = hash("name"), .value = .{ .string = "Post1" } });
+    try post_form_fields.append(.{ .name = hash("body"), .value = .{ .string = "some interesting info" } });
 
-    // derive
-    // PostForm(session: 100, id: 1, name: "Post1", body: "..")
+    var expected_derived = std.ArrayList(Derived).init(alloc);
+    try expected_derived.append(.{ .name = hash("PostForm"), .fields = post_form_fields });
 
-    //     const rule: Rule = .{
-    //         .head = "PostForm",
-    //         .fields = &.{
-    //             "session",
-    //             "id",
-    //             "name",
-    //             "body",
-    //         },
-    //     };
+    const actual_derived = eval.derive();
 
-    //     _ = rule;
+    try testing.expectEqualDeep(expected_derived, actual_derived);
 }
