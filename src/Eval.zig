@@ -59,6 +59,7 @@ pub const DeriveResult = union(enum) {
 alloc: std.mem.Allocator,
 rules: std.ArrayList(rule.Rule),
 facts: std.ArrayList(Fact),
+scanned_bindings: std.AutoHashMap(u64, void),
 
 pub fn addFact(self: *Eval, fact: Fact) void {
     _ = self.facts.append(fact) catch unreachable;
@@ -70,6 +71,17 @@ pub fn fieldValueType(value: Value) []const u8 {
         .id => "Id",
         .string => "String",
     };
+}
+
+pub const ScannedBindings = struct {
+    head_name: Hash,
+    bindings: []?Value,
+};
+
+fn scannedBindingsHash(scanned_bindings: ScannedBindings) u64 {
+    var hasher = std.hash.Wyhash.init(0);
+    std.hash.autoHashStrat(&hasher, scanned_bindings, .Deep);
+    return hasher.final();
 }
 
 fn match(self: *Eval, bindings: []?Value, head_name: Hash, head_attributes: std.ArrayList(Hash), body_clauses: std.ArrayList(Hash)) std.ArrayList(Derived) {
@@ -133,18 +145,27 @@ fn match(self: *Eval, bindings: []?Value, head_name: Hash, head_attributes: std.
                             }
                         }
                     }
-                    
-                    std.debug.print("bound items -- {any}\n", .{copied_bindings});
 
-                    if (bound_items) {
-                        _ = derived.appendSlice(self.match(copied_bindings, head_name, head_attributes, body_clauses).items) catch unreachable;
+                    const scanned_bindings = ScannedBindings{
+                        .head_name = head_name,
+                        .bindings = copied_bindings,
+                    };
+
+                    const scanned_bindings_hash = scannedBindingsHash(scanned_bindings);
+
+                    if (!self.scanned_bindings.contains(scanned_bindings_hash)) {
+                        _ = self.scanned_bindings.put(scanned_bindings_hash, {}) catch unreachable;
+
+                        // std.debug.print("bound items -- {any}\n", .{copied_bindings});
+
+                        if (bound_items) {
+                            _ = derived.appendSlice(self.match(copied_bindings, head_name, head_attributes, body_clauses).items) catch unreachable;
+                        }
                     }
                 }
             }
         }
     }
-
-    std.debug.print("asdf\n", .{});
 
     return derived;
 }
@@ -209,8 +230,6 @@ pub fn derive(self: *Eval) DeriveResult {
         _ = derived.appendSlice(self.match(bindings, head_name_hash, head_attribute_hashes, body_clause_hashes).items) catch unreachable;
     }
 
-    // var existing_derived = std.HashMap(u64, void).init(self.alloc);
-
     return .{ .success = derived };
 }
 
@@ -229,6 +248,7 @@ pub fn init(alloc: std.mem.Allocator, file: Syntax.XFlowFile) Eval {
         .alloc = alloc,
         .rules = rules,
         .facts = std.ArrayList(Fact).init(alloc),
+        .scanned_bindings = std.AutoHashMap(u64, void).init(alloc),
     };
 }
 
@@ -321,8 +341,8 @@ test "Deriving Facts" {
     const actual_derived = eval.derive().success;
 
     // _ = actual_derived;
-    
-    _ = pretty.print(alloc, actual_derived, .{}) catch unreachable;
+
+    // _ = pretty.print(alloc, actual_derived, .{}) catch unreachable;
 
     try testing.expectEqualDeep(expected_derived, actual_derived);
 }
