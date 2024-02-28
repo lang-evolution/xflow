@@ -9,17 +9,16 @@ const Server = @This();
 
 const port = 8000;
 
+var server: Server = undefined;
+
 fn handleRequest(request: zap.Request) void {
     request.sendBody("hello") catch return;
 }
 
-fn begin(self: *Server) !void {
-    _  = self;
-    
+fn begin() !void {
     var listener = zap.HttpListener.init(.{
         .port = port,
         .on_request = handleRequest,
-        .log = false,
         .max_clients = 100000,
     });
     try listener.listen();
@@ -32,10 +31,10 @@ fn begin(self: *Server) !void {
 }
 
 pub fn serve(file: Syntax.XFlowFile) void {
-    var server = Server{
+    server = Server{
         .file = file,
     };
-    server.begin() catch |err| {
+    begin() catch |err| {
         std.debug.print("Server error: {}", .{err});
         std.os.exit(1);
     };
