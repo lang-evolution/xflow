@@ -122,9 +122,16 @@ fn match(self: *Eval, bindings: []?Value, head_name: Hash, head_attributes: std.
                 for (bindings, 0..) |binding, binding_index| {
                     if (binding) |inner_binding| {
                         for (fact.fields.items) |field| {
-                            if (field.name.hash_out == head_attributes.items[binding_index].hash_out and !std.meta.eql(field.value, inner_binding)) {
-                                all_bindings_match = false;
-                                break;
+                            if (field.name.hash_out == head_attributes.items[binding_index].hash_out) {
+                                if (@intFromEnum(field.value) != @intFromEnum(inner_binding)) {
+                                    // TODO make more expressive error message
+                                    std.debug.print("Fields with same name but differing types detected");
+                                }
+
+                                if (!std.meta.eql(field.value, inner_binding)) {
+                                    all_bindings_match = false;
+                                    break;
+                                }
                             }
                         }
                     }
@@ -171,9 +178,8 @@ fn match(self: *Eval, bindings: []?Value, head_name: Hash, head_attributes: std.
 }
 
 pub fn derive(self: *Eval) DeriveResult {
-
     self.scanned_bindings = std.AutoHashMap(u64, void).init(self.alloc);
-    
+
     var derived = std.ArrayList(Derived).init(self.alloc);
 
     for (self.rules.items) |inner_rule| {
