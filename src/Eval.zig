@@ -72,26 +72,84 @@ pub fn fieldValueType(value: Value) []const u8 {
     };
 }
 
+fn match(self: *Eval, bindings: []?Value, head_name: Hash, head_attributes: std.ArrayList(Hash), body_clauses: std.ArrayList(Hash)) std.ArrayList(Derived) {
+    var derived = std.ArrayList(Derived).init(self.alloc);
+
+    // All head attributes have been bound. We found a derivation!
+
+    var all_bindings_used = true;
+    for (bindings) |binding| {
+        if (binding == null) {
+            all_bindings_used = false;
+            break;
+        }
+    }
+
+    if (all_bindings_used) {
+        var fields = std.ArrayList(Field).init(self.alloc);
+        for (bindings, head_attributes.items) |binding, head_attribute| {
+            _ = fields.append(.{
+                .name = head_attribute,
+                .value = binding.?,
+            }) catch unreachable;
+        }
+        _ = derived.append(.{
+            .name = head_name,
+            .fields = fields,
+        }) catch unreachable;
+        return derived;
+    }
+
+    for (self.facts.items) |fact| {
+        for (body_clauses.items) |body_clause_name| {
+            if (fact.name.hash_out == body_clause_name.hash_out) {
+                var all_bindings_match = true;
+
+                for (bindings, 0..) |binding, binding_index| {
+                    if (binding) |inner_binding| {
+                        for (fact.fields.items) |field| {
+                            if (field.name.hash_out == head_attributes.items[binding_index].hash_out and std.meta.eql(field.value, inner_binding)) {
+                                all_bindings_match = false;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                if (all_bindings_match) {
+                    std.debug.print("abm\n", .{});
+                }
+            }
+        }
+    }
+
+    std.debug.print("asdf\n", .{});
+
+    return derived;
+}
+
 pub fn derive(self: *Eval) DeriveResult {
-    const derived = std.ArrayList(Derived).init(self.alloc);
+    var derived = std.ArrayList(Derived).init(self.alloc);
 
     for (self.rules.items) |inner_rule| {
         const head = inner_rule.loc_value.head;
         const name = head.loc_value.name;
 
         const head_name_hash = hash(name.loc_value.term_value.?);
-        _ = head_name_hash;
 
         const attributes = Lean.flatten(self.alloc, Terminal(V.IDENTIFIER), head.loc_value.attributes);
+        var head_attribute_hashes = std.ArrayList(Hash).init(self.alloc);
         for (attributes.items) |attribute| {
             const attribute_name_hash = hash(attribute.loc_value.term_value.?);
-            _ = attribute_name_hash;
+            _ = head_attribute_hashes.append(attribute_name_hash) catch unreachable;
             // _ = pretty.print(self.alloc, attribute_name_hash, .{}) catch unreachable;
         }
 
         const body = Lean.flatten(self.alloc, rule.BodyClause, inner_rule.loc_value.body);
+        var body_clause_hashes = std.ArrayList(Hash).init(self.alloc);
         for (body.items) |body_clause| {
             const body_clause_name_hash = hash(body_clause.loc_value.name.loc_value.term_value.?);
+            _ = body_clause_hashes.append(body_clause_name_hash) catch unreachable;
 
             for (self.facts.items) |fact| {
                 if (fact.name.hash_out == body_clause_name_hash.hash_out) {
@@ -116,28 +174,18 @@ pub fn derive(self: *Eval) DeriveResult {
                         }
                     }
 
-                    // for (body_attributes.items) |body_attribute| {
-                    //     const body_attribute_name_hash = hash(body_attribute.loc_value.name.loc_value.term_value.?);
-                    //     _ = body_attribute_name_hash;
-                    //     const body_attribute_type = body_attribute.loc_value.ty.loc_value.term_value.?;
-
-                    //     // for (self.facts.items) |fact| {
-                    //     //     if (fact.name.hash_out == body_attribute_name_hash.hash_out) {
-                    //     //         for (fact.fields.items) |field| {
-
-                    //     //         }
-                    //     //     }
-                    //     // }
-
-                    //     _ = pretty.print(self.alloc, body_attribute_type, .{}) catch unreachable;
-                    // }
-                    _ = pretty.print(self.alloc, body_clause.loc_value.name.loc_value.term_value.?, .{}) catch unreachable;
+                    // _ = pretty.print(self.alloc, body_clause.loc_value.name.loc_value.term_value.?, .{}) catch unreachable;
                 }
             }
-            // _ = pretty.print(self.alloc, body_clause.loc_value.name.loc_value.term_value.?, .{}) catch unreachable;
         }
 
-        // _ = pretty.print(self.alloc, body, .{}) catch unreachable;
+        const bindings = self.alloc.alloc(?Value, head_attribute_hashes.items.len) catch {
+            unreachable;
+        };
+        for (0..bindings.len) |binding_index| {
+            bindings[binding_index] = null;
+        }
+        _ = derived.appendSlice(self.match(bindings, head_name_hash, head_attribute_hashes, body_clause_hashes).items) catch unreachable;
     }
 
     return .{ .success = derived };
@@ -212,44 +260,44 @@ test "Invalid Type" {
 }
 
 test "Deriving Facts" {
-    // var arena = std.heap.ArenaAllocator.init(testing.allocator);
-    // const alloc = arena.allocator();
-    // defer arena.deinit();
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
 
-    // const rule_src = @embedFile("./parser_examples/forms.xfl");
+    const rule_src = @embedFile("./parser_examples/forms.xfl");
 
-    // const scan = Scanner.init(alloc, rule_src);
-    // const xflow_file = Parser.parseLeaky(alloc, Syntax.XFlowFile, scan.tokens.items).success_result;
+    const scan = Scanner.init(alloc, rule_src);
+    const xflow_file = Parser.parseLeaky(alloc, Syntax.XFlowFile, scan.tokens.items).success_result;
 
-    // var post_id_fields = std.ArrayList(Field).init(alloc);
-    // try post_id_fields.append(.{ .name = hash("session"), .value = .{ .session = 100 } });
-    // try post_id_fields.append(.{ .name = hash("id"), .value = .{ .id = 1 } });
+    var post_id_fields = std.ArrayList(Field).init(alloc);
+    try post_id_fields.append(.{ .name = hash("session"), .value = .{ .session = 100 } });
+    try post_id_fields.append(.{ .name = hash("id"), .value = .{ .id = 1 } });
 
-    // var post_name_fields = std.ArrayList(Field).init(alloc);
-    // try post_name_fields.append(.{ .name = hash("session"), .value = .{ .session = 100 } });
-    // try post_name_fields.append(.{ .name = hash("name"), .value = .{ .string = "Post1" } });
+    var post_name_fields = std.ArrayList(Field).init(alloc);
+    try post_name_fields.append(.{ .name = hash("session"), .value = .{ .session = 100 } });
+    try post_name_fields.append(.{ .name = hash("name"), .value = .{ .string = "Post1" } });
 
-    // var post_body_fields = std.ArrayList(Field).init(alloc);
-    // try post_body_fields.append(.{ .name = hash("session"), .value = .{ .session = 100 } });
-    // try post_body_fields.append(.{ .name = hash("body"), .value = .{ .string = "some interesting info" } });
+    var post_body_fields = std.ArrayList(Field).init(alloc);
+    try post_body_fields.append(.{ .name = hash("session"), .value = .{ .session = 100 } });
+    try post_body_fields.append(.{ .name = hash("body"), .value = .{ .string = "some interesting info" } });
 
-    // var eval = init(alloc, xflow_file);
-    // eval.addFact(.{ .name = hash("PostId"), .fields = post_id_fields });
-    // eval.addFact(.{ .name = hash("PostName"), .fields = post_name_fields });
-    // eval.addFact(.{ .name = hash("PostBody"), .fields = post_body_fields });
+    var eval = init(alloc, xflow_file);
+    eval.addFact(.{ .name = hash("PostId"), .fields = post_id_fields });
+    eval.addFact(.{ .name = hash("PostName"), .fields = post_name_fields });
+    eval.addFact(.{ .name = hash("PostBody"), .fields = post_body_fields });
 
-    // var post_form_fields = std.ArrayList(Field).init(alloc);
-    // try post_form_fields.append(.{ .name = hash("session"), .value = .{ .session = 100 } });
-    // try post_form_fields.append(.{ .name = hash("id"), .value = .{ .id = 1 } });
-    // try post_form_fields.append(.{ .name = hash("name"), .value = .{ .string = "Post1" } });
-    // try post_form_fields.append(.{ .name = hash("body"), .value = .{ .string = "some interesting info" } });
+    var post_form_fields = std.ArrayList(Field).init(alloc);
+    try post_form_fields.append(.{ .name = hash("session"), .value = .{ .session = 100 } });
+    try post_form_fields.append(.{ .name = hash("id"), .value = .{ .id = 1 } });
+    try post_form_fields.append(.{ .name = hash("name"), .value = .{ .string = "Post1" } });
+    try post_form_fields.append(.{ .name = hash("body"), .value = .{ .string = "some interesting info" } });
 
-    // var expected_derived = std.ArrayList(Derived).init(alloc);
-    // try expected_derived.append(.{ .name = hash("PostForm"), .fields = post_form_fields });
+    var expected_derived = std.ArrayList(Derived).init(alloc);
+    try expected_derived.append(.{ .name = hash("PostForm"), .fields = post_form_fields });
 
-    // const actual_derived = eval.derive().success;
+    const actual_derived = eval.derive().success;
 
     // _ = actual_derived;
 
-    // // try testing.expectEqualDeep(expected_derived, actual_derived);
+    try testing.expectEqualDeep(expected_derived, actual_derived);
 }
