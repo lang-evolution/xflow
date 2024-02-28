@@ -109,4 +109,9 @@ fn addDependencies(b: *std.Build, step: *std.Build.Step.Compile, opts: anytype) 
 
     const chameleon = b.dependency("chameleon", .{});
     step.root_module.addImport("chameleon", chameleon.module("chameleon"));
+
+    const zap = b.dependency("zap", opts);
+
+    step.root_module.addImport("zap", zap.module("zap"));
+    step.linkLibrary(zap.artifact("facil.io"));
 }

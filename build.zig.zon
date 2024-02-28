@@ -27,6 +27,10 @@
             .url = "https://api.github.com/repos/xflow-systems/chameleon/tarball/main",
             .hash = "1220a5251fb57d99dc513600498a53d71b8d737e034b16528823d8cd96416004d205",
         },
+        .zap = .{
+            .url = "https://github.com/zigzap/zap/archive/zig-0.12.0.tar.gz",
+            .hash = "1220ca283c7e4240adbf9dfa31f7894818efc93ce54300521dad777a2670e9674dd8",
+        },
     },
     .paths = .{
         // This makes *all* files, recursively, included in this package. It is generally
