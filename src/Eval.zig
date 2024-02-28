@@ -171,6 +171,9 @@ fn match(self: *Eval, bindings: []?Value, head_name: Hash, head_attributes: std.
 }
 
 pub fn derive(self: *Eval) DeriveResult {
+
+    self.scanned_bindings = std.AutoHashMap(u64, void).init(self.alloc);
+    
     var derived = std.ArrayList(Derived).init(self.alloc);
 
     for (self.rules.items) |inner_rule| {
@@ -248,7 +251,8 @@ pub fn init(alloc: std.mem.Allocator, file: Syntax.XFlowFile) Eval {
         .alloc = alloc,
         .rules = rules,
         .facts = std.ArrayList(Fact).init(alloc),
-        .scanned_bindings = std.AutoHashMap(u64, void).init(alloc),
+        // We reinitialize these every time derive is called
+        .scanned_bindings = undefined,
     };
 }
 
