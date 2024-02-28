@@ -316,6 +316,11 @@ test "Deriving Facts" {
     try post_id_fields.append(.{ .name = hash("session"), .value = .{ .session = 100 } });
     try post_id_fields.append(.{ .name = hash("id"), .value = .{ .id = 1 } });
 
+    // Decoy fields - should be ignored
+    var post_id_fields_decoy = std.ArrayList(Field).init(alloc);
+    try post_id_fields_decoy.append(.{ .name = hash("session"), .value = .{ .session = 9999999 } });
+    try post_id_fields_decoy.append(.{ .name = hash("id"), .value = .{ .id = 1 } });
+
     var post_name_fields = std.ArrayList(Field).init(alloc);
     try post_name_fields.append(.{ .name = hash("session"), .value = .{ .session = 100 } });
     try post_name_fields.append(.{ .name = hash("name"), .value = .{ .string = "Post1" } });
@@ -326,6 +331,7 @@ test "Deriving Facts" {
 
     var eval = init(alloc, xflow_file);
     eval.addFact(.{ .name = hash("PostId"), .fields = post_id_fields });
+    eval.addFact(.{ .name = hash("PostId"), .fields = post_id_fields_decoy });
     eval.addFact(.{ .name = hash("PostName"), .fields = post_name_fields });
     eval.addFact(.{ .name = hash("PostBody"), .fields = post_body_fields });
 
