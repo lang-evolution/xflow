@@ -105,10 +105,12 @@ fn match(self: *Eval, bindings: []?Value, head_name: Hash, head_attributes: std.
             if (fact.name.hash_out == body_clause_name.hash_out) {
                 var all_bindings_match = true;
 
+                // Check that all preexisting bindings match
+
                 for (bindings, 0..) |binding, binding_index| {
                     if (binding) |inner_binding| {
                         for (fact.fields.items) |field| {
-                            if (field.name.hash_out == head_attributes.items[binding_index].hash_out and std.meta.eql(field.value, inner_binding)) {
+                            if (field.name.hash_out == head_attributes.items[binding_index].hash_out and !std.meta.eql(field.value, inner_binding)) {
                                 all_bindings_match = false;
                                 break;
                             }
@@ -116,8 +118,27 @@ fn match(self: *Eval, bindings: []?Value, head_name: Hash, head_attributes: std.
                     }
                 }
 
+                // Find the next available binding
+
                 if (all_bindings_match) {
-                    std.debug.print("abm\n", .{});
+                    var copied_bindings = self.alloc.dupe(?Value, bindings) catch unreachable;
+                    var bound_items = false;
+                    for (fact.fields.items) |field| {
+                        for (bindings, 0..) |binding, binding_index| {
+                            if (binding) |_| {} else {
+                                if (field.name.hash_out == head_attributes.items[binding_index].hash_out) {
+                                    bound_items = true;
+                                    copied_bindings[binding_index] = field.value;
+                                }
+                            }
+                        }
+                    }
+                    
+                    std.debug.print("bound items -- {any}\n", .{copied_bindings});
+
+                    if (bound_items) {
+                        _ = derived.appendSlice(self.match(copied_bindings, head_name, head_attributes, body_clauses).items) catch unreachable;
+                    }
                 }
             }
         }
@@ -187,6 +208,8 @@ pub fn derive(self: *Eval) DeriveResult {
         }
         _ = derived.appendSlice(self.match(bindings, head_name_hash, head_attribute_hashes, body_clause_hashes).items) catch unreachable;
     }
+
+    // var existing_derived = std.HashMap(u64, void).init(self.alloc);
 
     return .{ .success = derived };
 }
@@ -298,6 +321,8 @@ test "Deriving Facts" {
     const actual_derived = eval.derive().success;
 
     // _ = actual_derived;
+    
+    _ = pretty.print(alloc, actual_derived, .{}) catch unreachable;
 
     try testing.expectEqualDeep(expected_derived, actual_derived);
 }
