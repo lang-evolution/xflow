@@ -18,7 +18,7 @@ var server: Server = undefined;
 const WebSocketHandler = WebSockets.Handler(Context);
 var GlobalContextManager: ContextManager = undefined;
 
-const Context = struct {
+pub const Context = struct {
     used: bool = false,
     subscribeArgs: WebSocketHandler.SubscribeArgs = undefined,
     settings: WebSocketHandler.WebSocketSettings = undefined,
@@ -130,7 +130,6 @@ fn handleRequest(request: zap.Request) void {
 
 pub fn serve(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) void {
     GlobalContextManager = ContextManager.init(allocator, xflow_file);
-    
 
     var listener = zap.HttpListener.init(.{
         .port = port,

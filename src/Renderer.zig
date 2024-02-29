@@ -1,6 +1,7 @@
 const std = @import("std");
 const testing = std.testing;
 const Syntax = @import("./Syntax.zig");
+const Server = @import("./Server.zig");
 
 const max_diffs = 1024 * 32;
 const max_attributes = 128;
@@ -12,6 +13,7 @@ used_diffs: usize = 0,
 const Renderer = @This();
 
 pub const ElementAttribute = struct {
+    used: bool = false,
     name: []const u8 = undefined,
     value: []const u8 = undefined,
 };
@@ -22,8 +24,9 @@ pub const LiveViewDiff = struct {
     element_attributes: []ElementAttribute,
 };
 
-fn render(self: *Renderer, template: []const u8) []LiveViewDiff {
+fn render(self: *Renderer, template: []const u8, context: ?*Server.Context) []LiveViewDiff {
     _ = template;
+    _ = context;
 
     return self.diffs[0..self.used_diffs];
 }
