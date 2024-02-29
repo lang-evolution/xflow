@@ -4,24 +4,25 @@ const Syntax = @import("./Syntax.zig");
 const Server = @import("./Server.zig");
 
 const max_diffs = 1024 * 32;
-const max_attributes = 128;
+const max_attributes = max_diffs * 128;
 
 xflow_file: Syntax.XFlowFile,
 diffs: []LiveViewDiff,
-used_diffs: usize = 0,
+attributes: []ElementAttribute,
+used_diffs: u32 = 0,
+used_attributes: u32 = 0,
 
 const Renderer = @This();
 
 pub const ElementAttribute = struct {
-    used: bool = false,
-    name: []const u8 = undefined,
-    value: []const u8 = undefined,
+    diff: u32 = 0,
+    name: [32]u8 = [_]u8{0} ** 32,
+    value: [32]u8 = [_]u8{0} ** 32,
 };
 
 pub const LiveViewDiff = struct {
-    parent_id: u64 = 0,
-    element_name: []const u8 = undefined,
-    element_attributes: []ElementAttribute,
+    parent_id: u32 = 0,
+    element_name: [32]u8 = [_]u8{0} ** 32,
 };
 
 fn render(self: *Renderer, template: []const u8, context: ?*Server.Context) []LiveViewDiff {
@@ -33,16 +34,15 @@ fn render(self: *Renderer, template: []const u8, context: ?*Server.Context) []Li
 
 pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) Renderer {
     const diffs = allocator.alloc(LiveViewDiff, max_diffs) catch unreachable;
-    for (diffs) |*diff| {
-        const element_attributes = allocator.alloc(ElementAttribute, max_attributes) catch unreachable;
-        @memset(element_attributes, .{});
-        diff.* = .{
-            .element_attributes = element_attributes,
-        };
-    }
-    
+    @memset(diffs, .{});
+    const attributes = allocator.alloc(ElementAttribute, max_attributes) catch unreachable;
+    @memset(attributes, .{});
+
+    std.log.info("asdf: {}", .{std.mem.sliceAsBytes(attributes[0..1]).len});
+
     return .{
         .xflow_file = xflow_file,
         .diffs = diffs,
+        .attributes = attributes,
     };
 }

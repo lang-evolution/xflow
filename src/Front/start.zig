@@ -4,16 +4,10 @@ const std = @import("std");
 const memory_size = 1024 * 1024 * 128;
 
 var alloc_buffer: [memory_size]u8 = undefined;
+var fba = std.heap.FixedBufferAllocator.init(&alloc_buffer);
+const allocator = fba.allocator();
 
-pub fn main() !void {
-    var fba = std.heap.FixedBufferAllocator.init(&alloc_buffer);
-    const allocator = fba.allocator();
-
-    const memory = try allocator.alloc(u8, 100);
-    defer allocator.free(memory);
-
-    // std.debug.print("asdf {any}\n", .{memory});
-}
+pub fn main() !void {}
 
 export fn bufferStart() usize {
     return @intFromPtr(&alloc_buffer[0]);
