@@ -125,7 +125,7 @@ fn match(self: *Eval, bindings: []?Value, head_name: Hash, head_attributes: std.
                             if (field.name.hash_out == head_attributes.items[binding_index].hash_out) {
                                 if (@intFromEnum(field.value) != @intFromEnum(inner_binding)) {
                                     // TODO make more expressive error message
-                                    std.debug.print("Fields with same name but differing types detected");
+                                    std.debug.print("Fields with same name but differing types detected", .{});
                                 }
 
                                 if (!std.meta.eql(field.value, inner_binding)) {

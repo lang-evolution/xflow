@@ -5,6 +5,7 @@ pub const Parser = @import("./Parser.zig");
 pub const Syntax = @import("./Syntax.zig");
 pub const Eval = @import("./Eval.zig");
 pub const Lean = @import("./Lean.zig");
+pub const Renderer = @import("./Renderer.zig");
 
 test {
     testing.refAllDecls(@This());
