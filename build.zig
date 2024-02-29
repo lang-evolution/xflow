@@ -110,7 +110,7 @@ pub fn build(b: *std.Build) void {
         .name = "xflow-front",
         .root_source_file = .{ .path = "src/Front/start.zig" },
         .target = wasm_target,
-        .optimize = .ReleaseSmall,
+        .optimize = .ReleaseSafe,
     });
 
     // <https://github.com/ziglang/zig/issues/8633>

@@ -2,21 +2,7 @@ import { WASI, File, OpenFile, ConsoleStdout, PreopenDirectory } from 'https://c
 
 document.body.innerHTML = "hello from xflow";
 
-function initWebSockets() {
-
-    var ws = new WebSocket('ws://localhost:8000');
-    ws.onmessage = msg => {
-        console.log('got: ', msg);
-    };
-
-    ws.onopen = () => {
-        ws.send("howdy from js");
-    }
-}
-
-initWebSockets();
-
-async function initWasm() {
+async function init() {
 
     let fileDescriptors = [
         new OpenFile(new File([])), // stdin
@@ -33,10 +19,22 @@ async function initWasm() {
     const context = await WebAssembly.instantiateStreaming(fetch("/path/doesnt/matter/xflow-front.wasm"), importObject);
     wasi.start(context.instance);
 
-    return context;
+    const { recieveMessage, bufferStart, printStart, memory } = context.instance.exports;
+    
+    const ws = new WebSocket('ws://localhost:8000');
+    ws.binaryType = "arraybuffer";
+    ws.onmessage = msg => {
+        const arr = new Uint8ClampedArray(memory.buffer);
+        arr[bufferStart()] = 99;
+        printStart();
+        
+        // console.log(new Int8Array(msg.data));
+        // recieveMessage(clamped_array, clamped_array.byteLength);
+    };
+
+    ws.onopen = () => {
+        ws.send("howdy from js");
+    }
 }
 
-initWasm().then(context => {
-    context.instance.exports.recieveMessage(1);
-    // console.log(wasi);
-});
+init();

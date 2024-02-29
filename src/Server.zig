@@ -88,7 +88,7 @@ const ContextManager = struct {
 fn onOpenWebSocket(context: ?*Context, handle: WebSockets.WsHandle) void {
     _ = context;
 
-    WebSocketHandler.write(handle, "welcome", true) catch {};
+    WebSocketHandler.write(handle, "welcome", false) catch {};
 }
 
 fn onCloseWebSocket(context: ?*Context, uuid: isize) void {
