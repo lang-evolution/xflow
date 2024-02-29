@@ -6,6 +6,9 @@ const reporter = @import("./reporter.zig");
 const Server = @import("./Server.zig");
 
 pub fn main() !void {
+
+    std.log.info("Allocating everything statically...", .{});
+    
     const stdin = std.io.getStdIn();
 
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);

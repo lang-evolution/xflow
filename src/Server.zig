@@ -1,6 +1,7 @@
 const std = @import("std");
 const testing = std.testing;
 const Syntax = @import("./Syntax.zig");
+const Renderer = @import("./Renderer.zig");
 const zap = @import("zap");
 const WebSockets = zap.WebSockets;
 
@@ -18,30 +19,27 @@ const WebSocketHandler = WebSockets.Handler(Context);
 var GlobalContextManager: ContextManager = undefined;
 
 const Context = struct {
-    index: usize,
-    userName: []const u8,
-    channel: []const u8,
-    subscribeArgs: WebSocketHandler.SubscribeArgs,
-    settings: WebSocketHandler.WebSocketSettings,
+    used: bool = false,
+    subscribeArgs: WebSocketHandler.SubscribeArgs = undefined,
+    settings: WebSocketHandler.WebSocketSettings = undefined,
+    renderer: *Renderer = undefined,
 };
 
 const ContextManager = struct {
     allocator: std.mem.Allocator,
-    channel: []const u8,
-    userNamePrefix: []const u8,
     lock: std.Thread.Mutex = .{},
-    contexts: []?Context = undefined,
+    contexts: []Context,
+    renderer: Renderer,
 
     const ContextManger = @This();
 
-    pub fn init(allocator: std.mem.Allocator, channelName: []const u8, userNamePrefix: []const u8) ContextManager {
-        const contexts = allocator.alloc(?Context, max_connections) catch unreachable;
-        @memset(contexts, null);
+    pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) ContextManager {
+        const contexts = allocator.alloc(Context, max_connections) catch unreachable;
+        @memset(contexts, .{});
         return .{
             .allocator = allocator,
-            .channel = channelName,
-            .userNamePrefix = userNamePrefix,
             .contexts = contexts,
+            .renderer = Renderer.init(allocator, xflow_file),
         };
     }
 
@@ -49,13 +47,10 @@ const ContextManager = struct {
         self.lock.lock();
         defer self.lock.unlock();
 
-        const userName = try std.fmt.allocPrint(self.allocator, "{s}{}", .{ self.userNamePrefix, self.contexts.len });
         const context: Context = .{
-            .index = undefined,
-            .userName = userName,
-            .channel = self.channel,
+            .used = true,
             .subscribeArgs = .{
-                .channel = self.channel,
+                .channel = "",
                 .force_text = true,
                 .context = null,
             },
@@ -68,13 +63,12 @@ const ContextManager = struct {
         };
 
         for (self.contexts, 0..) |inner_context, context_index| {
-            if (inner_context) |_| {} else {
+            if (!inner_context.used) {
                 self.contexts[context_index] = context;
-                const context_pointer = &self.contexts[context_index].?;
+                const context_pointer = &self.contexts[context_index];
 
                 context_pointer.subscribeArgs.context = context_pointer;
                 context_pointer.settings.context = context_pointer;
-                context_pointer.index = context_index;
 
                 return context_pointer;
             }
@@ -84,8 +78,9 @@ const ContextManager = struct {
     }
 
     pub fn removeContext(self: *ContextManager, context: ?*Context) void {
+        _ = self;
         if (context) |inner_context| {
-            self.contexts[inner_context.index] = null;
+            inner_context.used = false;
         }
     }
 };
@@ -94,7 +89,6 @@ fn onOpenWebSocket(context: ?*Context, handle: WebSockets.WsHandle) void {
     _ = context;
 
     WebSocketHandler.write(handle, "welcome", true) catch {};
-    
 }
 
 fn onCloseWebSocket(context: ?*Context, uuid: isize) void {
@@ -134,8 +128,9 @@ fn handleRequest(request: zap.Request) void {
     request.sendBody("<b>hello</b>") catch return;
 }
 
-fn begin(allocator: std.mem.Allocator) !void {
-    GlobalContextManager = ContextManager.init(allocator, "chatroom", "user-");
+pub fn serve(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) void {
+    GlobalContextManager = ContextManager.init(allocator, xflow_file);
+    
 
     var listener = zap.HttpListener.init(.{
         .port = port,
@@ -145,21 +140,14 @@ fn begin(allocator: std.mem.Allocator) !void {
         .max_body_size = max_body_size,
         .public_folder = "./static",
     });
-    try listener.listen();
+    listener.listen() catch |err| {
+        std.debug.print("Server error: {}", .{err});
+        std.os.exit(1);
+    };
     std.log.info("Listening on 0.0.0.0:{}", .{port});
 
     zap.start(.{
         .workers = 1,
         .threads = 1,
     });
-}
-
-pub fn serve(allocator: std.mem.Allocator, file: Syntax.XFlowFile) void {
-    server = Server{
-        .file = file,
-    };
-    begin(allocator) catch |err| {
-        std.debug.print("Server error: {}", .{err});
-        std.os.exit(1);
-    };
 }
