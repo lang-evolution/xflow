@@ -1,18 +1,16 @@
 const std = @import("std");
 
+// 128 Megabytes
+const memory_size = 1024 * 1024 * 128;
+
+var buffer: [memory_size]u8 = undefined;
+
 pub fn main() !void {
-    // const allocator = std.heap.page_allocator;
-    // const args = try std.process.argsAlloc(allocator);
-    // defer std.process.argsFree(allocator, args);
+    var fba = std.heap.FixedBufferAllocator.init(&buffer);
+    const allocator = fba.allocator();
 
-    std.log.info("asdf", .{});
+    const memory = try allocator.alloc(u8, 100);
+    defer allocator.free(memory);
+
     std.debug.print("asdf\n", .{});
-    // var general_purpose_allocator = std.heap.GeneralPurposeAllocator(.{}){};
-    // const gpa = general_purpose_allocator.allocator();
-    // const args = try std.process.argsAlloc(gpa);
-    // defer std.process.argsFree(gpa, args);
-
-    // for (args, 0..) |arg, i| {
-    //     std.debug.print("{}: {s}\n", .{ i, arg });
-    // }
 }
