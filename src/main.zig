@@ -7,22 +7,22 @@ const Server = @import("./Server.zig");
 
 pub fn main() !void {
     const stdin = std.io.getStdIn();
-    
+
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     const alloc = arena.allocator();
     defer arena.deinit();
 
     const src = try stdin.readToEndAlloc(alloc, 9999999);
-    
+
     const scan = Scanner.init(alloc, src);
     const parse_result = Parser.parseLeaky(alloc, Syntax.XFlowFile, scan.tokens.items);
 
-    switch(parse_result) {
+    switch (parse_result) {
         .failure_options => {
             std.debug.print("{s}\n", .{try reporter.reportOutput(alloc, Syntax.XFlowFile, parse_result, src)});
         },
         .success_result => |xflow_file| {
-            Server.serve(xflow_file);
-        }
+            Server.serve(alloc, xflow_file);
+        },
     }
 }

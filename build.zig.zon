@@ -28,8 +28,8 @@
             .hash = "1220a5251fb57d99dc513600498a53d71b8d737e034b16528823d8cd96416004d205",
         },
         .zap = .{
-            .url = "https://github.com/zigzap/zap/archive/zig-0.12.0.tar.gz",
-            .hash = "1220ca283c7e4240adbf9dfa31f7894818efc93ce54300521dad777a2670e9674dd8",
+            .url = "https://api.github.com/repos/xflow-systems/zap/tarball/zig-0.12.0",
+            .hash = "12205e9bc1a17ae7cd722ebdce2b2883da771edf1a2077ad32354a583b7879e36c70",
         },
     },
     .paths = .{
