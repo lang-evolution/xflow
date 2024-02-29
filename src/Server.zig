@@ -124,8 +124,8 @@ fn onUpgrade(request: zap.Request, target_protocol: []const u8) void {
 }
 
 fn handleRequest(request: zap.Request) void {
-    request.setHeader("Content-Type", "text/html") catch return;
-    request.sendBody("<b>hello</b>") catch return;
+    request.setHeader("Content-Type", "application/wasm") catch return;
+    request.sendFile("./zig-out/bin/xflow-front.wasm") catch return;
 }
 
 pub fn serve(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) void {

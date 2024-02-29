@@ -1,3 +1,5 @@
+import { WASI, File, OpenFile, ConsoleStdout, PreopenDirectory } from 'https://cdn.jsdelivr.net/npm/@bjorn3/browser_wasi_shim@0.2.19/+esm';
+
 document.body.innerHTML = "hello from xflow";
 
 function initWebSockets() {
@@ -15,21 +17,21 @@ function initWebSockets() {
 initWebSockets();
 
 async function initWasm() {
-    var memory = new WebAssembly.Memory({
-        initial: 2,
-        maximum: 2,
-    });
+
+    let fds = [
+        new OpenFile(new File([])), // stdin
+        ConsoleStdout.lineBuffered(console.log),
+        ConsoleStdout.lineBuffered(console.log),
+        new PreopenDirectory(".", {}),
+    ];
+    let wasi = new WASI([], [], fds);
 
     var importObject = {
-        env: {
-            consoleLog: arg => console.log(arg),
-            memory: memory,
-        },
+        wasi_snapshot_preview1: wasi.wasiImport,
     };
 
-
     const context = await WebAssembly.instantiateStreaming(fetch("./zig-out/bin/xflow-front.wasm"), importObject);
-    console.log(context);
+    wasi.start(context.instance);
 }
 
 initWasm();

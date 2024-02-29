@@ -99,8 +99,6 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_lib_unit_tests.step);
     test_step.dependOn(&run_exe_unit_tests.step);
 
-    const wasm_number_of_pages = 2;
-
     const wasm_target = b.resolveTargetQuery(.{
         .cpu_arch = .wasm32,
         .os_tag = .wasi,
@@ -112,16 +110,6 @@ pub fn build(b: *std.Build) void {
         .target = wasm_target,
         .optimize = .ReleaseSmall,
     });
-
-    // <https://github.com/ziglang/zig/issues/8633>
-    wasm_exe.global_base = 6560;
-    wasm_exe.entry = .disabled;
-    wasm_exe.rdynamic = true;
-    wasm_exe.import_memory = true;
-    wasm_exe.stack_size = std.wasm.page_size;
-
-    wasm_exe.initial_memory = std.wasm.page_size * wasm_number_of_pages;
-    wasm_exe.max_memory = std.wasm.page_size * wasm_number_of_pages;
 
     b.installArtifact(wasm_exe);    
 }
