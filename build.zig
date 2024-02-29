@@ -116,7 +116,7 @@ pub fn build(b: *std.Build) void {
     // <https://github.com/ziglang/zig/issues/8633>
     // wasm_exe.global_base = 6560;
     // wasm_exe.entry = .disabled;
-    // wasm_exe.rdynamic = true;
+    wasm_exe.rdynamic = true;
     // wasm_exe.import_memory = true;
     // wasm_exe.stack_size = std.wasm.page_size;
 

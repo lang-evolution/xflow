@@ -18,20 +18,25 @@ initWebSockets();
 
 async function initWasm() {
 
-    let fds = [
+    let fileDescriptors = [
         new OpenFile(new File([])), // stdin
         ConsoleStdout.lineBuffered(console.log),
         ConsoleStdout.lineBuffered(console.log),
         new PreopenDirectory(".", {}),
     ];
-    let wasi = new WASI([], [], fds);
+    let wasi = new WASI([], [], fileDescriptors);
 
     var importObject = {
         wasi_snapshot_preview1: wasi.wasiImport,
     };
 
-    const context = await WebAssembly.instantiateStreaming(fetch("./zig-out/bin/xflow-front.wasm"), importObject);
+    const context = await WebAssembly.instantiateStreaming(fetch("/path/doesnt/matter/xflow-front.wasm"), importObject);
     wasi.start(context.instance);
+
+    return context;
 }
 
-initWasm();
+initWasm().then(context => {
+    context.instance.exports.recieveMessage(1);
+    // console.log(wasi);
+});

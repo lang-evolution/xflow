@@ -12,5 +12,9 @@ pub fn main() !void {
     const memory = try allocator.alloc(u8, 100);
     defer allocator.free(memory);
 
-    std.debug.print("asdf\n", .{});
+    std.debug.print("asdf {any}\n", .{memory});
+}
+
+export fn recieveMessage(x: usize) void {
+    std.debug.print("got: {}\n", .{x});
 }
