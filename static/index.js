@@ -73,7 +73,7 @@ async function init() {
 
     ws.onclose = () => {
         setTimeout(() => {
-            location.reload();
+            // location.reload();
         }, 1000);
     }
 }

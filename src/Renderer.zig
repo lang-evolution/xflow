@@ -201,11 +201,11 @@ test "RenderPayload to bytes and back" {
     @memset(diffs, .{});
     const attributes = alloc.alloc(ElementAttribute, max_attributes) catch unreachable;
     @memset(attributes, .{});
-    const free_texts = alloc.alloc(ElementAttribute, max_free_texts) catch unreachable;
+    const free_texts = alloc.alloc(FreeText, max_free_texts) catch unreachable;
     @memset(free_texts, .{});
 
     diffs[0].parent_id = 399;
-    attributes[3].diff = 28;
+    attributes[3].parent_id = 28;
 
     const render_payload = .{
         .diffs = .{
@@ -230,5 +230,5 @@ test "RenderPayload to bytes and back" {
     try testing.expectEqual(deserialized_payload.attributes.used_items, 4);
 
     try testing.expectEqual(deserialized_payload.diffs.buffer[0].parent_id, 399);
-    try testing.expectEqual(deserialized_payload.attributes.buffer[3].diff, 28);
+    try testing.expectEqual(deserialized_payload.attributes.buffer[3].parent_id, 28);
 }

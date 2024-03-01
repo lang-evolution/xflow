@@ -1,7 +1,10 @@
 const std = @import("std");
 const testing = std.testing;
 const expr = @import("./Lean/expr.zig");
-const LOC = @import("../Location.zig").LOC;
+const LOC = @import("./Location.zig").LOC;
+
+// Lean field
+pub const LField = LOC([]const u8);
 
 pub fn flatten(alloc: std.mem.Allocator, comptime I: type, separated: anytype) std.ArrayList(I) {
     var result = std.ArrayList(I).init(alloc);

@@ -11,6 +11,7 @@ const Terminal = Parser.Terminal;
 const Token = @import("./Token.zig");
 const V = Token.Variant;
 const LOC = Location.LOC;
+const lean_rule = @import("./Lean/rule.zig");
 
 const Eval = @This();
 
@@ -243,11 +244,15 @@ pub fn derive(self: *Eval) DeriveResult {
 }
 
 pub fn init(alloc: std.mem.Allocator, file: Syntax.XFlowFile) Eval {
+
+    
     var rules = std.ArrayList(rule.Rule).init(alloc);
     for (file.loc_value.definitions.loc_value) |definition| {
         switch (definition.loc_value) {
             .rule => |inner_rule| {
                 _ = rules.append(inner_rule) catch unreachable;
+                const inner_lean_rule = lean_rule.fromSyntax(alloc, inner_rule);
+                _ = inner_lean_rule;
             },
             else => {},
         }
