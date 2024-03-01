@@ -48,18 +48,20 @@ pub fn diffs_to_payload(diff_data: DiffData, payload_buffer: []u8) []u8 {
     std.mem.copyForwards(u8, payload_buffer[header_bytes.len..], diff_bytes);
 
     const attribute_bytes = std.mem.sliceAsBytes(diff_data.attributes[0..diff_data.used_attributes]);
-    std.mem.copyForwards(u8, payload_buffer[header_bytes.len + diff_bytes.len..], attribute_bytes);
+    std.mem.copyForwards(u8, payload_buffer[header_bytes.len + diff_bytes.len ..], attribute_bytes);
 
-    return payload_buffer[0..header_bytes.len + diff_bytes.len + attribute_bytes.len];
+    return payload_buffer[0 .. header_bytes.len + diff_bytes.len + attribute_bytes.len];
 }
 
 pub fn diffs_from_payload(payload: []u8) DiffData {
     const payload_header: *align(1) PayloadHeader = std.mem.bytesAsValue(PayloadHeader, &payload[0]);
-    const payload_diffs = payload[@sizeOf(PayloadHeader)..@sizeOf(PayloadHeader)+payload_header.used_diffs * @sizeOf(LiveViewDiff)];
+    const payload_diffs = payload[@sizeOf(PayloadHeader) .. @sizeOf(PayloadHeader) + payload_header.used_diffs * @sizeOf(LiveViewDiff)];
     const diffs = std.mem.bytesAsSlice(LiveViewDiff, payload_diffs);
+    const payload_attributes = payload[@sizeOf(PayloadHeader) + payload_header.used_diffs * @sizeOf(LiveViewDiff) ..];
+    const attributes = std.mem.bytesAsSlice(ElementAttribute, payload_attributes);
     return DiffData{
         .diffs = diffs,
-        .attributes = undefined,
+        .attributes = attributes,
         .used_diffs = payload_header.used_diffs,
         .used_attributes = payload_header.used_attributes,
     };
@@ -97,7 +99,6 @@ test "Diffs to payload and back" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    
     const diffs = alloc.alloc(LiveViewDiff, max_diffs) catch unreachable;
     @memset(diffs, .{});
     const attributes = alloc.alloc(ElementAttribute, max_attributes) catch unreachable;
