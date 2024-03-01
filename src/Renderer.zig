@@ -4,6 +4,9 @@ const Syntax = @import("./Syntax.zig");
 const Server = @import("./Server.zig");
 const payload = @import("./payload.zig");
 const html = @import("./Syntax/html.zig");
+const Parser = @import("./Parser.zig");
+const LOC = @import("./Location.zig").LOC;
+const Lean = @import("./Lean.zig");
 
 const max_diffs = 1024 * 32;
 const max_attributes = max_diffs * 32;
@@ -44,6 +47,37 @@ pub const Element = struct {
     element_name: [32]u8 = [_]u8{0} ** 32,
 };
 
+fn renderAttributes(self: *Renderer, attribute_option: Parser.Optional(LOC([]html.Attribute)), parent_id: u32) void {
+    switch(attribute_option.loc_value) {
+        .some => |attributes| {
+            for (attributes.loc_value) |attribute| {
+                switch(attribute.loc_value) {
+                    .basic => |basic| {
+                        const name = basic.loc_value.name.loc_value.term_value.?;
+                        var value: []const u8 = "";
+                        switch (basic.loc_value.eq_value.loc_value) {
+                            .some => |eq_value| {
+                                value = eq_value.loc_value.value.loc_value.term_value.?;
+                            },
+                            else => {},
+                        }
+
+                        const new_attribute = &self.render_payload.attributes.buffer[self.render_payload.attributes.used_items];
+                        new_attribute.parent_id = parent_id;
+
+                        std.mem.copyForwards(u8, &new_attribute.name, name);
+                        std.mem.copyForwards(u8, &new_attribute.value, value);
+                        
+                        self.render_payload.attributes.used_items += 1;
+                    },
+                    .keyword => {},
+                }
+            }
+        },
+        .none => {},
+    }
+}
+
 fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *Context, parent_id: u32) void {
     switch(inner_html.loc_value) {
         .immediate_el => |immediate_el| {
@@ -53,6 +87,8 @@ fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *Context, 
             diff.id = render_context.current_element;
             std.mem.copyForwards(u8, &diff.element_name, immediate_el.loc_value.name.loc_value.term_value.?);
             self.render_payload.diffs.used_items += 1;
+
+            self.renderAttributes(immediate_el.loc_value.attributes, diff.id);
         },
         else => {},
     }
