@@ -70,6 +70,12 @@ async function init() {
     ws.onopen = () => {
         ws.send("howdy from js");
     }
+
+    ws.onclose = () => {
+        setTimeout(() => {
+            location.reload();
+        }, 1000);
+    }
 }
 
 init();
