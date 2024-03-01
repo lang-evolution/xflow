@@ -87,7 +87,7 @@ const ContextManager = struct {
 
 fn onOpenWebSocket(context: ?*Context, handle: WebSockets.WsHandle) void {
     if (context) |inner_context| {
-        const render_result = GlobalContextManager.renderer.render("HomePure", inner_context);
+        const render_result = GlobalContextManager.renderer.render("Home", inner_context);
         WebSocketHandler.write(handle, render_result, false) catch {};
     } else {
         std.log.warn("Empty context onOpenWebSocket", .{});

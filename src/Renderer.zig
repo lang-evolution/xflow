@@ -122,8 +122,9 @@ fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *Context, 
             const element_name = delayed_el.loc_value.name.loc_value.term_value.?;
             self.pushElement(parent_id, element_name, render_context);
             self.renderAttributes(delayed_el.loc_value.attributes, render_context.current_element);
+            const new_parent_id = render_context.current_element;
             for (delayed_el.loc_value.children.loc_value) |child| {
-                self.renderHtml(child.*, render_context, render_context.current_element);
+                self.renderHtml(child.*, render_context, new_parent_id);
             }
         },
         .quoted_text => |quoted_text| {
