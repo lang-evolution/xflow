@@ -3,15 +3,16 @@ const testing = std.testing;
 const Syntax = @import("./Syntax.zig");
 const Server = @import("./Server.zig");
 const payload = @import("./payload.zig");
+const html = @import("./Syntax/html.zig");
 
 const max_diffs = 1024 * 32;
 const max_attributes = max_diffs * 32;
-pub const payload_buffer_size = @sizeOf(payload.PayloadHeader(RenderPayload)) + @sizeOf(LiveViewDiff) * max_diffs +
+pub const payload_buffer_size = @sizeOf(payload.PayloadHeader(RenderPayload)) + @sizeOf(Element) * max_diffs +
     @sizeOf(ElementAttribute) * max_attributes;
 
 pub const RenderPayload = struct {
     diffs: struct {
-        buffer: []align(1) LiveViewDiff,
+        buffer: []align(1) Element,
         used_items: u32,
     },
     attributes: struct {
@@ -27,37 +28,77 @@ render_payload: RenderPayload,
 
 const Renderer = @This();
 
+pub const Context = struct {
+    current_element: u32 = 0,
+};
+
 pub const ElementAttribute = struct {
     parent_id: u32 = 0,
     name: [32]u8 = [_]u8{0} ** 32,
     value: [32]u8 = [_]u8{0} ** 32,
 };
 
-pub const LiveViewDiff = struct {
+pub const Element = struct {
     id: u32 = 0,
     parent_id: u32 = 0,
     element_name: [32]u8 = [_]u8{0} ** 32,
 };
 
-pub fn render(self: *Renderer, template: []const u8, context: ?*Server.Context) []u8 {
-    _ = template;
-    _ = context;
+fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *Context, parent_id: u32) void {
+    switch(inner_html.loc_value) {
+        .immediate_el => |immediate_el| {
+            render_context.current_element += 1;
+            const diff = &self.render_payload.diffs.buffer[self.render_payload.diffs.used_items];
+            diff.parent_id = parent_id;
+            diff.id = render_context.current_element;
+            std.mem.copyForwards(u8, &diff.element_name, immediate_el.loc_value.name.loc_value.term_value.?);
+            self.render_payload.diffs.used_items += 1;
+        },
+        else => {},
+    }
+}
 
-    self.render_payload.diffs.buffer[0].parent_id = 0;
-    std.mem.copyForwards(u8, &self.render_payload.diffs.buffer[0].element_name, "asdf");
+pub fn render(self: *Renderer, template_name: []const u8, context: *Server.Context) []u8 {
+    self.render_payload.diffs.used_items = 0;
+    self.render_payload.attributes.used_items = 0;
+
+    var template: ?Syntax.Template = null;
+
+    for (self.xflow_file.loc_value.definitions.loc_value) |definition| {
+        switch(definition.loc_value) {
+            .template => |inner_template| {
+                if (std.mem.eql(u8, inner_template.loc_value.name.loc_value.term_value.?, template_name)) {
+                    template = inner_template;
+                    break;
+                }
+            },
+            .rule => {},
+        }
+    }
+
+    if (template) |inner_template| {
+        self.renderHtml(inner_template.loc_value.html, &context.render_context, 0);
+        return payload.serialize(RenderPayload, self.render_payload, self.payload_buffer);
+    } else {
+        std.log.warn("Invalid template name: {s}", .{template_name});
+        return &.{};
+    }
+
+    // self.render_payload.diffs.buffer[0].parent_id = 0;
+    // std.mem.copyForwards(u8, &self.render_payload.diffs.buffer[0].element_name, "asdf");
     
-    self.render_payload.diffs.used_items = 1;
+    // self.render_payload.diffs.used_items = 1;
 
-    std.mem.copyForwards(u8, &self.render_payload.attributes.buffer[0].name, "asdf");
-    std.mem.copyForwards(u8, &self.render_payload.attributes.buffer[0].value, "asdf");
+    // std.mem.copyForwards(u8, &self.render_payload.attributes.buffer[0].name, "asdf");
+    // std.mem.copyForwards(u8, &self.render_payload.attributes.buffer[0].value, "asdf");
     
-    self.render_payload.attributes.used_items = 1;
+    // self.render_payload.attributes.used_items = 1;
 
-    return payload.serialize(RenderPayload, self.render_payload, self.payload_buffer);
+    // return payload.serialize(RenderPayload, self.render_payload, self.payload_buffer);
 }
 
 pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) Renderer {
-    const diffs = allocator.alloc(LiveViewDiff, max_diffs) catch unreachable;
+    const diffs = allocator.alloc(Element, max_diffs) catch unreachable;
     @memset(diffs, .{});
     const attributes = allocator.alloc(ElementAttribute, max_attributes) catch unreachable;
     @memset(attributes, .{});
@@ -85,7 +126,7 @@ test "RenderPayload to bytes and back" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    const diffs = alloc.alloc(LiveViewDiff, max_diffs) catch unreachable;
+    const diffs = alloc.alloc(Element, max_diffs) catch unreachable;
     @memset(diffs, .{});
     const attributes = alloc.alloc(ElementAttribute, max_attributes) catch unreachable;
     @memset(attributes, .{});

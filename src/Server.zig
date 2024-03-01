@@ -22,7 +22,7 @@ pub const Context = struct {
     used: bool = false,
     subscribeArgs: WebSocketHandler.SubscribeArgs = undefined,
     settings: WebSocketHandler.WebSocketSettings = undefined,
-    renderer: *Renderer = undefined,
+    render_context: Renderer.Context = .{},
 };
 
 const ContextManager = struct {
@@ -86,8 +86,12 @@ const ContextManager = struct {
 };
 
 fn onOpenWebSocket(context: ?*Context, handle: WebSockets.WsHandle) void {
-    const render_result = GlobalContextManager.renderer.render("", context);
-    WebSocketHandler.write(handle, render_result, false) catch {};
+    if (context) |inner_context| {
+        const render_result = GlobalContextManager.renderer.render("HomePure", inner_context);
+        WebSocketHandler.write(handle, render_result, false) catch {};
+    } else {
+        std.log.warn("Empty context onOpenWebSocket", .{});
+    }
 }
 
 fn onCloseWebSocket(context: ?*Context, uuid: isize) void {
