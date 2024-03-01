@@ -108,7 +108,7 @@ pub fn build(b: *std.Build) void {
 
     const wasm_exe = b.addExecutable(.{
         .name = "xflow-front",
-        .root_source_file = .{ .path = "src/Front/start.zig" },
+        .root_source_file = .{ .path = "src/front.zig" },
         .target = wasm_target,
         .optimize = .ReleaseSafe,
     });

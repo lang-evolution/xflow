@@ -5,8 +5,8 @@ const Server = @import("./Server.zig");
 const payload = @import("./payload.zig");
 
 const max_diffs = 1024 * 32;
-const max_attributes = max_diffs * 128;
-const payload_buffer_size = @sizeOf(payload.PayloadHeader(RenderPayload)) + @sizeOf(LiveViewDiff) * max_diffs +
+const max_attributes = max_diffs * 32;
+pub const payload_buffer_size = @sizeOf(payload.PayloadHeader(RenderPayload)) + @sizeOf(LiveViewDiff) * max_diffs +
     @sizeOf(ElementAttribute) * max_attributes;
 
 pub const RenderPayload = struct {
@@ -23,6 +23,7 @@ pub const RenderPayload = struct {
 xflow_file: Syntax.XFlowFile,
 
 payload_buffer: []u8,
+render_payload: RenderPayload,
 
 const Renderer = @This();
 
@@ -37,11 +38,16 @@ pub const LiveViewDiff = struct {
     element_name: [32]u8 = [_]u8{0} ** 32,
 };
 
-fn render(self: *Renderer, template: []const u8, context: ?*Server.Context) []LiveViewDiff {
+pub fn render(self: *Renderer, template: []const u8, context: ?*Server.Context) []u8 {
     _ = template;
     _ = context;
 
-    return self.diffs[0..self.used_diffs];
+    self.render_payload.diffs.buffer[0].parent_id = 399;
+    self.render_payload.attributes.buffer[3].diff = 28;
+    self.render_payload.diffs.used_items = 2;
+    self.render_payload.attributes.used_items = 4;
+
+    return payload.serialize(RenderPayload, self.render_payload, self.payload_buffer);
 }
 
 pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) Renderer {
@@ -52,13 +58,17 @@ pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) Renderer
 
     const payload_buffer = allocator.alloc(u8, payload_buffer_size) catch unreachable;
 
-    std.log.info("asdf: {}", .{std.mem.asBytes(attributes[0..1]).len});
-
     return .{
         .xflow_file = xflow_file,
-        .diff_data = .{
-            .diffs = diffs,
-            .attributes = attributes,
+        .render_payload = .{
+            .diffs = .{
+                .buffer = diffs,
+                .used_items = 0,
+            },
+            .attributes = .{
+                .buffer = attributes,
+                .used_items = 0,
+            },
         },
         .payload_buffer = payload_buffer,
     };
