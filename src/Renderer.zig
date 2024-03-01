@@ -47,11 +47,21 @@ pub const Element = struct {
     element_name: [32]u8 = [_]u8{0} ** 32,
 };
 
+fn pushAttribute(self: *Renderer, parent_id: u32, name: []const u8, value: []const u8) void {
+    const new_attribute = &self.render_payload.attributes.buffer[self.render_payload.attributes.used_items];
+    new_attribute.parent_id = parent_id;
+
+    std.mem.copyForwards(u8, &new_attribute.name, name);
+    std.mem.copyForwards(u8, &new_attribute.value, value);
+
+    self.render_payload.attributes.used_items += 1;
+}
+
 fn renderAttributes(self: *Renderer, attribute_option: Parser.Optional(LOC([]html.Attribute)), parent_id: u32) void {
-    switch(attribute_option.loc_value) {
+    switch (attribute_option.loc_value) {
         .some => |attributes| {
             for (attributes.loc_value) |attribute| {
-                switch(attribute.loc_value) {
+                switch (attribute.loc_value) {
                     .basic => |basic| {
                         const name = basic.loc_value.name.loc_value.term_value.?;
                         var value: []const u8 = "";
@@ -62,13 +72,7 @@ fn renderAttributes(self: *Renderer, attribute_option: Parser.Optional(LOC([]htm
                             else => {},
                         }
 
-                        const new_attribute = &self.render_payload.attributes.buffer[self.render_payload.attributes.used_items];
-                        new_attribute.parent_id = parent_id;
-
-                        std.mem.copyForwards(u8, &new_attribute.name, name);
-                        std.mem.copyForwards(u8, &new_attribute.value, value);
-                        
-                        self.render_payload.attributes.used_items += 1;
+                        self.pushAttribute(parent_id, name, value);
                     },
                     .keyword => {},
                 }
@@ -78,17 +82,22 @@ fn renderAttributes(self: *Renderer, attribute_option: Parser.Optional(LOC([]htm
     }
 }
 
-fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *Context, parent_id: u32) void {
-    switch(inner_html.loc_value) {
-        .immediate_el => |immediate_el| {
-            render_context.current_element += 1;
-            const diff = &self.render_payload.diffs.buffer[self.render_payload.diffs.used_items];
-            diff.parent_id = parent_id;
-            diff.id = render_context.current_element;
-            std.mem.copyForwards(u8, &diff.element_name, immediate_el.loc_value.name.loc_value.term_value.?);
-            self.render_payload.diffs.used_items += 1;
+fn pushElement(self: *Renderer, parent_id: u32, element_name: []const u8, render_context: *Context) void {
+    render_context.current_element += 1;
 
-            self.renderAttributes(immediate_el.loc_value.attributes, diff.id);
+    const diff = &self.render_payload.diffs.buffer[self.render_payload.diffs.used_items];
+    diff.parent_id = parent_id;
+    diff.id = render_context.current_element;
+    std.mem.copyForwards(u8, &diff.element_name, element_name);
+    self.render_payload.diffs.used_items += 1;
+}
+
+fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *Context, parent_id: u32) void {
+    switch (inner_html.loc_value) {
+        .immediate_el => |immediate_el| {
+            const element_name = immediate_el.loc_value.name.loc_value.term_value.?;
+            self.pushElement(parent_id, element_name, render_context);
+            self.renderAttributes(immediate_el.loc_value.attributes, render_context.current_element);
         },
         else => {},
     }
@@ -101,7 +110,7 @@ pub fn render(self: *Renderer, template_name: []const u8, context: *Server.Conte
     var template: ?Syntax.Template = null;
 
     for (self.xflow_file.loc_value.definitions.loc_value) |definition| {
-        switch(definition.loc_value) {
+        switch (definition.loc_value) {
             .template => |inner_template| {
                 if (std.mem.eql(u8, inner_template.loc_value.name.loc_value.term_value.?, template_name)) {
                     template = inner_template;
@@ -122,12 +131,12 @@ pub fn render(self: *Renderer, template_name: []const u8, context: *Server.Conte
 
     // self.render_payload.diffs.buffer[0].parent_id = 0;
     // std.mem.copyForwards(u8, &self.render_payload.diffs.buffer[0].element_name, "asdf");
-    
+
     // self.render_payload.diffs.used_items = 1;
 
     // std.mem.copyForwards(u8, &self.render_payload.attributes.buffer[0].name, "asdf");
     // std.mem.copyForwards(u8, &self.render_payload.attributes.buffer[0].value, "asdf");
-    
+
     // self.render_payload.attributes.used_items = 1;
 
     // return payload.serialize(RenderPayload, self.render_payload, self.payload_buffer);
