@@ -160,7 +160,7 @@ fn match(self: *Eval, binding_index: usize, head_name: Hash, head_attributes: []
                         if (fact.field.hash_out == head_attributes[inner_binding_index].hash_out) {
                             if (@intFromEnum(fact.value) != @intFromEnum(binding.value)) {
                                 // TODO make more expressive error message
-                                std.debug.print("Fields with same name but differing types detected", .{});
+                                std.debug.print("Fields with same name but differing types detected\n", .{});
                             }
 
                             if (!std.meta.eql(fact.value, binding.value)) {
@@ -175,40 +175,32 @@ fn match(self: *Eval, binding_index: usize, head_name: Hash, head_attributes: []
 
                 if (all_bindings_match) {
                     const copied_bindings = self.bindings[self.bindings_used + 1];
-                    var binding_count: usize = 0;
                     for (copied_bindings, 0..) |*inner_binding, inner_binding_index| {
                         if (!bindings[inner_binding_index].used) {
                             break;
                         }
 
                         inner_binding.* = bindings[inner_binding_index];
-                        binding_count += 1;
                     }
                     self.bindings_used += 1;
 
                     var bound_items = false;
                     for (self.facts[0..self.facts_used]) |inner_fact| {
-                        for (bindings, 0..) |binding, inner_binding_index| {
-                            if (!binding.used) {
-                                break;
-                            }
-
-                            if (binding.matched) {
-                                if (inner_fact.field.hash_out == head_attributes[inner_binding_index].hash_out) {
-                                    bound_items = true;
-                                    copied_bindings[binding_index] = .{
-                                        .used = true,
-                                        .matched = true,
-                                        .value = inner_fact.value,
-                                    };
-                                }
+                        for (0..head_attributes.len) |head_attribute_index| {
+                            if (inner_fact.field.hash_out == head_attributes[head_attribute_index].hash_out) {
+                                bound_items = true;
+                                copied_bindings[binding_index] = .{
+                                    .used = true,
+                                    .matched = true,
+                                    .value = inner_fact.value,
+                                };
                             }
                         }
                     }
 
                     const scanned_bindings = ScannedBindings{
                         .head_name = head_name,
-                        .bindings = copied_bindings[0..binding_count],
+                        .bindings = copied_bindings[0..head_attributes.len],
                     };
 
                     const scanned_bindings_hash = scannedBindingsHash(scanned_bindings);
@@ -288,8 +280,8 @@ pub fn derive(self: *Eval) DeriveResult {
                 .value = undefined,
             };
         }
-        self.bindings_used += 1;
         self.match(self.bindings_used, hashed_rule.head_name_hash, hashed_rule.head_attribute_hashes, hashed_rule.body_clause_hashes);
+        self.bindings_used += 1;
     }
 
     return .{ .success = self.derivations[0..self.derivations_used] };
