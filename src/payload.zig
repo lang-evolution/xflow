@@ -20,6 +20,9 @@ pub fn validatePayloadStruct(comptime T: type) void {
                                     if (pointer.size != .Slice) {
                                         @compileError("buffer must be type slice");
                                     }
+                                    if (pointer.alignment != 1) {
+                                        @compileError("buffer must have alignment 1");
+                                    }
                                 },
                                 else => {
                                     @compileError("buffer must be type slice");
@@ -126,10 +129,10 @@ pub fn deserialize(comptime T: type, payload_buffer: []u8) T {
     return deserialized;
 }
 
-test "GetHeaders" {
+test "PayloadHeader" {
     _ = PayloadHeader(struct {
         diffs: struct {
-            buffer: []struct { x: u64, y: [4]u8 },
+            buffer: []align(1) struct { x: u64, y: [4]u8 },
             used_items: u32,
         },
     });
@@ -145,9 +148,17 @@ test "Serialize" {
         y: [4]u8 = [_]u8{0} ** 4,
     };
 
+    const Other = struct {
+        z: u64 = 0,
+    };
+
     const Payload = struct {
         diffs: struct {
             buffer: []align(1) Diff,
+            used_items: u32,
+        },
+        others: struct {
+            buffer: []align(1) Other,
             used_items: u32,
         },
     };
@@ -155,14 +166,22 @@ test "Serialize" {
     const diffs_buffer = try alloc.alloc(Diff, 100);
     @memset(diffs_buffer, .{});
 
-    diffs_buffer[2].x = 3000;
+    const others_buffer = try alloc.alloc(Other, 100);
+    @memset(others_buffer, .{});
 
-    const payload_buffer = try alloc.alloc(u8, 100);
+    diffs_buffer[2].x = 3000;
+    others_buffer[9].z = 9001;
+
+    const payload_buffer = try alloc.alloc(u8, 10000);
 
     const payload: Payload = .{
         .diffs = .{
             .buffer = diffs_buffer,
             .used_items = 3,
+        },
+        .others = .{
+            .buffer = others_buffer,
+            .used_items = 10,
         },
     };
 
@@ -170,4 +189,5 @@ test "Serialize" {
     const deserialized = deserialize(Payload, serialize_result);
 
     try testing.expectEqual(deserialized.diffs.buffer[2].x, 3000);
+    try testing.expectEqual(deserialized.others.buffer[9].z, 9001);
 }
