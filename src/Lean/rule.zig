@@ -56,6 +56,34 @@ pub fn fromSyntax(allocator: std.mem.Allocator, syn_rule: rule.Rule) Rule {
 
     for (syn_body_clauses.items) |syn_body_clause| {
         const name = syn_body_clause.loc_value.name;
+        const syn_body_attributes = Lean.flatten(allocator, rule.BodyAttribute, syn_body_clause.loc_value.attributes);
+        var body_attributes = std.ArrayList(BodyAttribute).init(allocator);
+
+        for (syn_body_attributes.items) |syn_body_attribute| {
+            var primary_key = false;
+            const body_attribute_name = syn_body_attribute.loc_value.name;
+            const body_attribute_ty = syn_body_attribute.loc_value.ty;
+            
+            switch(syn_body_attribute.loc_value.primary_key.loc_value) {
+                .some => {
+                    primary_key = true;
+                },
+                else => {},
+            }
+
+            _ = body_attributes.append(.{
+                .primary_key = primary_key,
+                .name = .{
+                    .loc_value = body_attribute_name.loc_value.term_value.?,
+                    .location = body_attribute_name.location,
+                },
+                .ty = .{
+                    .loc_value = body_attribute_ty.loc_value.term_value.?,
+                    .location = body_attribute_ty.location,
+                },
+            }) catch unreachable;
+        }
+        
         _ = body_clauses.append(.{
             .name = .{
                 .loc_value = name.loc_value.term_value.?,
