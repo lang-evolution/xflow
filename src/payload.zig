@@ -66,7 +66,7 @@ pub fn PayloadHeader(comptime T: type) type {
     }
 }
 
-pub fn Serialize(comptime T: type, payload: T, payload_buffer: []u8) []u8 {
+pub fn serialize(comptime T: type, payload: T, payload_buffer: []u8) []u8 {
     validatePayloadStruct(T);
 
     var byte_offset: usize = 0;
@@ -96,6 +96,36 @@ pub fn Serialize(comptime T: type, payload: T, payload_buffer: []u8) []u8 {
     return payload_buffer[0..byte_offset];
 }
 
+pub fn deserialize(comptime T: type, payload_buffer: []u8) T {
+    validatePayloadStruct(T);
+
+    var byte_offset: usize = 0;
+
+    var deserialized: T = undefined;
+
+    const payload_header: *align(1) PayloadHeader(T) = std.mem.bytesAsValue(PayloadHeader(T), &payload_buffer[byte_offset]);
+    byte_offset += @sizeOf(PayloadHeader(T));
+
+    const fields = @typeInfo(T).Struct.fields;
+    inline for (fields) |field| {
+        const used_items = @field(payload_header, field.name);
+
+        const slice_type = @typeInfo(field.type).Struct.fields[0].type;
+        const item_type = @typeInfo(slice_type).Pointer.child;
+
+        const additional_offset = @sizeOf(item_type) * used_items;
+        const buffer = payload_buffer[byte_offset .. byte_offset + additional_offset];
+        const deserialized_items = std.mem.bytesAsSlice(item_type, buffer);
+
+        @field(@field(deserialized, field.name), "buffer") = deserialized_items;
+        @field(@field(deserialized, field.name), "used_items") = used_items;
+
+        byte_offset += additional_offset;
+    }
+
+    return deserialized;
+}
+
 test "GetHeaders" {
     _ = PayloadHeader(struct {
         diffs: struct {
@@ -117,13 +147,15 @@ test "Serialize" {
 
     const Payload = struct {
         diffs: struct {
-            buffer: []Diff,
+            buffer: []align(1) Diff,
             used_items: u32,
         },
     };
 
     const diffs_buffer = try alloc.alloc(Diff, 100);
     @memset(diffs_buffer, .{});
+
+    diffs_buffer[2].x = 3000;
 
     const payload_buffer = try alloc.alloc(u8, 100);
 
@@ -134,6 +166,8 @@ test "Serialize" {
         },
     };
 
-    const serialize_result = Serialize(Payload, payload, payload_buffer);
-    _ = serialize_result;
+    const serialize_result = serialize(Payload, payload, payload_buffer);
+    const deserialized = deserialize(Payload, serialize_result);
+
+    try testing.expectEqual(deserialized.diffs.buffer[2].x, 3000);
 }
