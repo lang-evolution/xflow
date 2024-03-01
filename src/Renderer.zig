@@ -118,7 +118,8 @@ test "Diffs to payload and back" {
     const payload = diffs_to_payload(diff_data, payload_buffer);
     const deserialized_diff_data = diffs_from_payload(payload);
 
-    std.debug.print("got: {s}", .{deserialized_diff_data.attributes[3].name});
+    // std.debug.print("got: {s}", .{deserialized_diff_data.attributes[3].name});
+    // try testing.expectEqualStrings(&deserialized_diff_data.attributes[3].name, "attr0");
 
     try testing.expectEqual(deserialized_diff_data.used_diffs, 2);
     try testing.expectEqual(deserialized_diff_data.used_attributes, 4);
