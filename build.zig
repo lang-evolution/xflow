@@ -99,7 +99,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_lib_unit_tests.step);
     test_step.dependOn(&run_exe_unit_tests.step);
 
-    const wasm_number_of_pages = 4148;
+    const wasm_number_of_pages = 2148;
 
     const wasm_target = b.resolveTargetQuery(.{
         .cpu_arch = .wasm32,
@@ -110,7 +110,7 @@ pub fn build(b: *std.Build) void {
         .name = "xflow-front",
         .root_source_file = .{ .path = "src/front.zig" },
         .target = wasm_target,
-        .optimize = .ReleaseSafe,
+        .optimize = .ReleaseSmall,
     });
 
     // <https://github.com/ziglang/zig/issues/8633>

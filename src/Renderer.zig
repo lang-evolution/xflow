@@ -28,12 +28,13 @@ render_payload: RenderPayload,
 const Renderer = @This();
 
 pub const ElementAttribute = struct {
-    diff: u32 = 0,
+    parent_id: u32 = 0,
     name: [32]u8 = [_]u8{0} ** 32,
     value: [32]u8 = [_]u8{0} ** 32,
 };
 
 pub const LiveViewDiff = struct {
+    id: u32 = 0,
     parent_id: u32 = 0,
     element_name: [32]u8 = [_]u8{0} ** 32,
 };
@@ -42,10 +43,15 @@ pub fn render(self: *Renderer, template: []const u8, context: ?*Server.Context) 
     _ = template;
     _ = context;
 
-    self.render_payload.diffs.buffer[0].parent_id = 399;
-    self.render_payload.attributes.buffer[3].diff = 28;
-    self.render_payload.diffs.used_items = 2;
-    self.render_payload.attributes.used_items = 4;
+    self.render_payload.diffs.buffer[0].parent_id = 0;
+    std.mem.copyForwards(u8, &self.render_payload.diffs.buffer[0].element_name, "asdf");
+    
+    self.render_payload.diffs.used_items = 1;
+
+    std.mem.copyForwards(u8, &self.render_payload.attributes.buffer[0].name, "asdf");
+    std.mem.copyForwards(u8, &self.render_payload.attributes.buffer[0].value, "asdf");
+    
+    self.render_payload.attributes.used_items = 1;
 
     return payload.serialize(RenderPayload, self.render_payload, self.payload_buffer);
 }

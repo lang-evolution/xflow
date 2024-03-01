@@ -3,7 +3,7 @@ const Renderer = @import("./Renderer.zig");
 const payload = @import("./payload.zig");
 
 // 128 Megabytes
-const memory_size = 1024 * 1024 * 128;
+// const memory_size = 1024 * 1024 * 128;
 
 // var alloc_buffer: [memory_size]u8 = undefined;
 // var fba = std.heap.FixedBufferAllocator.init(&alloc_buffer);
@@ -11,30 +11,36 @@ const memory_size = 1024 * 1024 * 128;
 
 pub fn main() !void {}
 
-// the size of the render data is included in a header 
+// the size of the render data is included in a header
 var render_buffer: [Renderer.payload_buffer_size]u8 = undefined;
 
-var output_buffer: [memory_size]u8 = undefined;
-var output_size: usize = 0; 
+// var output_buffer: [memory_size]u8 = undefined;
+// var output_size: usize = 0;
 
 export fn renderBufferStart() usize {
     return @intFromPtr(&render_buffer[0]);
 }
 
-export fn outputBufferStart() usize {
-    return @intFromPtr(&output_buffer[0]);
+pub fn str_len(input: anytype) usize {
+    for (input, 0..) |val, index| {
+        if (val == 0) {
+            return index;
+        }
+    }
+    return input.len - 1;
 }
 
-export fn outputBufferSize() usize {
-    return output_size;
-}
+extern "for_zig" fn createElement(parent_id: u32, id: u32, name_ptr: usize, name_len: usize) void;
+extern "for_zig" fn setAttribute(parent_id: u32, name_ptr: usize, name_len: usize, value_ptr: usize, value_len: usize) void;
 
 export fn render() void {
     const render_payload = payload.deserialize(Renderer.RenderPayload, &render_buffer);
 
-    const output_msg = "hello from zig wasm";
-    std.mem.copyForwards(u8, &output_buffer, output_msg);
-    output_size = output_msg.len;
-    
-    std.log.info("got: {}", .{render_payload.diffs.buffer[0].parent_id});
+    for (render_payload.diffs.buffer) |diff| {
+        createElement(diff.parent_id, diff.id, @intFromPtr(&diff.element_name), str_len(diff.element_name));
+    }
+
+    for (render_payload.attributes.buffer) |attribute| {
+        setAttribute(attribute.parent_id, @intFromPtr(&attribute.name), str_len(attribute.name), @intFromPtr(&attribute.value), str_len(attribute.value));
+    }
 }
