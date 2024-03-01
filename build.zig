@@ -99,7 +99,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_lib_unit_tests.step);
     test_step.dependOn(&run_exe_unit_tests.step);
 
-    const wasm_number_of_pages = 2148;
+    const wasm_number_of_pages = 4148;
 
     const wasm_target = b.resolveTargetQuery(.{
         .cpu_arch = .wasm32,

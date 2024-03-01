@@ -19,7 +19,7 @@ async function init() {
     const context = await WebAssembly.instantiateStreaming(fetch("/path/doesnt/matter/xflow-front.wasm"), importObject);
     wasi.start(context.instance);
 
-    const { recieveMessage, renderBufferStart, render, memory } = context.instance.exports;
+    const { recieveMessage, renderBufferStart, render, outputBufferStart, outputBufferSize, memory } = context.instance.exports;
     
     const ws = new WebSocket('ws://localhost:8000');
     ws.binaryType = "arraybuffer";
@@ -27,6 +27,9 @@ async function init() {
         const mem = new Uint8ClampedArray(memory.buffer);
         mem.subarray(renderBufferStart()).set(new Uint8ClampedArray(msg.data));
         render();
+
+        const result = mem.subarray(outputBufferStart(), outputBufferStart() + outputBufferSize());
+        console.log(new TextDecoder().decode(result));
     };
 
     ws.onopen = () => {
