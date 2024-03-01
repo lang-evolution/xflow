@@ -10,8 +10,9 @@ const Lean = @import("./Lean.zig");
 
 const max_diffs = 1024 * 32;
 const max_attributes = max_diffs * 32;
+const max_free_texts = max_diffs * 32;
 pub const payload_buffer_size = @sizeOf(payload.PayloadHeader(RenderPayload)) + @sizeOf(Element) * max_diffs +
-    @sizeOf(ElementAttribute) * max_attributes;
+    @sizeOf(ElementAttribute) * max_attributes + @sizeOf(FreeText) * max_free_texts;
 
 pub const RenderPayload = struct {
     diffs: struct {
@@ -20,6 +21,10 @@ pub const RenderPayload = struct {
     },
     attributes: struct {
         buffer: []align(1) ElementAttribute,
+        used_items: u32,
+    },
+    free_texts: struct {
+        buffer: []align(1) FreeText,
         used_items: u32,
     },
 };
@@ -45,6 +50,11 @@ pub const Element = struct {
     id: u32 = 0,
     parent_id: u32 = 0,
     element_name: [32]u8 = [_]u8{0} ** 32,
+};
+
+pub const FreeText = struct {
+    parent_id: u32 = 0,
+    value: [32]u8 = [_]u8{0} ** 32,
 };
 
 fn pushAttribute(self: *Renderer, parent_id: u32, name: []const u8, value: []const u8) void {
@@ -82,6 +92,15 @@ fn renderAttributes(self: *Renderer, attribute_option: Parser.Optional(LOC([]htm
     }
 }
 
+fn pushFreeText(self: *Renderer, parent_id: u32, value: []const u8) void {
+    const new_free_text = &self.render_payload.free_texts.buffer[self.render_payload.free_texts.used_items];
+    new_free_text.parent_id = parent_id;
+
+    std.mem.copyForwards(u8, &new_free_text.value, value);
+
+    self.render_payload.free_texts.used_items += 1;
+}
+
 fn pushElement(self: *Renderer, parent_id: u32, element_name: []const u8, render_context: *Context) void {
     render_context.current_element += 1;
 
@@ -99,6 +118,17 @@ fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *Context, 
             self.pushElement(parent_id, element_name, render_context);
             self.renderAttributes(immediate_el.loc_value.attributes, render_context.current_element);
         },
+        .delayed_el => |delayed_el| {
+            const element_name = delayed_el.loc_value.name.loc_value.term_value.?;
+            self.pushElement(parent_id, element_name, render_context);
+            self.renderAttributes(delayed_el.loc_value.attributes, render_context.current_element);
+            for (delayed_el.loc_value.children.loc_value) |child| {
+                self.renderHtml(child.*, render_context, render_context.current_element);
+            }
+        },
+        .quoted_text => |quoted_text| {
+            self.pushFreeText(parent_id, quoted_text.loc_value.term_value.?);
+        },
         else => {},
     }
 }
@@ -106,6 +136,7 @@ fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *Context, 
 pub fn render(self: *Renderer, template_name: []const u8, context: *Server.Context) []u8 {
     self.render_payload.diffs.used_items = 0;
     self.render_payload.attributes.used_items = 0;
+    self.render_payload.free_texts.used_items = 0;
 
     var template: ?Syntax.Template = null;
 
@@ -128,18 +159,6 @@ pub fn render(self: *Renderer, template_name: []const u8, context: *Server.Conte
         std.log.warn("Invalid template name: {s}", .{template_name});
         return &.{};
     }
-
-    // self.render_payload.diffs.buffer[0].parent_id = 0;
-    // std.mem.copyForwards(u8, &self.render_payload.diffs.buffer[0].element_name, "asdf");
-
-    // self.render_payload.diffs.used_items = 1;
-
-    // std.mem.copyForwards(u8, &self.render_payload.attributes.buffer[0].name, "asdf");
-    // std.mem.copyForwards(u8, &self.render_payload.attributes.buffer[0].value, "asdf");
-
-    // self.render_payload.attributes.used_items = 1;
-
-    // return payload.serialize(RenderPayload, self.render_payload, self.payload_buffer);
 }
 
 pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) Renderer {
@@ -147,6 +166,8 @@ pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) Renderer
     @memset(diffs, .{});
     const attributes = allocator.alloc(ElementAttribute, max_attributes) catch unreachable;
     @memset(attributes, .{});
+    const free_texts = allocator.alloc(FreeText, max_free_texts) catch unreachable;
+    @memset(free_texts, .{});
 
     const payload_buffer = allocator.alloc(u8, payload_buffer_size) catch unreachable;
 
@@ -159,6 +180,10 @@ pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) Renderer
             },
             .attributes = .{
                 .buffer = attributes,
+                .used_items = 0,
+            },
+            .free_texts = .{
+                .buffer = free_texts,
                 .used_items = 0,
             },
         },
@@ -175,6 +200,8 @@ test "RenderPayload to bytes and back" {
     @memset(diffs, .{});
     const attributes = alloc.alloc(ElementAttribute, max_attributes) catch unreachable;
     @memset(attributes, .{});
+    const free_texts = alloc.alloc(ElementAttribute, max_free_texts) catch unreachable;
+    @memset(free_texts, .{});
 
     diffs[0].parent_id = 399;
     attributes[3].diff = 28;
@@ -187,6 +214,10 @@ test "RenderPayload to bytes and back" {
         .attributes = .{
             .buffer = attributes,
             .used_items = 4,
+        },
+        .free_texts = .{
+            .buffer = free_texts,
+            .used_items = 0,
         },
     };
 

@@ -36,6 +36,16 @@ async function init() {
                     parent.setAttribute(name, value);
                 }
             },
+            appendFreeText(parentId, valuePtr, valueLen) {
+                const parent = document.getElementById("xfl-" + parentId);
+
+                if (!parent) {
+                    console.error("Unable to find element with id xfl-" + parentId);
+                } else {
+                    const value = getStr(valuePtr, valueLen);
+                    parent.innerHTML += value;
+                }
+            }
         },
     };
 
