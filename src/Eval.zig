@@ -15,7 +15,6 @@ const lean_rule = @import("./Lean/rule.zig");
 
 const Eval = @This();
 
-const max_binding_fields = 64;
 const max_bindings = 1024;
 const max_derivations = 1024 * 64;
 const max_scanned_bindings = 1024 * 64;
@@ -58,21 +57,6 @@ pub const Term = struct {
     value: Value,
 };
 
-// pub const Field = struct {
-//     name: Hash,
-//     value: Value,
-// };
-
-// pub const Fact = struct {
-//     name: Hash,
-//     fields: std.ArrayList(Field),
-// };
-
-// pub const Derived = struct {
-//     name: Hash,
-//     fields: std.ArrayList(Field),
-// };
-
 pub const DeriveFailure = union(enum) {
     invalid_type: struct {
         expected_type: []const u8,
@@ -110,8 +94,6 @@ fn scannedBindingsHash(scanned_bindings: ScannedBindings) u64 {
 }
 
 fn match(self: *Eval, binding_index: usize, head_name: Hash, head_attributes: []Hash, body_clauses: []Hash) void {
-    // All head attributes have been bound. We found a derivation!
-
     const bindings = self.bindings[binding_index];
     {
         var all_bindings_used = true;
@@ -121,6 +103,8 @@ fn match(self: *Eval, binding_index: usize, head_name: Hash, head_attributes: []
                 break;
             }
         }
+
+        // All head attributes have been bound. We found a derivation!
 
         if (all_bindings_used) {
             for (bindings[0..head_attributes.len], head_attributes) |binding, head_attribute| {
@@ -273,8 +257,6 @@ pub fn init(allocator: std.mem.Allocator, file: Syntax.XFlowFile) Eval {
         switch (definition.loc_value) {
             .rule => |inner_rule| {
                 _ = rules.append(inner_rule) catch unreachable;
-                const inner_lean_rule = lean_rule.fromSyntax(allocator, inner_rule);
-                _ = inner_lean_rule;
             },
             else => {},
         }
@@ -283,8 +265,17 @@ pub fn init(allocator: std.mem.Allocator, file: Syntax.XFlowFile) Eval {
     const facts = allocator.alloc(Term, max_facts) catch unreachable;
     const derivations = allocator.alloc(Term, max_derivations) catch unreachable;
     const bindings = allocator.alloc([]Binding, max_bindings) catch unreachable;
+
+    const hashed_rules = initHashedRules(allocator, rules);
+    var max_head_attributes: usize = 0;
+    for (hashed_rules.items) |hashed_rule| {
+        if (hashed_rule.head_attribute_hashes.len > max_head_attributes) {
+            max_head_attributes = hashed_rule.head_attribute_hashes.len;
+        }
+    }
+
     for (bindings) |*binding| {
-        binding.* = allocator.alloc(Binding, max_binding_fields) catch unreachable;
+        binding.* = allocator.alloc(Binding, max_head_attributes) catch unreachable;
         @memset(binding.*, .{});
     }
 
@@ -295,7 +286,7 @@ pub fn init(allocator: std.mem.Allocator, file: Syntax.XFlowFile) Eval {
         .facts = facts,
         .derivations = derivations,
         .bindings = bindings,
-        .hashed_rules = initHashedRules(allocator, rules),
+        .hashed_rules = hashed_rules,
         .scanned_bindings = scanned_bindings,
     };
 }
