@@ -165,6 +165,7 @@ pub fn render(self: *Renderer, template_name: []const u8, context: *Server.Conte
     self.render_payload.diffs.used_items = 0;
     self.render_payload.attributes.used_items = 0;
     self.render_payload.free_texts.used_items = 0;
+    self.render_payload.save_actions.used_items = 0;
 
     var template: ?Syntax.Template = null;
 

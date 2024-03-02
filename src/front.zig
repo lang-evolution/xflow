@@ -54,3 +54,20 @@ export fn render() void {
         addSaveHandler(save_action.parent_id, save_action.render_context_save_index);
     }
 }
+
+const save_input_buffer_size = 1024;
+
+var save_input_buffer: [save_input_buffer_size]u8 = undefined;
+
+export fn saveInputBufferStart() usize {
+    return @intFromPtr(&save_input_buffer[0]);
+}
+
+export fn saveInputBufferSize() usize {
+    return save_input_buffer_size;
+}
+
+export fn saveInputRecieved(render_context_save_index: usize) void {
+    _ = render_context_save_index;
+    std.debug.print("save input buffer {s}\n", .{std.mem.sliceTo(@as([]const u8, @ptrCast(&save_input_buffer)), 0)});
+}

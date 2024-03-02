@@ -52,7 +52,14 @@ async function init() {
                 if (!parent) {
                     console.error("Unable to find element with id xfl-" + parentId);
                 } else {
-                    parent.onkeypress = () => console.log("todo add save handler");
+                    const saveInputBuffer = new Uint8Array(memory.buffer, saveInputBufferStart(), saveInputBufferSize());
+                    
+                    parent.onkeyup = () => {
+                        if (parent.value !== undefined) {
+                            const input = new TextEncoder().encodeInto(parent.value + '\0', saveInputBuffer);
+                            saveInputRecieved(saveIndex);
+                        }
+                    };
                 }
             },
         },
@@ -61,7 +68,7 @@ async function init() {
     const context = await WebAssembly.instantiateStreaming(fetch("/path/doesnt/matter/xflow-front.wasm"), importObject);
     wasi.start(context.instance);
 
-    const { renderBufferStart, render, memory } = context.instance.exports;
+    const { renderBufferStart, render, saveInputBufferStart, saveInputBufferSize, saveInputRecieved, memory } = context.instance.exports;
 
     function getStr(ptr, len) {
         const arr = new Uint8Array(memory.buffer, ptr, len);
