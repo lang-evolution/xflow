@@ -34,6 +34,7 @@ extern "for_zig" fn createElement(parent_id: u32, id: u32, name_ptr: usize, name
 extern "for_zig" fn setAttribute(parent_id: u32, name_ptr: usize, name_len: usize, value_ptr: usize, value_len: usize) void;
 extern "for_zig" fn appendFreeText(parent_id: u32, value_ptr: usize, value_len: usize) void;
 extern "for_zig" fn addSaveHandler(parent_id: u32, render_context_save_index: u32) void;
+extern "for_zig" fn sendSavePayload(payload_ptr: usize, payload_len: usize) void;
 
 export fn render() void {
     const render_payload = payload.deserialize(Renderer.RenderPayload, &render_buffer);
@@ -55,19 +56,22 @@ export fn render() void {
     }
 }
 
-const save_input_buffer_size = 1024;
-
-var save_input_buffer: [save_input_buffer_size]u8 = undefined;
+var save_input_buffer: [Renderer.save_input_buffer_size]u8 = undefined;
 
 export fn saveInputBufferStart() usize {
     return @intFromPtr(&save_input_buffer[0]);
 }
 
 export fn saveInputBufferSize() usize {
-    return save_input_buffer_size;
+    return Renderer.save_input_buffer_size;
 }
 
 export fn saveInputRecieved(render_context_save_index: usize) void {
-    _ = render_context_save_index;
-    std.debug.print("save input buffer {s}\n", .{std.mem.sliceTo(@as([]const u8, @ptrCast(&save_input_buffer)), 0)});
+    const save_payload = Renderer.SavePayload {
+        .input = save_input_buffer,
+        .render_context_save_index = render_context_save_index,
+    };
+    const payload_bytes = std.mem.toBytes(save_payload);
+    sendSavePayload(@intFromPtr(&payload_bytes), payload_bytes.len);
+    std.debug.print("got {s}\n", .{std.mem.sliceTo(@as([]const u8, @ptrCast(&save_input_buffer)), 0)});
 }

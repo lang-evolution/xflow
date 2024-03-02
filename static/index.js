@@ -53,7 +53,7 @@ async function init() {
                     console.error("Unable to find element with id xfl-" + parentId);
                 } else {
                     const saveInputBuffer = new Uint8Array(memory.buffer, saveInputBufferStart(), saveInputBufferSize());
-                    
+
                     parent.onkeyup = () => {
                         if (parent.value !== undefined) {
                             const input = new TextEncoder().encodeInto(parent.value + '\0', saveInputBuffer);
@@ -61,6 +61,10 @@ async function init() {
                         }
                     };
                 }
+            },
+            sendSavePayload(payloadPtr, payloadLen) {
+                const payload = new Uint8Array(memory.buffer, payloadPtr, payloadLen);
+                ws.send(payload);
             },
         },
     };
@@ -83,9 +87,7 @@ async function init() {
         render();
     };
 
-    ws.onopen = () => {
-        ws.send("howdy from js");
-    }
+    ws.onopen = () => {}
 
     ws.onclose = () => {
         setTimeout(() => {

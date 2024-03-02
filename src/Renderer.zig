@@ -14,6 +14,8 @@ const max_diffs = 1024 * 32;
 const max_attributes = max_diffs * 32;
 const max_free_texts = max_diffs * 32;
 const max_save_actions = 1024 * 32;
+pub const save_input_buffer_size = 1024;
+
 pub const payload_buffer_size = @sizeOf(payload.PayloadHeader(RenderPayload)) + @sizeOf(Element) * max_diffs +
     @sizeOf(ElementAttribute) * max_attributes + @sizeOf(FreeText) * max_free_texts;
 
@@ -62,6 +64,11 @@ pub const FreeText = struct {
 
 pub const SaveAction = struct {
     parent_id: u32 = 0,
+    render_context_save_index: u32 = 0,
+};
+
+pub const SavePayload = struct {
+    input: [save_input_buffer_size]u8 = [_]u8{0} ** save_input_buffer_size,
     render_context_save_index: u32 = 0,
 };
 

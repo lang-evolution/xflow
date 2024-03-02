@@ -102,13 +102,12 @@ fn onCloseWebSocket(context: ?*Context, uuid: isize) void {
 }
 
 fn onWebSocketMessage(context: ?*Context, handle: WebSockets.WsHandle, message: []const u8, is_text: bool) void {
-    _ = context;
     _ = handle;
     _ = is_text;
 
-    std.log.info("got message {s}", .{message});
-
-    // TODO
+    if (context) |inner_context| {
+        inner_context.render_context.recieveSavePayload(message);        
+    }
 }
 
 fn onUpgrade(request: zap.Request, target_protocol: []const u8) void {
