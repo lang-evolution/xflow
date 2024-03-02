@@ -4,13 +4,16 @@ const Syntax = @import("./Syntax.zig");
 const Server = @import("./Server.zig");
 const payload = @import("./payload.zig");
 const html = @import("./Syntax/html.zig");
+const expr = @import("./Syntax/expr.zig");
 const Parser = @import("./Parser.zig");
 const LOC = @import("./Location.zig").LOC;
 const Lean = @import("./Lean.zig");
+const RenderContext = @import("./RenderContext.zig");
 
 const max_diffs = 1024 * 32;
 const max_attributes = max_diffs * 32;
 const max_free_texts = max_diffs * 32;
+const max_save_actions = 1024 * 32;
 pub const payload_buffer_size = @sizeOf(payload.PayloadHeader(RenderPayload)) + @sizeOf(Element) * max_diffs +
     @sizeOf(ElementAttribute) * max_attributes + @sizeOf(FreeText) * max_free_texts;
 
@@ -27,6 +30,10 @@ pub const RenderPayload = struct {
         buffer: []align(1) FreeText,
         used_items: u32,
     },
+    save_actions: struct {
+        buffer: []align(1) SaveAction,
+        used_items: u32,
+    },
 };
 
 xflow_file: Syntax.XFlowFile,
@@ -35,10 +42,6 @@ payload_buffer: []u8,
 render_payload: RenderPayload,
 
 const Renderer = @This();
-
-pub const Context = struct {
-    current_element: u32 = 0,
-};
 
 pub const ElementAttribute = struct {
     parent_id: u32 = 0,
@@ -57,6 +60,22 @@ pub const FreeText = struct {
     value: [32]u8 = [_]u8{0} ** 32,
 };
 
+pub const SaveAction = struct {
+    parent_id: u32 = 0,
+    render_context_save_index: usize = 0,
+};
+
+fn addSave(self: *Renderer, save_expr: expr.SaveExpr, parent_id: u32, render_context: *RenderContext) void {
+    render_context.saves[render_context.saves_used] = &save_expr;
+
+    self.render_payload.save_actions.buffer[self.render_payload.save_actions.used_items] = .{
+        .parent_id = parent_id,
+        .render_context_save_index = render_context.saves_used,
+    };
+
+    render_context.saves_used += 1;
+}
+
 fn pushAttribute(self: *Renderer, parent_id: u32, name: []const u8, value: []const u8) void {
     const new_attribute = &self.render_payload.attributes.buffer[self.render_payload.attributes.used_items];
     new_attribute.parent_id = parent_id;
@@ -67,7 +86,7 @@ fn pushAttribute(self: *Renderer, parent_id: u32, name: []const u8, value: []con
     self.render_payload.attributes.used_items += 1;
 }
 
-fn renderAttributes(self: *Renderer, attribute_option: Parser.Optional(LOC([]html.Attribute)), parent_id: u32) void {
+fn renderAttributes(self: *Renderer, attribute_option: Parser.Optional(LOC([]html.Attribute)), parent_id: u32, render_context: *RenderContext) void {
     switch (attribute_option.loc_value) {
         .some => |attributes| {
             for (attributes.loc_value) |attribute| {
@@ -84,7 +103,14 @@ fn renderAttributes(self: *Renderer, attribute_option: Parser.Optional(LOC([]htm
 
                         self.pushAttribute(parent_id, name, value);
                     },
-                    .keyword => {},
+                    .keyword => |keyword| {
+                        switch (keyword.loc_value) {
+                            .save_attr => |save_attr| {
+                                self.addSave(save_attr.loc_value.bind_expr, parent_id, render_context);
+                            },
+                            else => {},
+                        }
+                    },
                 }
             }
         },
@@ -101,7 +127,7 @@ fn pushFreeText(self: *Renderer, parent_id: u32, value: []const u8) void {
     self.render_payload.free_texts.used_items += 1;
 }
 
-fn pushElement(self: *Renderer, parent_id: u32, element_name: []const u8, render_context: *Context) void {
+fn pushElement(self: *Renderer, parent_id: u32, element_name: []const u8, render_context: *RenderContext) void {
     render_context.current_element += 1;
 
     const diff = &self.render_payload.diffs.buffer[self.render_payload.diffs.used_items];
@@ -111,17 +137,17 @@ fn pushElement(self: *Renderer, parent_id: u32, element_name: []const u8, render
     self.render_payload.diffs.used_items += 1;
 }
 
-fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *Context, parent_id: u32) void {
+fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *RenderContext, parent_id: u32) void {
     switch (inner_html.loc_value) {
         .immediate_el => |immediate_el| {
             const element_name = immediate_el.loc_value.name.loc_value.term_value.?;
             self.pushElement(parent_id, element_name, render_context);
-            self.renderAttributes(immediate_el.loc_value.attributes, render_context.current_element);
+            self.renderAttributes(immediate_el.loc_value.attributes, render_context.current_element, render_context);
         },
         .delayed_el => |delayed_el| {
             const element_name = delayed_el.loc_value.name.loc_value.term_value.?;
             self.pushElement(parent_id, element_name, render_context);
-            self.renderAttributes(delayed_el.loc_value.attributes, render_context.current_element);
+            self.renderAttributes(delayed_el.loc_value.attributes, render_context.current_element, render_context);
             const new_parent_id = render_context.current_element;
             for (delayed_el.loc_value.children.loc_value) |child| {
                 self.renderHtml(child.*, render_context, new_parent_id);
@@ -169,6 +195,8 @@ pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) Renderer
     @memset(attributes, .{});
     const free_texts = allocator.alloc(FreeText, max_free_texts) catch unreachable;
     @memset(free_texts, .{});
+    const save_actions = allocator.alloc(SaveAction, max_save_actions) catch unreachable;
+    @memset(save_actions, .{});
 
     const payload_buffer = allocator.alloc(u8, payload_buffer_size) catch unreachable;
 
@@ -185,6 +213,10 @@ pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) Renderer
             },
             .free_texts = .{
                 .buffer = free_texts,
+                .used_items = 0,
+            },
+            .save_actions = .{
+                .buffer = save_actions,
                 .used_items = 0,
             },
         },

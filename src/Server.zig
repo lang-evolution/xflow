@@ -4,6 +4,7 @@ const Syntax = @import("./Syntax.zig");
 const Renderer = @import("./Renderer.zig");
 const zap = @import("zap");
 const WebSockets = zap.WebSockets;
+const RenderContext = @import("./RenderContext.zig");
 
 file: Syntax.XFlowFile,
 
@@ -11,7 +12,7 @@ const Server = @This();
 
 const port = 8000;
 const max_body_size = 100 * 1024 * 1024;
-const max_connections = 1024 * 1024;
+const max_connections = 1024 * 32;
 
 var server: Server = undefined;
 
@@ -22,7 +23,7 @@ pub const Context = struct {
     used: bool = false,
     subscribeArgs: WebSocketHandler.SubscribeArgs = undefined,
     settings: WebSocketHandler.WebSocketSettings = undefined,
-    render_context: Renderer.Context = .{},
+    render_context: RenderContext,
 };
 
 const ContextManager = struct {
@@ -35,7 +36,11 @@ const ContextManager = struct {
 
     pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) ContextManager {
         const contexts = allocator.alloc(Context, max_connections) catch unreachable;
-        @memset(contexts, .{});
+        for (contexts) |*context| {
+            context.* = .{
+                .render_context = RenderContext.init(allocator),
+            };
+        }
         return .{
             .allocator = allocator,
             .contexts = contexts,
@@ -47,7 +52,7 @@ const ContextManager = struct {
         self.lock.lock();
         defer self.lock.unlock();
 
-        const context: Context = .{
+        var context: Context = .{
             .used = true,
             .subscribeArgs = .{
                 .channel = "",
@@ -60,11 +65,14 @@ const ContextManager = struct {
                 .on_message = onWebSocketMessage,
                 .context = null,
             },
+            .render_context = undefined,
         };
 
         for (self.contexts, 0..) |inner_context, context_index| {
             if (!inner_context.used) {
+                const org_render_context = self.contexts[context_index].render_context;
                 self.contexts[context_index] = context;
+                context.render_context = org_render_context;
                 const context_pointer = &self.contexts[context_index];
 
                 context_pointer.subscribeArgs.context = context_pointer;
