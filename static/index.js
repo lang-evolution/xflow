@@ -45,7 +45,16 @@ async function init() {
                     const value = getStr(valuePtr, valueLen);
                     parent.innerHTML += value;
                 }
-            }
+            },
+            addSaveHandler(parentId, saveIndex) {
+                const parent = document.getElementById("xfl-" + parentId);
+
+                if (!parent) {
+                    console.error("Unable to find element with id xfl-" + parentId);
+                } else {
+                    parent.onkeypress = () => console.log("todo add save handler");
+                }
+            },
         },
     };
 

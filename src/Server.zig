@@ -52,27 +52,21 @@ const ContextManager = struct {
         self.lock.lock();
         defer self.lock.unlock();
 
-        var context: Context = .{
-            .used = true,
-            .subscribeArgs = .{
-                .channel = "",
-                .force_text = true,
-                .context = null,
-            },
-            .settings = .{
-                .on_open = onOpenWebSocket,
-                .on_close = onCloseWebSocket,
-                .on_message = onWebSocketMessage,
-                .context = null,
-            },
-            .render_context = undefined,
-        };
-
         for (self.contexts, 0..) |inner_context, context_index| {
             if (!inner_context.used) {
-                const org_render_context = self.contexts[context_index].render_context;
-                self.contexts[context_index] = context;
-                context.render_context = org_render_context;
+                self.contexts[context_index].used = true;
+                self.contexts[context_index].subscribeArgs = .{
+                    .channel = "",
+                    .force_text = true,
+                    .context = null,
+                };
+                self.contexts[context_index].settings = .{
+                    .on_open = onOpenWebSocket,
+                    .on_close = onCloseWebSocket,
+                    .on_message = onWebSocketMessage,
+                    .context = null,
+                };
+
                 const context_pointer = &self.contexts[context_index];
 
                 context_pointer.subscribeArgs.context = context_pointer;

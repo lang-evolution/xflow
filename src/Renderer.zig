@@ -62,7 +62,7 @@ pub const FreeText = struct {
 
 pub const SaveAction = struct {
     parent_id: u32 = 0,
-    render_context_save_index: usize = 0,
+    render_context_save_index: u32 = 0,
 };
 
 fn addSave(self: *Renderer, save_expr: expr.SaveExpr, parent_id: u32, render_context: *RenderContext) void {
@@ -70,8 +70,9 @@ fn addSave(self: *Renderer, save_expr: expr.SaveExpr, parent_id: u32, render_con
 
     self.render_payload.save_actions.buffer[self.render_payload.save_actions.used_items] = .{
         .parent_id = parent_id,
-        .render_context_save_index = render_context.saves_used,
+        .render_context_save_index = @intCast(render_context.saves_used),
     };
+    self.render_payload.save_actions.used_items += 1;
 
     render_context.saves_used += 1;
 }
