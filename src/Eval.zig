@@ -189,7 +189,7 @@ fn match(self: *Eval, binding_index: usize, head_name: Hash, head_attributes: []
                         for (0..head_attributes.len) |head_attribute_index| {
                             if (inner_fact.field.hash_out == head_attributes[head_attribute_index].hash_out) {
                                 bound_items = true;
-                                copied_bindings[binding_index] = .{
+                                copied_bindings[head_attribute_index] = .{
                                     .used = true,
                                     .matched = true,
                                     .value = inner_fact.value,
@@ -216,8 +216,6 @@ fn match(self: *Eval, binding_index: usize, head_name: Hash, head_attributes: []
                     if (!scanned_binding_exists) {
                         self.scanned_bindings[self.scanned_bindings_used] = scanned_bindings_hash;
                         self.scanned_bindings_used += 1;
-
-                        // std.debug.print("bound items -- {any}\n", .{copied_bindings});
 
                         if (bound_items) {
                             self.match(self.bindings_used, head_name, head_attributes, body_clauses);
