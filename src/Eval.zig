@@ -42,9 +42,8 @@ const Hash = struct {
 };
 
 const Binding = struct {
-    used: bool,
-    matched: bool,
-    value: Value,
+    matched: bool = false,
+    value: Value = undefined,
 };
 
 pub const Value = union(enum) {
@@ -116,21 +115,14 @@ fn match(self: *Eval, binding_index: usize, head_name: Hash, head_attributes: []
     const bindings = self.bindings[binding_index];
     {
         var all_bindings_used = true;
-        var at_least_one_binding = false;
-        for (bindings) |binding| {
-            if (!binding.used) {
-                break;
-            } else {
-                at_least_one_binding = true;
-            }
-
+        for (bindings[0..head_attributes.len]) |binding| {
             if (!binding.matched) {
                 all_bindings_used = false;
                 break;
             }
         }
 
-        if (at_least_one_binding and all_bindings_used) {
+        if (all_bindings_used) {
             for (bindings[0..head_attributes.len], head_attributes) |binding, head_attribute| {
                 self.derivations[self.derivations_used] = .{
                     .field = head_attribute,
@@ -151,11 +143,7 @@ fn match(self: *Eval, binding_index: usize, head_name: Hash, head_attributes: []
 
                 // Check that all preexisting bindings match
 
-                for (bindings, 0..) |binding, inner_binding_index| {
-                    if (!binding.used) {
-                        break;
-                    }
-
+                for (bindings[0..head_attributes.len], 0..) |binding, inner_binding_index| {
                     if (binding.matched) {
                         if (fact.field.hash_out == head_attributes[inner_binding_index].hash_out) {
                             if (@intFromEnum(fact.value) != @intFromEnum(binding.value)) {
@@ -175,11 +163,7 @@ fn match(self: *Eval, binding_index: usize, head_name: Hash, head_attributes: []
 
                 if (all_bindings_match) {
                     const copied_bindings = self.bindings[self.bindings_used + 1];
-                    for (copied_bindings, 0..) |*inner_binding, inner_binding_index| {
-                        if (!bindings[inner_binding_index].used) {
-                            break;
-                        }
-
+                    for (copied_bindings[0..head_attributes.len], 0..) |*inner_binding, inner_binding_index| {
                         inner_binding.* = bindings[inner_binding_index];
                     }
                     self.bindings_used += 1;
@@ -190,7 +174,6 @@ fn match(self: *Eval, binding_index: usize, head_name: Hash, head_attributes: []
                             if (inner_fact.field.hash_out == head_attributes[head_attribute_index].hash_out) {
                                 bound_items = true;
                                 copied_bindings[head_attribute_index] = .{
-                                    .used = true,
                                     .matched = true,
                                     .value = inner_fact.value,
                                 };
@@ -273,7 +256,6 @@ pub fn derive(self: *Eval) DeriveResult {
         const bindings = self.bindings[self.bindings_used];
         for (0..hashed_rule.head_attribute_hashes.len) |binding_index| {
             bindings[binding_index] = .{
-                .used = true,
                 .matched = false,
                 .value = undefined,
             };
@@ -303,7 +285,7 @@ pub fn init(allocator: std.mem.Allocator, file: Syntax.XFlowFile) Eval {
     const bindings = allocator.alloc([]Binding, max_bindings) catch unreachable;
     for (bindings) |*binding| {
         binding.* = allocator.alloc(Binding, max_binding_fields) catch unreachable;
-        @memset(binding.*, .{ .used = false, .matched = false, .value = undefined });
+        @memset(binding.*, .{});
     }
 
     const scanned_bindings = allocator.alloc(u64, max_scanned_bindings) catch unreachable;
@@ -401,5 +383,6 @@ test "Deriving Facts" {
     eval.addFact(.{ .rule = hash("PostBody"), .field = hash("body"), .value = .{ .string = "some interesting info" } });
 
     const actual_derived = eval.derive().success;
-    _ = pretty.print(alloc, actual_derived, .{}) catch unreachable;
+    try testing.expectEqual(actual_derived.len, 4);
+    // _ = pretty.print(alloc, actual_derived, .{}) catch unreachable;
 }
