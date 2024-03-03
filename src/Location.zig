@@ -30,10 +30,3 @@ pub fn range(start: Location, end: Location) Location {
         .column_end = end.column_end,
     };
 }
-
-pub fn LOC(comptime T: type) type {
-    return struct {
-        loc_value: T,
-        location: Location = Location.zero,
-    };
-}
