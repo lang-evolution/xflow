@@ -52,7 +52,7 @@ pub const ImmediateEl = struct {
 
 pub const DelayedEl = struct {
     _0: Terminal(V.LESS_THAN),
-    name: Terminal(V.IDENTIFIER),
+    B_match_open: Terminal(V.IDENTIFIER),
     attributes: Optional([]Attribute),
     _1: Terminal(V.GREATER_THAN),
 
@@ -60,7 +60,7 @@ pub const DelayedEl = struct {
 
     _2: Terminal(V.LESS_THAN),
     _3: Terminal(V.FORWARD_SLASH),
-    name_close: Terminal(V.IDENTIFIER),
+    B_match_close: Terminal(V.IDENTIFIER),
     _4: Terminal(V.GREATER_THAN),
 };
 

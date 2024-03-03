@@ -210,12 +210,27 @@ fn parseInner(self: *Parser, comptime T: type) error{OutOfMemory}!InnerParseResu
             .Struct => |str| {
                 var result: T = undefined;
                 var prev_failures = std.ArrayList(Failure).init(self.allocator);
+
+                var matching_field: ?Terminal(V.IDENTIFIER) = null;
+
                 inline for (str.fields) |field| {
                     switch (try self.parseInner(field.type)) {
                         .success => |success| {
-                            const field_loc = success.result;
+                            const field_value = success.result;
                             try prev_failures.appendSlice(success.prev_failures.items);
-                            @field(result, field.name) = field_loc;
+                            @field(result, field.name) = field_value;
+                            if (comptime std.mem.eql(u8, field.name, "B_match_open")) {
+                                matching_field = field_value;
+                            }
+                            if (comptime std.mem.eql(u8, field.name, "B_match_close")) {
+                                if (matching_field) |matching_field_inner| {
+                                    if (!std.mem.eql(u8, matching_field_inner.term_value.?, field_value.term_value.?)) {
+                                        std.debug.print("mismatch between {s} and {s}\n", .{ matching_field_inner.term_value.?, field_value.term_value.? });
+                                    }
+                                } else {
+                                    unreachable;
+                                }
+                            }
                         },
                         .failures => |failures| {
                             try prev_failures.appendSlice(failures.items);

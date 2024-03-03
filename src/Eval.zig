@@ -41,18 +41,22 @@ pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_e
 pub fn addFactsFromItems(render_context: *RenderContext, rule: Terminal(V.IDENTIFIER), var_context: usize, values_expr: expr.Values) ?EvalError {
     const rule_hash = Derive.hash(rule.term_value.?);
 
-    var hashed_rule: ?Derive.HashedRule = null;
-    for (render_context.derive.hashed_rules.items) |inner_hashed_rule| {
-        if (rule_hash.hash_out == inner_hashed_rule.head_name_hash.hash_out) {
-            hashed_rule = inner_hashed_rule;
+    var body_clause: ?Derive.BodyClause = null;
+    for (render_context.derive.body_clauses.items) |inner_body_clause| {
+        if (rule_hash.hash_out == inner_body_clause.rule.hash_out) {
+            body_clause = inner_body_clause;
             break;
         }
     }
 
-    if (hashed_rule) |inner_hashed_rule| {
-        _ = inner_hashed_rule;
+    if (body_clause) |inner_body_clause| {
+        
+        if (values_expr.sep_items.len != inner_body_clause.fields.items.len) {
+            // TODO error
+        } else {
+        // std.debug.print("found body clause: {}\n", .{inner_body_clause});
         _ = var_context;
-        _ = values_expr;
+        // _ = values_expr;
         // for (values_expr.sep_items, 0..) |value_expr, value_index| {
         //     switch (evaluateValue(render_context, var_context, value_expr)) {
         //         .success => |success_value| {
@@ -63,6 +67,7 @@ pub fn addFactsFromItems(render_context: *RenderContext, rule: Terminal(V.IDENTI
         //         },
         //     }
         // }
+        }
     } else {
         std.debug.print("failed to find hashed rule: {s}\n", .{rule.term_value.?});
     }
@@ -91,7 +96,6 @@ pub fn addFactsFromSaves(render_context: *RenderContext, var_context: usize, inp
 
                             switch (non_quote_value.call_w_braces) {
                                 .some => |some| {
-
                                     switch (some.call) {
                                         .some => |inner_some| {
                                             if (addFactsFromItems(render_context, rule, context_with_value, inner_some.*)) |eval_error| {

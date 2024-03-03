@@ -151,7 +151,7 @@ fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *RenderCon
             self.renderAttributes(immediate_el.attributes, render_context.current_element, render_context);
         },
         .delayed_el => |delayed_el| {
-            const element_name = delayed_el.name.term_value.?;
+            const element_name = delayed_el.B_match_open.term_value.?;
             self.pushElement(parent_id, element_name, render_context);
             self.renderAttributes(delayed_el.attributes, render_context.current_element, render_context);
             const new_parent_id = render_context.current_element;
