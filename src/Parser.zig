@@ -130,26 +130,6 @@ fn getFailureOptions(allocator: std.mem.Allocator, failures: std.ArrayList(Failu
 }
 
 fn parseInner(self: *Parser, comptime T: type) error{OutOfMemory}!InnerParseResult(T) {
-    switch (@typeInfo(T)) {
-        .Pointer => |pointer| {
-            if (pointer.size == .One) {
-                switch (try self.parseInner(pointer.child)) {
-                    .success => |success| {
-                        const result = success.result;
-                        const copy = try self.allocator.dupe(@TypeOf(result), &.{result});
-                        return .{ .success = .{ .result = &copy[0], .prev_failures = success.prev_failures } };
-                    },
-                    .failures => |failures| {
-                        return .{ .failures = failures };
-                    },
-                }
-            } else {
-                @compileError("Slice pointers are not supported at this stage");
-            }
-        },
-        else => {},
-    }
-
     if (comptime getSeparator(T)) |separator| {
         const arr_type = @typeInfo(T).Struct.fields[0].type;
         const item_type = @typeInfo(arr_type).Pointer.child;
@@ -244,7 +224,16 @@ fn parseInner(self: *Parser, comptime T: type) error{OutOfMemory}!InnerParseResu
             .Pointer => |pointer| {
                 const C = pointer.child;
                 if (pointer.size == .One) {
-                    @compileError("Reference Pointers should not exist at this stage. Look above for pointer handling code.");
+                    switch (try self.parseInner(pointer.child)) {
+                        .success => |success| {
+                            const result = success.result;
+                            const copy = try self.allocator.dupe(@TypeOf(result), &.{result});
+                            return .{ .success = .{ .result = &copy[0], .prev_failures = success.prev_failures } };
+                        },
+                        .failures => |failures| {
+                            return .{ .failures = failures };
+                        },
+                    }
                 } else {
                     var results = std.ArrayList(C).init(self.allocator);
 
@@ -252,7 +241,7 @@ fn parseInner(self: *Parser, comptime T: type) error{OutOfMemory}!InnerParseResu
 
                     while (true) {
                         const prev_offset = self.token_offset;
-                        switch (self.parseInner(C)) {
+                        switch (try self.parseInner(C)) {
                             .success => |success| {
                                 const result = success.result;
                                 try prev_failures.appendSlice(success.prev_failures.items);
