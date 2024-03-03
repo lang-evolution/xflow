@@ -137,6 +137,7 @@ fn parseInner(self: *Parser, comptime T: type) error{OutOfMemory}!InnerParseResu
         var results = std.ArrayList(item_type).init(self.allocator);
 
         var prev_failures = std.ArrayList(Failure).init(self.allocator);
+        var got_at_least_one = false;
 
         while (true) {
             const prev_offset = self.token_offset;
@@ -145,6 +146,7 @@ fn parseInner(self: *Parser, comptime T: type) error{OutOfMemory}!InnerParseResu
                     const result = success.result;
                     try prev_failures.appendSlice(success.prev_failures.items);
                     try results.append(result);
+                    got_at_least_one = true;
                 },
                 .failures => |failures| {
                     try prev_failures.appendSlice(failures.items);
@@ -163,12 +165,16 @@ fn parseInner(self: *Parser, comptime T: type) error{OutOfMemory}!InnerParseResu
             }
         }
 
-        return .{
-            .success = .{
-                .result = .{ .sep_items = results.items },
-                .prev_failures = prev_failures,
-            },
-        };
+        if (got_at_least_one) {
+            return .{
+                .success = .{
+                    .result = .{ .sep_items = results.items },
+                    .prev_failures = prev_failures,
+                },
+            };
+        } else {
+            return .{ .failures = prev_failures };
+        }
     } else if (comptime getTerminalVariant(T)) |default_value| {
         if (self.tokens.len > self.token_offset) {
             const token = self.tokens[self.token_offset];

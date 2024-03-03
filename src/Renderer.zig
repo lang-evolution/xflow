@@ -6,7 +6,6 @@ const payload = @import("./payload.zig");
 const html = @import("./Syntax/html.zig");
 const expr = @import("./Syntax/expr.zig");
 const Parser = @import("./Parser.zig");
-const LOC = @import("./Location.zig").LOC;
 const RenderContext = @import("./RenderContext.zig");
 
 const max_diffs = 1024 * 32;
@@ -93,17 +92,17 @@ fn pushAttribute(self: *Renderer, parent_id: u32, name: []const u8, value: []con
     self.render_payload.attributes.used_items += 1;
 }
 
-fn renderAttributes(self: *Renderer, attribute_option: Parser.Optional(LOC([]html.Attribute)), parent_id: u32, render_context: *RenderContext) void {
-    switch (attribute_option.loc_value) {
+fn renderAttributes(self: *Renderer, attribute_option: Parser.Optional([]html.Attribute), parent_id: u32, render_context: *RenderContext) void {
+    switch (attribute_option) {
         .some => |attributes| {
-            for (attributes.loc_value) |attribute| {
-                switch (attribute.loc_value) {
+            for (attributes) |attribute| {
+                switch (attribute) {
                     .basic => |basic| {
-                        const name = basic.loc_value.name.loc_value.term_value.?;
+                        const name = basic.name.term_value.?;
                         var value: []const u8 = "";
-                        switch (basic.loc_value.eq_value.loc_value) {
+                        switch (basic.eq_value) {
                             .some => |eq_value| {
-                                value = eq_value.loc_value.value.loc_value.term_value.?;
+                                value = eq_value.value.term_value.?;
                             },
                             else => {},
                         }
@@ -111,9 +110,9 @@ fn renderAttributes(self: *Renderer, attribute_option: Parser.Optional(LOC([]htm
                         self.pushAttribute(parent_id, name, value);
                     },
                     .keyword => |keyword| {
-                        switch (keyword.loc_value) {
+                        switch (keyword) {
                             .save_attr => |save_attr| {
-                                self.addSave(save_attr.loc_value.bind_expr, parent_id, render_context);
+                                self.addSave(save_attr.bind_expr, parent_id, render_context);
                             },
                             else => {},
                         }
@@ -145,23 +144,23 @@ fn pushElement(self: *Renderer, parent_id: u32, element_name: []const u8, render
 }
 
 fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *RenderContext, parent_id: u32) void {
-    switch (inner_html.loc_value) {
+    switch (inner_html) {
         .immediate_el => |immediate_el| {
-            const element_name = immediate_el.loc_value.name.loc_value.term_value.?;
+            const element_name = immediate_el.name.term_value.?;
             self.pushElement(parent_id, element_name, render_context);
-            self.renderAttributes(immediate_el.loc_value.attributes, render_context.current_element, render_context);
+            self.renderAttributes(immediate_el.attributes, render_context.current_element, render_context);
         },
         .delayed_el => |delayed_el| {
-            const element_name = delayed_el.loc_value.name.loc_value.term_value.?;
+            const element_name = delayed_el.name.term_value.?;
             self.pushElement(parent_id, element_name, render_context);
-            self.renderAttributes(delayed_el.loc_value.attributes, render_context.current_element, render_context);
+            self.renderAttributes(delayed_el.attributes, render_context.current_element, render_context);
             const new_parent_id = render_context.current_element;
-            for (delayed_el.loc_value.children.loc_value) |child| {
+            for (delayed_el.children) |child| {
                 self.renderHtml(child.*, render_context, new_parent_id);
             }
         },
         .quoted_text => |quoted_text| {
-            self.pushFreeText(parent_id, quoted_text.loc_value.term_value.?);
+            self.pushFreeText(parent_id, quoted_text.term_value.?);
         },
         else => {},
     }
@@ -177,10 +176,10 @@ pub fn render(self: *Renderer, template_name: []const u8, context: *Server.Conte
 
     var template: ?Syntax.Template = null;
 
-    for (self.xflow_file.loc_value.definitions.loc_value) |definition| {
-        switch (definition.loc_value) {
+    for (self.xflow_file.definitions) |definition| {
+        switch (definition) {
             .template => |inner_template| {
-                if (std.mem.eql(u8, inner_template.loc_value.name.loc_value.term_value.?, template_name)) {
+                if (std.mem.eql(u8, inner_template.name.term_value.?, template_name)) {
                     template = inner_template;
                     break;
                 }
@@ -190,7 +189,7 @@ pub fn render(self: *Renderer, template_name: []const u8, context: *Server.Conte
     }
 
     if (template) |inner_template| {
-        self.renderHtml(inner_template.loc_value.html, &context.render_context, 0);
+        self.renderHtml(inner_template.html, &context.render_context, 0);
         return payload.serialize(RenderPayload, self.render_payload, self.payload_buffer);
     } else {
         std.log.warn("Invalid template name: {s}", .{template_name});

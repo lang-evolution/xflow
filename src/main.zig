@@ -18,7 +18,7 @@ pub fn main() !void {
     const src = try stdin.readToEndAlloc(alloc, 9999999);
 
     const scan = Scanner.init(alloc, src);
-    const parse_result = Parser.parseLeaky(alloc, Syntax.XFlowFile, scan.tokens.items);
+    const parse_result = try Parser.parseLeaky(alloc, Syntax.XFlowFile, scan.tokens.items);
 
     switch (parse_result) {
         .failure_options => {

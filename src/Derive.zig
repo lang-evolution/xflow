@@ -202,23 +202,21 @@ pub fn initHashedRules(allocator: std.mem.Allocator, rules: std.ArrayList(rule.R
     var hashed_rules = std.ArrayList(HashedRule).init(allocator);
 
     for (rules.items) |inner_rule| {
-        const head = inner_rule.loc_value.head;
-        const name = head.loc_value.name;
+        const head = inner_rule.head;
+        const name = head.name;
 
-        const head_name_hash = hash(name.loc_value.term_value.?);
+        const head_name_hash = hash(name.term_value.?);
 
-        const attributes = Lean.flatten(allocator, Terminal(V.IDENTIFIER), head.loc_value.attributes);
         var head_attribute_hashes = std.ArrayList(Hash).init(allocator);
-        for (attributes.items) |attribute| {
-            const attribute_name_hash = hash(attribute.loc_value.term_value.?);
+        for (head.attributes.sep_items) |attribute| {
+            const attribute_name_hash = hash(attribute.term_value.?);
             _ = head_attribute_hashes.append(attribute_name_hash) catch unreachable;
             // _ = pretty.print(allocator, attribute_name_hash, .{}) catch unreachable;
         }
 
-        const body = Lean.flatten(allocator, rule.BodyClause, inner_rule.loc_value.body);
         var body_clause_hashes = std.ArrayList(Hash).init(allocator);
-        for (body.items) |body_clause| {
-            const body_clause_name_hash = hash(body_clause.loc_value.name.loc_value.term_value.?);
+        for (inner_rule.body.sep_items) |body_clause| {
+            const body_clause_name_hash = hash(body_clause.name.term_value.?);
             _ = body_clause_hashes.append(body_clause_name_hash) catch unreachable;
         }
 
@@ -251,8 +249,8 @@ pub fn derive(self: *Derive) DeriveResult {
 
 pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) Derive {
     var rules = std.ArrayList(rule.Rule).init(allocator);
-    for (xflow_file.loc_value.definitions.loc_value) |definition| {
-        switch (definition.loc_value) {
+    for (xflow_file.definitions) |definition| {
+        switch (definition) {
             .rule => |inner_rule| {
                 _ = rules.append(inner_rule) catch unreachable;
             },
