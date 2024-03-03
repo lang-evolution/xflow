@@ -324,8 +324,8 @@ pub fn parseLeaky(allocator: std.mem.Allocator, comptime T: type, tokens: []cons
             return success.result;
         },
         .failures => |failures| {
-            try reporter.parseFailures( try getFailureOptions(allocator, failures));
-            std.os.exit(1);
+            try reporter.parseFailures(try getFailureOptions(allocator, failures));
+            return error.ParserFailed;
         },
     }
 }

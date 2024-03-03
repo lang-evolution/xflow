@@ -18,7 +18,9 @@ pub fn main() !void {
     const reporter = try Reporter.init(alloc, src);
 
     const scan = try Scanner.scan(alloc, src, reporter);
-    const xflow_file = try Parser.parseLeaky(alloc, Syntax.XFlowFile, scan.tokens.items, reporter);
+    const xflow_file = Parser.parseLeaky(alloc, Syntax.XFlowFile, scan.tokens.items, reporter) catch {
+        std.os.exit(1);
+    };
 
     try Server.serve(alloc, xflow_file);
 }
