@@ -29,7 +29,7 @@ pub const QueryVal = struct {
 
 pub const Query = struct {
     head_clause_name: LField,
-    bind_vals: ?[]QueryVal,
+    query_vals: ?[]QueryVal,
 };
 
 pub const SaveValueOrQuery = union(enum) {
@@ -46,9 +46,37 @@ pub const SaveValueOrQuery = union(enum) {
 pub const SaveExpr = []SaveValueOrQuery;
 
 pub fn queryFromSyntax(allocator: std.mem.Allocator, query: expr.Query) !Query {
-    _ = allocator;
-    _ = query;
-    return undefined;
+    var query_vals: ?[]QueryVal = null;
+    query_vals = query_vals;
+
+    switch (query.loc_value.bind_vals.loc_value) {
+        .some => |some| {
+            var inner_query_vals = std.ArrayList(QueryVal).init(allocator);
+            const syn_query_vals = Lean.flatten(allocator, expr.QueryVal, some.loc_value.query_vals);
+            for (syn_query_vals.items) |syn_query_val| {
+                var value: ?Value = null;
+
+                switch (syn_query_val.loc_value.op_value.loc_value) {
+                    .some => |inner_some| {
+                        value = try valueFromSyntax(allocator, inner_some.loc_value.value);
+                    },
+                    else => {},
+                }
+
+                try inner_query_vals.append(.{
+                    .name = toLField(syn_query_val.loc_value.name),
+                    .value = value,
+                });
+            }
+            query_vals = inner_query_vals.items;
+        },
+        else => {},
+    }
+
+    return .{
+        .head_clause_name = toLField(query.loc_value.head_clause_name),
+        .query_vals = query_vals,
+    };
 }
 
 pub fn valueFromSyntax(allocator: std.mem.Allocator, query: expr.Value) !Value {
