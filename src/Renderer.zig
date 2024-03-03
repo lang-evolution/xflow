@@ -7,7 +7,6 @@ const html = @import("./Syntax/html.zig");
 const expr = @import("./Syntax/expr.zig");
 const Parser = @import("./Parser.zig");
 const LOC = @import("./Location.zig").LOC;
-const Lean = @import("./Lean.zig");
 const RenderContext = @import("./RenderContext.zig");
 
 const max_diffs = 1024 * 32;

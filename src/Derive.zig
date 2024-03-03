@@ -6,12 +6,10 @@ const Syntax = @import("./Syntax.zig");
 const Scanner = @import("./Scanner.zig");
 const Parser = @import("./Parser.zig");
 const pretty = @import("pretty");
-const Lean = @import("./Lean.zig");
 const Terminal = Parser.Terminal;
 const Token = @import("./Token.zig");
 const V = Token.Variant;
 const LOC = Location.LOC;
-const lean_rule = @import("./Lean/rule.zig");
 
 const Derive = @This();
 

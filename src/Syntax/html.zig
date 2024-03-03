@@ -1,11 +1,10 @@
 const std = @import("std");
 const testing = std.testing;
-const LOC = @import("../Location.zig").LOC;
 const Parser = @import("../Parser.zig");
 const pretty = @import("pretty");
 const Terminal = Parser.Terminal;
 const Optional = Parser.Optional;
-const SepBy = Parser.SepBy;
+const Separated = Parser.Separated;
 const Token = @import("../Token.zig");
 const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
@@ -13,61 +12,61 @@ const template = @import("./template.zig");
 const expr = @import("./expr.zig");
 
 pub fn MakeKeywordAttribute(keyword: V, expression_type: type) type {
-    return LOC(struct {
+    return struct {
         _0: Terminal(keyword),
         _1: Terminal(V.EQUALS),
         _2: Terminal(V.LEFT_BRACKET),
         bind_expr: expression_type,
         _3: Terminal(V.RIGHT_BRACKET),
-    });
+    };
 }
 
-pub const KeywordAttribute = LOC(union(enum) {
+pub const KeywordAttribute = union(enum) {
     bind_attr: MakeKeywordAttribute(V.DOT_KEYWORD_BIND, Terminal(V.IDENTIFIER)),
     delete_attr: MakeKeywordAttribute(V.DOT_KEYWORD_DELETE, expr.DeleteExpr),
     init_attr: MakeKeywordAttribute(V.DOT_KEYWORD_INIT, expr.InitExpr),
     for_attr: MakeKeywordAttribute(V.DOT_KEYWORD_FOR, expr.ForExpr),
     save_attr: MakeKeywordAttribute(V.DOT_KEYWORD_SAVE, expr.SaveExpr),
-});
+};
 
-pub const BasicAttribute = LOC(struct {
+pub const BasicAttribute = struct {
     name: Terminal(V.IDENTIFIER),
-    eq_value: Optional(LOC(struct {
+    eq_value: Optional(struct {
         _0: Terminal(V.EQUALS),
         value: Terminal(V.QUOTED_TEXT),
-    })),
-});
+    }),
+};
 
-pub const Attribute = LOC(union(enum) {
+pub const Attribute = union(enum) {
     keyword: KeywordAttribute,
     basic: BasicAttribute,
-});
+};
 
-pub const ImmediateEl = LOC(struct {
+pub const ImmediateEl = struct {
     _0: Terminal(V.LESS_THAN),
     name: Terminal(V.IDENTIFIER),
-    attributes: Optional(LOC([]Attribute)),
+    attributes: Optional([]Attribute),
     _1: Terminal(V.FORWARD_SLASH),
     _2: Terminal(V.GREATER_THAN),
-});
+};
 
-pub const DelayedEl = LOC(struct {
+pub const DelayedEl = struct {
     _0: Terminal(V.LESS_THAN),
     name: Terminal(V.IDENTIFIER),
-    attributes: Optional(LOC([]Attribute)),
+    attributes: Optional([]Attribute),
     _1: Terminal(V.GREATER_THAN),
 
-    children: LOC([]*const HTML),
+    children: []*const HTML,
 
     _2: Terminal(V.LESS_THAN),
     _3: Terminal(V.FORWARD_SLASH),
     name_close: Terminal(V.IDENTIFIER),
     _4: Terminal(V.GREATER_THAN),
-});
+};
 
-pub const RefArgs = SepBy(V.COMMA, expr.Value, struct { *const RefArgs });
+pub const RefArgs = Separated(V.COMMA, expr.Value);
 
-pub const ImmediateRef = LOC(struct {
+pub const ImmediateRef = struct {
     _0: Terminal(V.LESS_THAN),
     ref: Terminal(V.TEMPLATE_REF),
     _1: Terminal(V.LEFT_BRACE),
@@ -75,9 +74,9 @@ pub const ImmediateRef = LOC(struct {
     _2: Terminal(V.RIGHT_BRACE),
     _3: Terminal(V.FORWARD_SLASH),
     _4: Terminal(V.GREATER_THAN),
-});
+};
 
-pub const DelayedRef = LOC(struct {
+pub const DelayedRef = struct {
     _0: Terminal(V.LESS_THAN),
     ref: Terminal(V.TEMPLATE_REF),
     _1: Terminal(V.LEFT_BRACE),
@@ -85,21 +84,21 @@ pub const DelayedRef = LOC(struct {
     _2: Terminal(V.RIGHT_BRACE),
     _3: Terminal(V.GREATER_THAN),
 
-    children: LOC([]*const HTML),
+    children: []*const HTML,
 
     _4: Terminal(V.LESS_THAN),
     _5: Terminal(V.FORWARD_SLASH),
     ref_close: Terminal(V.TEMPLATE_REF),
     _6: Terminal(V.GREATER_THAN),
-});
+};
 
-pub const EmbeddedValue = LOC(struct {
+pub const EmbeddedValue = struct {
     _0: Terminal(V.LEFT_BRACKET),
     value: expr.Value,
     _1: Terminal(V.RIGHT_BRACKET),
-});
+};
 
-pub const HTML = LOC(union(enum) {
+pub const HTML = union(enum) {
     immediate_el: ImmediateEl,
     delayed_el: DelayedEl,
 
@@ -108,7 +107,7 @@ pub const HTML = LOC(union(enum) {
 
     embedded_value: EmbeddedValue,
     quoted_text: Terminal(V.QUOTED_TEXT),
-});
+};
 
 test "ImmediateEl" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
@@ -118,7 +117,7 @@ test "ImmediateEl" {
     const rule_src = "<input .bind=[a1] />";
 
     const tokens = Scanner.init(alloc, rule_src).tokens;
-    const actual = Parser.parseLeaky(alloc, HTML, tokens.items).success_result;
+    const actual = (try Parser.parseLeaky(alloc, HTML, tokens.items)).success_result;
 
     _ = actual;
 
@@ -133,7 +132,7 @@ test "DelayedEl" {
     const rule_src = "<input a=\"b\"><div><asdf/></div></input>";
 
     const tokens = Scanner.init(alloc, rule_src).tokens;
-    const actual = Parser.parseLeaky(alloc, HTML, tokens.items).success_result;
+    const actual = (try Parser.parseLeaky(alloc, HTML, tokens.items)).success_result;
 
     _ = actual;
 
@@ -148,7 +147,7 @@ test "ImmediateRef" {
     const rule_src = "<.Post(a)/>";
 
     const tokens = Scanner.init(alloc, rule_src).tokens;
-    const actual = Parser.parseLeaky(alloc, HTML, tokens.items).success_result;
+    const actual = (try Parser.parseLeaky(alloc, HTML, tokens.items)).success_result;
 
     _ = actual;
 
@@ -163,7 +162,7 @@ test "DelayedRef" {
     const rule_src = "<.Post(a)><div/></.Post>";
 
     const tokens = Scanner.init(alloc, rule_src).tokens;
-    const actual = Parser.parseLeaky(alloc, HTML, tokens.items);
+    const actual = try Parser.parseLeaky(alloc, HTML, tokens.items);
 
     _ = actual.success_result;
 

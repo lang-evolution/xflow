@@ -1,26 +1,25 @@
 const std = @import("std");
 const testing = std.testing;
-const LOC = @import("../Location.zig").LOC;
 const Parser = @import("../Parser.zig");
 const pretty = @import("pretty");
 const Terminal = Parser.Terminal;
 const Optional = Parser.Optional;
-const SepBy = Parser.SepBy;
+const Separated = Parser.Separated;
 const Token = @import("../Token.zig");
 const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
 const html = @import("./html.zig");
 const HTML = html.HTML;
 
-pub const TemplateArg = LOC(struct {
+pub const TemplateArg = struct {
     name: Terminal(V.IDENTIFIER),
     _0: Terminal(V.COLON),
     ty: Terminal(V.IDENTIFIER),
-});
+};
 
-pub const TemplateArgs = SepBy(V.COMMA, TemplateArg, struct { *const TemplateArgs });
+pub const TemplateArgs = Separated(V.COMMA, TemplateArg);
 
-pub const Template = LOC(struct {
+pub const Template = struct {
     _0: Terminal(V.TEMPLATE_DELIMITER),
     name: Terminal(V.IDENTIFIER),
     _1: Terminal(V.LEFT_BRACE),
@@ -28,7 +27,7 @@ pub const Template = LOC(struct {
     _2: Terminal(V.RIGHT_BRACE),
     html: HTML,
     _3: Terminal(V.TEMPLATE_DELIMITER),
-});
+};
 
 test "Template with empty args" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
@@ -39,7 +38,7 @@ test "Template with empty args" {
     const rule_src = "```Post()\n<div/>```";
 
     const tokens = Scanner.init(alloc, rule_src).tokens;
-    const actual = Parser.parseLeaky(alloc, Template, tokens.items).success_result;
+    const actual = (try Parser.parseLeaky(alloc, Template, tokens.items)).success_result;
 
     _ = actual;
 
@@ -55,7 +54,7 @@ test "Template with args" {
     const rule_src = "```Post(a: b, c: d)\n<div/>```";
 
     const tokens = Scanner.init(alloc, rule_src).tokens;
-    const actual = Parser.parseLeaky(alloc, Template, tokens.items).success_result;
+    const actual = (try Parser.parseLeaky(alloc, Template, tokens.items)).success_result;
 
     _ = actual;
 

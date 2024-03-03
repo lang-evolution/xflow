@@ -1,6 +1,5 @@
 const std = @import("std");
 const testing = std.testing;
-const LOC = @import("./Location.zig").LOC;
 const Parser = @import("./Parser.zig");
 const pretty = @import("pretty");
 const Terminal = Parser.Terminal;
@@ -14,15 +13,15 @@ const html = @import("./Syntax/html.zig");
 pub const Rule = rule.Rule;
 pub const Template = template.Template;
 
-pub const Definition = LOC(union(enum) {
+pub const Definition = union(enum) {
     rule: Rule,
     template: Template,
-});
+};
 
-pub const XFlowFile = LOC(struct {
-    definitions: LOC([]const Definition),
+pub const XFlowFile = struct {
+    definitions: []const Definition,
     end_of_file: Terminal(V.EOF),
-});
+};
 
 test "refAllDecls" {
     testing.refAllDecls(@This());
@@ -38,7 +37,7 @@ test "XFlow File" {
 
     const scan = Scanner.init(alloc, rule_src);
     // try pretty.print(alloc, scan.lexical_errors, .{});
-    const actual = Parser.parseLeaky(alloc, XFlowFile, scan.tokens.items);
+    const actual = try Parser.parseLeaky(alloc, XFlowFile, scan.tokens.items);
 
     _ = actual.success_result;
     // try pretty.print(alloc, actual, .{});
