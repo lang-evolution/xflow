@@ -91,17 +91,6 @@ pub fn getSeparator(comptime T: type) ?V {
     return null;
 }
 
-// pub fn SepBy(sep: V, item: type, self: type) type {
-//     return LOC(union(enum) {
-//         continuation: LOC(struct {
-//             start: item,
-//             _0: Terminal(sep),
-//             continued: @typeInfo(self).Struct.fields[0].type,
-//         }),
-//         base: item,
-//     });
-// }
-
 fn getFailureOptions(allocator: std.mem.Allocator, failures: std.ArrayList(Failure)) !FailureOptions {
     var max_offset: usize = 0;
 
@@ -336,15 +325,6 @@ const Attribute = struct {
     ty: Terminal(V.IDENTIFIER),
 };
 
-// const AttributeUnion = union(enum) {
-//     continuation: struct {
-//         start: Attribute,
-//         _0: Terminal(V.COMMA),
-//         continued: *const AttributeUnion,
-//     },
-//     base: Attribute,
-// };
-
 const RelationUnion = struct {
     name: Terminal(V.IDENTIFIER),
     _0: Terminal(V.LEFT_BRACE),
@@ -386,7 +366,6 @@ test "union_struct" {
         ._0 = .{},
         .ty = .{ .term_value = "attr1_ty" },
     });
-
 
     const ty = RelationUnion;
     const actual = try parseLeaky(allocator, ty, tokens.items);
@@ -449,7 +428,7 @@ test "ran out of tokens" {
     try tokens.append(.{ .variant = V.LEFT_BRACE });
 
     const ty = RelationFlat;
-    const actual = parseLeaky(allocator, ty, tokens.items);
+    const actual = try parseLeaky(allocator, ty, tokens.items);
     var failures = std.ArrayList(Failure).init(allocator);
     try failures.append(.{
         .expected = V.EOF,
@@ -509,28 +488,9 @@ test "success" {
     const ty = RelationFlat;
     const expected: ParseResult(ty) = .{
         .success_result = .{
-            .loc_value = .{
-                .name = .{
-                    .loc_value = .{ .term_value = "rel0" },
-                    .location = tokens.items[0].location,
-                },
-                ._0 = .{
-                    .loc_value = .{},
-                    .location = tokens.items[1].location,
-                },
-                ._1 = .{
-                    .loc_value = .{},
-                    .location = tokens.items[2].location,
-                },
-            },
-            .location = .{
-                .offset_start = 0,
-                .offset_end = 6,
-                .line_start = 0,
-                .line_end = 0,
-                .column_start = 0,
-                .column_end = 6,
-            },
+            .name = .{ .term_value = "rel0", .location = tokens.items[0].location },
+            ._0 = .{ .location = tokens.items[1].location },
+            ._1 = .{ .location = tokens.items[2].location },
         },
     };
 
