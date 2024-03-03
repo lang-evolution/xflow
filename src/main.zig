@@ -25,7 +25,7 @@ pub fn main() !void {
             std.debug.print("{s}\n", .{try reporter.reportOutput(alloc, Syntax.XFlowFile, parse_result, src)});
         },
         .success_result => |xflow_file| {
-            Server.serve(alloc, xflow_file);
+            try Server.serve(alloc, xflow_file);
         },
     }
 }

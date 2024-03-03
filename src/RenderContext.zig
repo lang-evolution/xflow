@@ -7,7 +7,7 @@ const Eval = @import("./Eval.zig");
 const max_saves = 1024;
 const max_variables = 1024;
 
-derive: *const Derive,
+derive: *Derive,
 current_element: u32 = 0,
 saves: []expr.SaveExpr,
 saves_used: usize = 0,
@@ -71,7 +71,7 @@ pub fn onUsed(self: *RenderContext) void {
     _ = self.addVariablesToContext(&.{.{ .name = "session", .value = .{ .session = std.crypto.random.int(u64) } }}, 0);
 }
 
-pub fn init(allocator: std.mem.Allocator, derive: *const Derive) RenderContext {
+pub fn init(allocator: std.mem.Allocator, derive: *Derive) RenderContext {
     return .{
         .derive = derive,
         .saves = allocator.alloc(expr.SaveExpr, max_saves) catch unreachable,

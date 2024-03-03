@@ -32,17 +32,18 @@ const ContextManager = struct {
     lock: std.Thread.Mutex = .{},
     contexts: []Context,
     renderer: Renderer,
-    derive: Derive,
+    derive: *Derive,
 
     const ContextManger = @This();
 
-    pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) ContextManager {
-        const contexts = allocator.alloc(Context, max_connections) catch unreachable;
-        const derive = Derive.init(allocator, xflow_file);
+    pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) !ContextManager {
+        const contexts = try allocator.alloc(Context, max_connections);
+        const derive = try allocator.create(Derive);
+        derive.* = try Derive.init(allocator, xflow_file);
         
         for (contexts) |*context| {
             context.* = .{
-                .render_context = RenderContext.init(allocator, &derive),
+                .render_context = RenderContext.init(allocator, derive),
             };
         }
         return .{
@@ -137,8 +138,8 @@ fn handleRequest(request: zap.Request) void {
     request.sendFile("./zig-out/bin/xflow-front.wasm") catch return;
 }
 
-pub fn serve(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) void {
-    GlobalContextManager = ContextManager.init(allocator, xflow_file);
+pub fn serve(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) !void {
+    GlobalContextManager = try ContextManager.init(allocator, xflow_file);
 
     var listener = zap.HttpListener.init(.{
         .port = port,
