@@ -27,12 +27,12 @@ pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_e
     return error.NonQuoteValueNotSupported;
 }
 
-pub fn addFactsFromItems(render_context: *RenderContext, rule: Terminal(V.IDENTIFIER), var_context: usize, values_expr: expr.Values) !void {
-    const rule_hash = Derive.hash(rule.term_value.?);
+pub fn addFactsFromItems(render_context: *RenderContext, clause: Terminal(V.IDENTIFIER), var_context: usize, values_expr: expr.Values) !void {
+    const clause_hash = Derive.hash(clause.term_value.?);
 
     var body_clause: ?Derive.BodyClause = null;
     for (render_context.derive.body_clauses.items) |inner_body_clause| {
-        if (rule_hash.hash_out == inner_body_clause.rule.hash_out) {
+        if (clause_hash.hash_out == inner_body_clause.rule.hash_out) {
             body_clause = inner_body_clause;
             break;
         }
@@ -40,7 +40,7 @@ pub fn addFactsFromItems(render_context: *RenderContext, rule: Terminal(V.IDENTI
 
     if (body_clause) |inner_body_clause| {
         if (values_expr.sep_items.len != inner_body_clause.fields.items.len) {
-            try render_context.reporter.evalClauseMismatch(rule, inner_body_clause.fields.items.len, values_expr.sep_items.len);
+            try render_context.reporter.evalClauseMismatch(clause, inner_body_clause.fields.items.len, values_expr.sep_items.len);
         } else {
             std.debug.print("found body clause: {}\n", .{inner_body_clause});
             _ = var_context;
@@ -57,7 +57,7 @@ pub fn addFactsFromItems(render_context: *RenderContext, rule: Terminal(V.IDENTI
             // }
         }
     } else {
-        std.debug.print("failed to find hashed rule: {s}\n", .{rule.term_value.?});
+        try render_context.reporter.evalClauseMissing(clause);
     }
 }
 
