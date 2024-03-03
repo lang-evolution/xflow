@@ -6,6 +6,7 @@ const zap = @import("zap");
 const WebSockets = zap.WebSockets;
 const RenderContext = @import("./RenderContext.zig");
 const Derive = @import("./Derive.zig");
+const Reporter = @import("./Reporter.zig");
 
 file: Syntax.XFlowFile,
 
@@ -36,14 +37,14 @@ const ContextManager = struct {
 
     const ContextManger = @This();
 
-    pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) !ContextManager {
+    pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, reporter: *Reporter) !ContextManager {
         const contexts = try allocator.alloc(Context, max_connections);
         const derive = try allocator.create(Derive);
         derive.* = try Derive.init(allocator, xflow_file);
         
         for (contexts) |*context| {
             context.* = .{
-                .render_context = RenderContext.init(allocator, derive),
+                .render_context = try RenderContext.init(allocator, derive, reporter),
             };
         }
         return .{
@@ -138,8 +139,8 @@ fn handleRequest(request: zap.Request) void {
     request.sendFile("./zig-out/bin/xflow-front.wasm") catch return;
 }
 
-pub fn serve(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) !void {
-    GlobalContextManager = try ContextManager.init(allocator, xflow_file);
+pub fn serve(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, reporter: *Reporter) !void {
+    GlobalContextManager = try ContextManager.init(allocator, xflow_file, reporter);
 
     var listener = zap.HttpListener.init(.{
         .port = port,

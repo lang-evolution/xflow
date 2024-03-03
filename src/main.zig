@@ -24,5 +24,7 @@ pub fn main() !void {
         std.os.exit(1);
     };
 
-    try Server.serve(alloc, xflow_file);
+    Server.serve(alloc, xflow_file, reporter) catch {
+        std.os.exit(1);
+    };
 }

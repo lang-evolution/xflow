@@ -34,7 +34,7 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
         <input type="hidden" .save=[PostId(session,  post_id)] />
         <input placeholder="Name" .save=[PostName(session, _value)] />
         <input placeholder="Body" .save=[PostBody(session, _value)] />
-        <input placeholder="PureValues" .save=[PostBody('asdf', '22')] />
+        <input placeholder="PureValues" .save=[PostBody('asdf', '22', '33')] />
         
         <form .save=[CommentId(session, post_id, gen_id()), CommentBody(session, post_id, '')]>
             <button type="submit">"New Comment"</button>

@@ -3,11 +3,13 @@ const expr = @import("./Syntax/expr.zig");
 const Renderer = @import("./Renderer.zig");
 const Derive = @import("./Derive.zig");
 const Eval = @import("./Eval.zig");
+const Reporter = @import("./Reporter.zig");
 
 const max_saves = 1024;
 const max_variables = 1024;
 
 derive: *Derive,
+reporter: *Reporter,
 current_element: u32 = 0,
 saves: []expr.SaveExpr,
 saves_used: usize = 0,
@@ -61,9 +63,9 @@ pub fn recieveSavePayload(self: *RenderContext, payload: []const u8) void {
         std.log.warn("Save index out of range: actual = {}, max = {}\n", .{deserialized.render_context_save_index, self.saves_used});
     } else {
         const save_expr = self.saves[deserialized.render_context_save_index];
-        if (Eval.addFactsFromSaves(self, 0, input, save_expr)) |eval_error| {
+        Eval.addFactsFromSaves(self, 0, input, save_expr) catch |eval_error| {
             std.log.warn("Eval error: {}\n", .{eval_error});
-        }
+        };
     }
 }
 
@@ -71,10 +73,11 @@ pub fn onUsed(self: *RenderContext) void {
     _ = self.addVariablesToContext(&.{.{ .name = "session", .value = .{ .session = std.crypto.random.int(u64) } }}, 0);
 }
 
-pub fn init(allocator: std.mem.Allocator, derive: *Derive) RenderContext {
+pub fn init(allocator: std.mem.Allocator, derive: *Derive, reporter: *Reporter) !RenderContext {
     return .{
         .derive = derive,
-        .saves = allocator.alloc(expr.SaveExpr, max_saves) catch unreachable,
-        .variables = allocator.alloc(Variable, max_variables) catch unreachable,
+        .saves = try allocator.alloc(expr.SaveExpr, max_saves),
+        .variables = try allocator.alloc(Variable, max_variables),
+        .reporter = reporter,
     };
 }

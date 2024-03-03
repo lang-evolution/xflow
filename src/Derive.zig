@@ -268,7 +268,7 @@ pub fn initBodyClauses(allocator: std.mem.Allocator, rules: std.ArrayList(rule.R
                     ty = 2;
                 }
 
-                try body_fields.append(.{  .primary_key = primary_key, .field = field_hash,.ty = ty });
+                try body_fields.append(.{ .primary_key = primary_key, .field = field_hash, .ty = ty });
             }
 
             try body_clauses.append(.{ .rule = rule_hash, .fields = body_fields });
