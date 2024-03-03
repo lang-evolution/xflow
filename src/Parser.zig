@@ -164,7 +164,6 @@ fn parseInner(self: *Parser, comptime T: type) error{OutOfMemory}!InnerParseResu
     if (comptime getSeparator(T)) |separator| {
         const arr_type = @typeInfo(T).Struct.fields[0].type;
         const item_type = @typeInfo(arr_type).Pointer.child;
-        _ = separator;
 
         var results = std.ArrayList(item_type).init(self.allocator);
 
@@ -177,6 +176,16 @@ fn parseInner(self: *Parser, comptime T: type) error{OutOfMemory}!InnerParseResu
                     const result = success.result;
                     try prev_failures.appendSlice(success.prev_failures.items);
                     try results.append(result);
+                },
+                .failures => |failures| {
+                    try prev_failures.appendSlice(failures.items);
+                    self.token_offset = prev_offset;
+                    break;
+                },
+            }
+            switch (try self.parseInner(Terminal(separator))) {
+                .success => |success| {
+                    try prev_failures.appendSlice(success.prev_failures.items);
                 },
                 .failures => |failures| {
                     try prev_failures.appendSlice(failures.items);
@@ -257,11 +266,11 @@ fn parseInner(self: *Parser, comptime T: type) error{OutOfMemory}!InnerParseResu
                         switch (self.parseInner(C)) {
                             .success => |success| {
                                 const result = success.result;
-                                _ = prev_failures.appendSlice(success.prev_failures.items) catch unreachable;
-                                _ = results.append(result) catch unreachable;
+                                try prev_failures.appendSlice(success.prev_failures.items);
+                                try results.append(result);
                             },
                             .failures => |failures| {
-                                _ = prev_failures.appendSlice(failures.items) catch unreachable;
+                                try prev_failures.appendSlice(failures.items);
                                 self.token_offset = prev_offset;
                                 break;
                             },
@@ -270,6 +279,7 @@ fn parseInner(self: *Parser, comptime T: type) error{OutOfMemory}!InnerParseResu
 
                     return .{
                         .success = .{
+                            .result = results.items,
                             .prev_failures = prev_failures,
                         },
                     };
@@ -282,7 +292,7 @@ fn parseInner(self: *Parser, comptime T: type) error{OutOfMemory}!InnerParseResu
                     const prev_offset = self.token_offset;
                     switch (try self.parseInner(field.type)) {
                         .success => |success| {
-                            _ = prev_failures.appendSlice(success.prev_failures.items) catch unreachable;
+                            try prev_failures.appendSlice(success.prev_failures.items);
                             const result = success.result;
                             const result_type = InnerParseResult(T);
                             const result_union_loc = @typeInfo(result_type).Union.fields[0].type;
@@ -367,18 +377,17 @@ test "union_struct" {
     var attributes = std.ArrayList(Attribute).init(allocator);
 
     try attributes.append(.{
+        .name = .{ .term_value = "attr0_name" },
+        ._0 = .{},
+        .ty = .{ .term_value = "attr0_ty" },
+    });
+    try attributes.append(.{
         .name = .{ .term_value = "attr1_name" },
         ._0 = .{},
         .ty = .{ .term_value = "attr1_ty" },
     });
 
-    try attributes.append(.{
-        .name = .{ .term_value = "attr0_name" },
-        ._0 = .{},
-        .ty = .{ .term_value = "attr0_ty" },
-    });
 
-    // const ty = PtrLOC.apply(RelationUnion);
     const ty = RelationUnion;
     const actual = try parseLeaky(allocator, ty, tokens.items);
     const expected: ParseResult(ty) = .{
