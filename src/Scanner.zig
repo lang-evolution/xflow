@@ -4,6 +4,7 @@ const Token = @import("./Token.zig");
 const LexicalError = @import("./LexicalError.zig");
 const Location = @import("./Location.zig");
 const pretty = @import("pretty");
+const Reporter = @import("./Reporter.zig");
 
 const Scanner = @This();
 
@@ -16,11 +17,12 @@ lexical_errors: std.ArrayList(LexicalError),
 offset: u64 = 0,
 line: u64 = 0,
 column: u64 = 0,
+reporter: *Reporter,
 
 offset_start: u64 = 0,
 column_start: u64 = 0,
 
-pub fn init(alloc: std.mem.Allocator, input: []const u8) Scanner {
+pub fn scan(alloc: std.mem.Allocator, input: []const u8, reporter: *Reporter) !Scanner {
     var scanner = Scanner{
         .alloc = alloc,
         .input = input,
@@ -29,9 +31,15 @@ pub fn init(alloc: std.mem.Allocator, input: []const u8) Scanner {
         .offset = 0,
         .line = 0,
         .column = 0,
+        .reporter = reporter,
     };
 
-    scanner.scan();
+    scanner.scanInner();
+
+    if (scanner.lexical_errors.items.len > 0) {
+        try reporter.scannerLexicalErrors(scanner.lexical_errors);
+        std.os.exit(1);
+    }
 
     return scanner;
 }
@@ -281,7 +289,7 @@ fn scanToken(self: *Scanner) void {
     self.advanceToNextChar();
 }
 
-fn scan(self: *Scanner) void {
+fn scanInner(self: *Scanner) void {
     while (!self.reachedEnd()) {
         self.offset_start = self.offset;
         self.column_start = self.column;

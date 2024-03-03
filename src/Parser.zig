@@ -4,6 +4,7 @@ const Token = @import("./Token.zig");
 const V = Token.Variant;
 const Location = @import("./Location.zig");
 const pretty = @import("pretty");
+const Reporter = @import("./Reporter.zig");
 
 allocator: std.mem.Allocator,
 tokens: []const Token,
@@ -316,14 +317,15 @@ fn parseInner(self: *Parser, comptime T: type) error{OutOfMemory}!InnerParseResu
     }
 }
 
-pub fn parseLeaky(allocator: std.mem.Allocator, comptime T: type, tokens: []const Token) !ParseResult(T) {
+pub fn parseLeaky(allocator: std.mem.Allocator, comptime T: type, tokens: []const Token, reporter: *Reporter) !T {
     var parser = Parser{ .allocator = allocator, .tokens = tokens };
     switch (try parser.parseInner(T)) {
         .success => |success| {
-            return .{ .success_result = success.result };
+            return success.result;
         },
         .failures => |failures| {
-            return .{ .failure_options = try getFailureOptions(allocator, failures) };
+            try reporter.parseFailures( try getFailureOptions(allocator, failures));
+            std.os.exit(1);
         },
     }
 }
