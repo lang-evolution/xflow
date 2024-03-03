@@ -6,6 +6,7 @@ const Terminal = Parser.Terminal;
 const Optional = Parser.Optional;
 const Separated = Parser.Separated;
 const Token = @import("../Token.zig");
+const Reporter = @import("../Reporter.zig");
 const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
 const template = @import("./template.zig");
@@ -115,9 +116,10 @@ test "ImmediateEl" {
     defer arena.deinit();
 
     const rule_src = "<input .bind=[a1] />";
+    const reporter = try Reporter.init(alloc, rule_src);
 
-    const tokens = Scanner.init(alloc, rule_src).tokens;
-    const actual = (try Parser.parseLeaky(alloc, HTML, tokens.items)).success_result;
+    const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
+    const actual = try Parser.parseLeaky(alloc, HTML, tokens.items, reporter);
 
     _ = actual;
 
@@ -130,9 +132,10 @@ test "DelayedEl" {
     defer arena.deinit();
 
     const rule_src = "<input a=\"b\"><div><asdf/></div></input>";
+    const reporter = try Reporter.init(alloc, rule_src);
 
-    const tokens = Scanner.init(alloc, rule_src).tokens;
-    const actual = (try Parser.parseLeaky(alloc, HTML, tokens.items)).success_result;
+    const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
+    const actual = try Parser.parseLeaky(alloc, HTML, tokens.items, reporter);
 
     _ = actual;
 
@@ -145,9 +148,10 @@ test "ImmediateRef" {
     defer arena.deinit();
 
     const rule_src = "<.Post(a)/>";
+    const reporter = try Reporter.init(alloc, rule_src);
 
-    const tokens = Scanner.init(alloc, rule_src).tokens;
-    const actual = (try Parser.parseLeaky(alloc, HTML, tokens.items)).success_result;
+    const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
+    const actual = try Parser.parseLeaky(alloc, HTML, tokens.items, reporter);
 
     _ = actual;
 
@@ -160,11 +164,12 @@ test "DelayedRef" {
     defer arena.deinit();
 
     const rule_src = "<.Post(a)><div/></.Post>";
+    const reporter = try Reporter.init(alloc, rule_src);
 
-    const tokens = Scanner.init(alloc, rule_src).tokens;
-    const actual = try Parser.parseLeaky(alloc, HTML, tokens.items);
+    const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
+    const actual = try Parser.parseLeaky(alloc, HTML, tokens.items, reporter);
 
-    _ = actual.success_result;
+    _ = actual;
 
     // try pretty.print(alloc, actual, .{});
 }

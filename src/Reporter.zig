@@ -13,6 +13,7 @@ const Reporter = @This();
 
 allocator: std.mem.Allocator,
 xflow_file_src: []const u8,
+live: bool = false,
 
 pub fn init(allocator: std.mem.Allocator, xflow_file_src: []const u8) !*Reporter {
     const reporter = try allocator.create(Reporter);
@@ -20,6 +21,12 @@ pub fn init(allocator: std.mem.Allocator, xflow_file_src: []const u8) !*Reporter
         .allocator = allocator,
         .xflow_file_src = xflow_file_src,
     };
+    return reporter;
+}
+
+pub fn initLive(allocator: std.mem.Allocator, xflow_file_src: []const u8) !*Reporter {
+    var reporter = try init(allocator, xflow_file_src);
+    reporter.live = true;
     return reporter;
 }
 
@@ -52,10 +59,12 @@ pub fn reportAtLocation(self: *Reporter, message: []const u8, location: Location
         line_index += 1;
     }
 
-    std.debug.print(
-        cham.bold().fmt("{s}") ++ cham.bold().red().fmt(" error: ") ++ cham.bold().fmt("{s}") ++ "\n{s}\n" ++ cham.green().fmt("{s}\n"),
-        .{ location_error, message, line_contents, line_target },
-    );
+    if (self.live) {
+        std.debug.print(
+            cham.bold().fmt("{s}") ++ cham.bold().red().fmt(" error: ") ++ cham.bold().fmt("{s}") ++ "\n{s}\n" ++ cham.green().fmt("{s}\n"),
+            .{ location_error, message, line_contents, line_target },
+        );
+    }
 }
 
 pub fn scannerLexicalErrors(self: *Reporter, errors: std.ArrayList(LexicalError)) !void {
@@ -96,6 +105,8 @@ pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !v
 
         try self.reportAtLocation(try allocPrint(self.allocator, "expected {s}, found {s}", .{ expected_message, found_var }), location);
     } else {
-        std.debug.print("Strange parser error - no EOF given", .{});
+        if (self.live) {
+            std.debug.print("Strange parser error - no EOF given", .{});
+        }
     }
 }

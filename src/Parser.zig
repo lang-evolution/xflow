@@ -24,13 +24,6 @@ pub const FailureOptions = struct {
     found: ?Token,
 };
 
-pub fn ParseResult(comptime T: type) type {
-    return union(enum) {
-        success_result: T,
-        failure_options: FailureOptions,
-    };
-}
-
 pub fn InnerParseResult(comptime T: type) type {
     return union(enum) {
         success: struct { result: T, prev_failures: std.ArrayList(Failure) },
@@ -387,13 +380,12 @@ test "union_struct" {
     });
 
     const ty = RelationUnion;
-    const actual = try parseLeaky(allocator, ty, tokens.items);
-    const expected: ParseResult(ty) = .{
-        .success_result = .{
-            .name = .{ .term_value = "rel0" },
-            ._0 = .{},
-            .attributes = .{ .sep_items = attributes.items },
-        },
+    const reporter = try Reporter.init(allocator, "");
+    const actual = try parseLeaky(allocator, ty, tokens.items, reporter);
+    const expected: ty = .{
+        .name = .{ .term_value = "rel0" },
+        ._0 = .{},
+        .attributes = .{ .sep_items = attributes.items },
     };
     // _ = actual;
     // _ = expected;
@@ -421,18 +413,10 @@ test "encountered wrong token" {
     try tokens.append(.{ .variant = V.LEFT_BRACE });
 
     const ty = RelationFlat;
-    const actual = parseLeaky(allocator, ty, tokens.items);
+    const reporter = try Reporter.init(allocator, "");
+    const actual = parseLeaky(allocator, ty, tokens.items, reporter);
 
-    var expected_var = std.ArrayList(V).init(allocator);
-    try expected_var.append(V.EOF);
-
-    const failure_options = .{
-        .expected = expected_var,
-        .found = tokens.items[2],
-    };
-
-    const expected = ParseResult(ty){ .failure_options = failure_options };
-    try testing.expectEqualDeep(expected, actual);
+    try testing.expectEqualDeep(error.ParserFailed, actual);
 }
 
 test "ran out of tokens" {
@@ -447,17 +431,10 @@ test "ran out of tokens" {
     try tokens.append(.{ .variant = V.LEFT_BRACE });
 
     const ty = RelationFlat;
-    const actual = try parseLeaky(allocator, ty, tokens.items);
-    var failures = std.ArrayList(Failure).init(allocator);
-    try failures.append(.{
-        .expected = V.EOF,
-        .found = null,
-    });
-    const expected = InnerParseResult(ty){ .failures = failures };
-    _ = actual;
-    _ = expected;
+    const reporter = try Reporter.init(allocator, "");
+    const actual = parseLeaky(allocator, ty, tokens.items, reporter);
     // try pretty.print(allocator, actual, .{});
-    // try testing.expectEqualDeep(expected, actual);
+    try testing.expectEqual(error.ParserFailed, actual);
 }
 
 test "success" {
@@ -505,15 +482,14 @@ test "success" {
     });
 
     const ty = RelationFlat;
-    const expected: ParseResult(ty) = .{
-        .success_result = .{
-            .name = .{ .term_value = "rel0", .location = tokens.items[0].location },
-            ._0 = .{ .location = tokens.items[1].location },
-            ._1 = .{ .location = tokens.items[2].location },
-        },
+    const expected: ty = .{
+        .name = .{ .term_value = "rel0", .location = tokens.items[0].location },
+        ._0 = .{ .location = tokens.items[1].location },
+        ._1 = .{ .location = tokens.items[2].location },
     };
 
-    const actual = parseLeaky(allocator, ty, tokens.items);
+    const reporter = try Reporter.init(allocator, "");
+    const actual = try parseLeaky(allocator, ty, tokens.items, reporter);
     try testing.expectEqualDeep(expected, actual);
 }
 

@@ -5,6 +5,7 @@ const pretty = @import("pretty");
 const Terminal = Parser.Terminal;
 const Optional = Parser.Optional;
 const Separated = Parser.Separated;
+const Reporter = @import("../Reporter.zig");
 const Token = @import("../Token.zig");
 const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
@@ -36,9 +37,10 @@ test "Template with empty args" {
 
     // const rule_src = "```Post(post: Post)\n```";
     const rule_src = "```Post()\n<div/>```";
+    const reporter = try Reporter.init(alloc, rule_src);
 
-    const tokens = Scanner.init(alloc, rule_src).tokens;
-    const actual = (try Parser.parseLeaky(alloc, Template, tokens.items)).success_result;
+    const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
+    const actual = try Parser.parseLeaky(alloc, Template, tokens.items, reporter);
 
     _ = actual;
 
@@ -52,9 +54,10 @@ test "Template with args" {
 
     // const rule_src = "```Post(post: Post)\n```";
     const rule_src = "```Post(a: b, c: d)\n<div/>```";
+    const reporter = try Reporter.init(alloc, rule_src);
 
-    const tokens = Scanner.init(alloc, rule_src).tokens;
-    const actual = (try Parser.parseLeaky(alloc, Template, tokens.items)).success_result;
+    const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
+    const actual = try Parser.parseLeaky(alloc, Template, tokens.items, reporter);
 
     _ = actual;
 

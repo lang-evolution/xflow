@@ -11,11 +11,6 @@ CommentForm(session, post_id, id, body) :-
 
 AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 
-```HomePure()
-<div class="text-3xl underline">
-    "Pure html home page"
-</div>
-```
 
 ```Post(children: HTML, post: Post)
 <div>
@@ -61,6 +56,6 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
         <.Post(post)>
             "stuff"
         </.Post>
-    </div2>
+    </div>
 </div>
 ```

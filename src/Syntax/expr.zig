@@ -5,6 +5,7 @@ const pretty = @import("pretty");
 const Terminal = Parser.Terminal;
 const Optional = Parser.Optional;
 const Separated = Parser.Separated;
+const Reporter = @import("../Reporter.zig");
 const Token = @import("../Token.zig");
 const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
@@ -94,13 +95,14 @@ test "ForExpr" {
     defer arena.deinit();
 
     const rule_src = "comment_form in CommentForm{ session, post_id: get_id('') }";
+    const reporter = try Reporter.init(alloc, rule_src);
 
-    const tokens = Scanner.init(alloc, rule_src).tokens;
-    const actual = try Parser.parseLeaky(alloc, End(ForExpr), tokens.items);
+    const tokens = ( try Scanner.scan(alloc, rule_src, reporter)).tokens;
+    const actual = try Parser.parseLeaky(alloc, End(ForExpr), tokens.items, reporter);
 
     // try pretty.print(alloc, actual, .{});
 
-    _ = actual.success_result;
+    _ = actual;
 }
 
 test "DeleteExpr" {
@@ -109,13 +111,14 @@ test "DeleteExpr" {
     defer arena.deinit();
 
     const rule_src = "comment_form";
+    const reporter = try Reporter.init(alloc, rule_src);
 
-    const tokens = Scanner.init(alloc, rule_src).tokens;
-    const actual = try Parser.parseLeaky(alloc, End(DeleteExpr), tokens.items);
+    const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
+    const actual = try Parser.parseLeaky(alloc, End(DeleteExpr), tokens.items, reporter);
 
     // try pretty.print(alloc, actual, .{});
 
-    _ = actual.success_result;
+    _ = actual;
 }
 
 test "InitExpr" {
@@ -124,13 +127,14 @@ test "InitExpr" {
     defer arena.deinit();
 
     const rule_src = "asdf.B() as var0, other as somethingelse";
+    const reporter = try Reporter.init(alloc, rule_src);
 
-    const tokens = Scanner.init(alloc, rule_src).tokens;
-    const actual = try Parser.parseLeaky(alloc, End(InitExpr), tokens.items);
+    const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
+    const actual = try Parser.parseLeaky(alloc, End(InitExpr), tokens.items, reporter);
 
     // try pretty.print(alloc, actual, .{});
 
-    _ = actual.success_result;
+    _ = actual;
 }
 
 test "SaveExpr" {
@@ -139,11 +143,12 @@ test "SaveExpr" {
     defer arena.deinit();
 
     const rule_src = "asdf.B() as some, PostBody(session, _value), PostForm{ session, asdf: g } as Post";
+    const reporter = try Reporter.init(alloc, rule_src);
 
-    const tokens = Scanner.init(alloc, rule_src).tokens;
-    const actual = try Parser.parseLeaky(alloc, End(SaveExpr), tokens.items);
+    const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
+    const actual = try Parser.parseLeaky(alloc, End(SaveExpr), tokens.items, reporter);
 
     // try pretty.print(alloc, actual, .{});
 
-    _ = actual.success_result;
+    _ = actual;
 }

@@ -5,6 +5,7 @@ const pretty = @import("pretty");
 const Terminal = Parser.Terminal;
 const Optional = Parser.Optional;
 const Separated = Parser.Separated;
+const Reporter = @import("../Reporter.zig");
 const Token = @import("../Token.zig");
 const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
@@ -49,33 +50,12 @@ test "Empty Clause Error" {
     defer arena.deinit();
 
     const rule_src = "Asdf(a) :- B(@a: b, c: d), D().";
+    const reporter = try Reporter.init(alloc, rule_src);
 
-    const tokens = Scanner.init(alloc, rule_src).tokens;
-    const actual = Parser.parseLeaky(alloc, Rule, tokens.items);
-
-    var expected_tokens = std.ArrayList(V).init(alloc);
-    try expected_tokens.append(V.AT);
-    try expected_tokens.append(V.IDENTIFIER);
-
-    const expected : Parser.ParseResult(Rule) = .{
-        .failure_options = .{
-            .expected = expected_tokens,
-            .found = .{
-                .variant = V.RIGHT_BRACE,
-                .lexeme = null,
-                .location = .{
-                    .offset_start = 29,
-                    .offset_end = 30,
-                    .line_start = 0,
-                    .line_end = 0,
-                    .column_start = 29,
-                    .column_end = 30,
-                },
-            },
-        },
-    };
+    const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
+    const actual = Parser.parseLeaky(alloc, Rule, tokens.items, reporter);
 
     // try pretty.print(alloc, actual, .{});
 
-    try testing.expectEqualDeep(expected, actual);
+    try testing.expectEqual(error.ParserFailed, actual);
 }

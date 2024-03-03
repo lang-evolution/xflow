@@ -15,7 +15,7 @@ pub fn main() !void {
     defer arena.deinit();
 
     const src = try stdin.readToEndAlloc(alloc, 9999999);
-    const reporter = try Reporter.init(alloc, src);
+    const reporter = try Reporter.initLive(alloc, src);
 
     const scan = Scanner.scan(alloc, src, reporter) catch {
         std.os.exit(1);

@@ -10,6 +10,7 @@ const Scanner = @import("./Scanner.zig");
 const rule = @import("./Syntax/rule.zig");
 const template = @import("./Syntax/template.zig");
 const html = @import("./Syntax/html.zig");
+const Reporter = @import("./Reporter.zig");
 pub const Rule = rule.Rule;
 pub const Template = template.Template;
 
@@ -34,11 +35,12 @@ test "XFlow File" {
 
     // const rule_src = "A(a: b) :- B(@a: b, c: d). G(a: b) :- F(@a: b, c: d).\n ```Post()<div/>```";
     const rule_src = @embedFile("./parser_examples/forms.xfl");
+    const reporter = try Reporter.init(alloc, rule_src);
 
-    const scan = Scanner.init(alloc, rule_src);
+    const scan = try Scanner.scan(alloc, rule_src, reporter);
     // try pretty.print(alloc, scan.lexical_errors, .{});
-    const actual = try Parser.parseLeaky(alloc, XFlowFile, scan.tokens.items);
+    const actual = try Parser.parseLeaky(alloc, XFlowFile, scan.tokens.items, reporter);
 
-    _ = actual.success_result;
+    _ = actual;
     // try pretty.print(alloc, actual, .{});
 }
