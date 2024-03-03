@@ -68,6 +68,29 @@ pub fn Optional(T: anytype) type {
     };
 }
 
+pub fn Separated(comptime sep: V, comptime T: type) type {
+    return struct {
+        sep_items: []T = &.{},
+        __findme_sep: V = sep,
+    };
+}
+
+pub fn getSeparator(comptime T: type) ?V {
+    switch (@typeInfo(T)) {
+        .Struct => |str| {
+            for (str.fields) |field| {
+                if (std.mem.eql(u8, field.name, "__findme_sep")) {
+                    const separated: T = .{};
+                    return separated.__findme_sep;
+                }
+            }
+        },
+        else => {},
+    }
+
+    return null;
+}
+
 // pub fn SepBy(sep: V, item: type, self: type) type {
 //     return LOC(union(enum) {
 //         continuation: LOC(struct {
@@ -138,7 +161,13 @@ fn parseInner(self: *Parser, comptime T: type) error{OutOfMemory}!InnerParseResu
         else => {},
     }
 
-    if (comptime getTerminalVariant(T)) |default_value| {
+    if (comptime getSeparator(T)) |separator| {
+        _ = separator;
+        return .{ .success = .{
+            .result = .{ .sep_items = &.{} },
+            .prev_failures = std.ArrayList(Failure).init(self.allocator),
+        } };
+    } else if (comptime getTerminalVariant(T)) |default_value| {
         if (self.tokens.len > self.token_offset) {
             const token = self.tokens[self.token_offset];
             if (default_value == token.variant) {
@@ -272,19 +301,19 @@ const Attribute = struct {
     ty: Terminal(V.IDENTIFIER),
 };
 
-const AttributeUnion = union(enum) {
-    continuation: struct {
-        start: Attribute,
-        _0: Terminal(V.COMMA),
-        continued: *const AttributeUnion,
-    },
-    base: Attribute,
-};
+// const AttributeUnion = union(enum) {
+//     continuation: struct {
+//         start: Attribute,
+//         _0: Terminal(V.COMMA),
+//         continued: *const AttributeUnion,
+//     },
+//     base: Attribute,
+// };
 
 const RelationUnion = struct {
     name: Terminal(V.IDENTIFIER),
     _0: Terminal(V.LEFT_BRACE),
-    attributes: AttributeUnion,
+    attributes: Separated(V.COMMA, Attribute),
 };
 
 test "union_struct" {
@@ -310,47 +339,35 @@ test "union_struct" {
     try tokens.append(.{ .variant = V.COLON });
     try tokens.append(.{ .variant = V.IDENTIFIER, .lexeme = "attr1_ty" });
 
-    const attribute2 = .{
+    var attributes = std.ArrayList(Attribute).init(allocator);
+
+    try attributes.append(.{
         .name = .{ .term_value = "attr1_name" },
         ._0 = .{},
         .ty = .{ .term_value = "attr1_ty" },
-    };
+    });
 
-    const attribute1 = .{
+    try attributes.append(.{
         .name = .{ .term_value = "attr0_name" },
         ._0 = .{},
         .ty = .{ .term_value = "attr0_ty" },
-    };
-
-    // _ = attribute1;
-    // _ = attribute2;
-
-    const attribute0 = .{
-        .continuation = .{
-            .start = attribute1,
-            ._0 = .{},
-            .continued = &.{
-                .base = attribute2,
-            },
-        },
-    };
-    _ = attribute0;
+    });
 
     // const ty = PtrLOC.apply(RelationUnion);
     const ty = RelationUnion;
     const actual = try parseLeaky(allocator, ty, tokens.items);
-    // const expected: ParseResult(ty) = .{
-    //     .success_result = .{
-    //         .name = .{ .term_value = "rel0" },
-    //         ._0 = .{},
-    //         .attributes = attribute0,
-    //     },
-    // };
-    _ = actual;
+    const expected: ParseResult(ty) = .{
+        .success_result = .{
+            .name = .{ .term_value = "rel0" },
+            ._0 = .{},
+            .attributes = .{ .sep_items = attributes.items },
+        },
+    };
+    // _ = actual;
     // _ = expected;
     // try pretty.print(allocator, actual, .{});
 
-    // try testing.expectEqualDeep(expected, actual);
+    try testing.expectEqualDeep(expected, actual);
 }
 
 const RelationFlat = struct {
