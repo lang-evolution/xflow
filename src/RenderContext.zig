@@ -9,7 +9,7 @@ const max_variables = 1024;
 
 derive: *const Derive,
 current_element: u32 = 0,
-saves: []*const expr.SaveExpr,
+saves: []expr.SaveExpr,
 saves_used: usize = 0,
 variables: []Variable,
 variables_used: usize = 0,
@@ -61,7 +61,7 @@ pub fn recieveSavePayload(self: *RenderContext, payload: []const u8) void {
         std.log.warn("Save index out of range: actual = {}, max = {}\n", .{deserialized.render_context_save_index, self.saves_used});
     } else {
         const save_expr = self.saves[deserialized.render_context_save_index];
-        if (Eval.addFactsFromSaves(self, 0, input, save_expr.*)) |eval_error| {
+        if (Eval.addFactsFromSaves(self, 0, input, save_expr)) |eval_error| {
             std.log.warn("Eval error: {}\n", .{eval_error});
         }
     }
@@ -74,7 +74,7 @@ pub fn onUsed(self: *RenderContext) void {
 pub fn init(allocator: std.mem.Allocator, derive: *const Derive) RenderContext {
     return .{
         .derive = derive,
-        .saves = allocator.alloc(*const expr.SaveExpr, max_saves) catch unreachable,
+        .saves = allocator.alloc(expr.SaveExpr, max_saves) catch unreachable,
         .variables = allocator.alloc(Variable, max_variables) catch unreachable,
     };
 }

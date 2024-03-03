@@ -17,7 +17,7 @@ pub fn addFactsFromSaves(render_context: *RenderContext, var_context: u32, input
 
     // _ = save_expr;
     // try pretty.print(std.heap.page_allocator, save_expr, .{});
-    for (save_expr.sep_items) |save| {
+    for (save_expr.ptr.sep_items) |save| {
         switch (save) {
             .query => |query| {
                 _ = query;

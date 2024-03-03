@@ -70,7 +70,7 @@ pub const SavePayload = struct {
     render_context_save_index: u32 = 0,
 };
 
-fn addSave(self: *Renderer, save_expr: *const expr.SaveExpr, parent_id: u32, render_context: *RenderContext) void {
+fn addSave(self: *Renderer, save_expr: expr.SaveExpr, parent_id: u32, render_context: *RenderContext) void {
     render_context.saves[render_context.saves_used] = save_expr;
 
     self.render_payload.save_actions.buffer[self.render_payload.save_actions.used_items] = .{
@@ -112,7 +112,7 @@ fn renderAttributes(self: *Renderer, attribute_option: Parser.Optional([]html.At
                     .keyword => |keyword| {
                         switch (keyword) {
                             .save_attr => |save_attr| {
-                                self.addSave(&save_attr.bind_expr, parent_id, render_context);
+                                self.addSave(save_attr.bind_expr, parent_id, render_context);
                             },
                             else => {},
                         }

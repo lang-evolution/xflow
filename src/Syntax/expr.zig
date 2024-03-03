@@ -77,7 +77,9 @@ pub const SaveValueOrQuery = union(enum) {
     },
 };
 
-pub const SaveExpr = Separated(V.COMMA, SaveValueOrQuery);
+pub const SaveExpr = struct {
+    ptr: *const Separated(V.COMMA, SaveValueOrQuery),
+};
 
 pub fn End(expr: type) type {
     return struct {
