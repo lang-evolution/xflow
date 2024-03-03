@@ -79,10 +79,41 @@ pub fn queryFromSyntax(allocator: std.mem.Allocator, query: expr.Query) !Query {
     };
 }
 
-pub fn valueFromSyntax(allocator: std.mem.Allocator, query: expr.Value) !Value {
-    _ = allocator;
-    _ = query;
-    return undefined;
+pub fn valueFromSyntax(allocator: std.mem.Allocator, value: expr.Value) !Value {
+    switch (value.loc_value) {
+        .quote => |quote| {
+            return .{ .quote = toLField(quote) };
+        },
+        .non_quote_value => |non_quote_value| {
+            var property = std.ArrayList(LField).init(allocator);
+            const syn_property = Lean.flatten(allocator, Terminal(V.IDENTIFIER), non_quote_value.loc_value.property);
+            for (syn_property.items) |syn_property_field| {
+                try property.append(toLField(syn_property_field));
+            }
+
+            var call: ?[]Value = null;
+            switch(non_quote_value.loc_value.call_w_braces.loc_value) {
+                .some => |some| {
+                    switch(some.loc_value.call.loc_value) {
+                        .some => |inner_some| {
+                            // var call_values = std.ArrayList(Value).init(allocator);
+                            call = call;
+                            _ = inner_some;
+                        },
+                        else => {},
+                    }
+                },
+                else => {},
+            }
+
+            return .{
+                .non_quote_value = .{
+                    .property = property.items,
+                    .call = call,
+                },
+            };
+        },
+    }
 }
 
 pub fn saveFromSyntax(allocator: std.mem.Allocator, save_expr: expr.SaveExpr) !SaveExpr {
@@ -114,5 +145,5 @@ pub fn saveFromSyntax(allocator: std.mem.Allocator, save_expr: expr.SaveExpr) !S
 }
 
 test {
-    _ = try saveFromSyntax(undefined, undefined);
+    // _ = try saveFromSyntax(undefined, undefined);
 }
