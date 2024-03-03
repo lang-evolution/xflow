@@ -13,7 +13,7 @@ const V = Token.Variant;
 const LOC = Location.LOC;
 const lean_rule = @import("./Lean/rule.zig");
 
-const Eval = @This();
+const Derive = @This();
 
 const max_bindings = 1024;
 const max_derivations = 1024 * 64;
@@ -69,7 +69,7 @@ pub const DeriveResult = union(enum) {
     failure: LOC(DeriveFailure),
 };
 
-pub fn addFact(self: *Eval, fact: Term) void {
+pub fn addFact(self: *Derive, fact: Term) void {
     self.facts[self.facts_used] = fact;
     self.facts_used += 1;
 }
@@ -93,7 +93,7 @@ fn scannedBindingsHash(scanned_bindings: ScannedBindings) u64 {
     return hasher.final();
 }
 
-fn match(self: *Eval, binding_index: usize, head_name: Hash, head_attributes: []Hash, body_clauses: []Hash) void {
+fn match(self: *Derive, binding_index: usize, head_name: Hash, head_attributes: []Hash, body_clauses: []Hash) void {
     const bindings = self.bindings[binding_index];
     {
         var all_bindings_used = true;
@@ -234,7 +234,7 @@ pub fn initHashedRules(allocator: std.mem.Allocator, rules: std.ArrayList(rule.R
     return hashed_rules;
 }
 
-pub fn derive(self: *Eval) DeriveResult {
+pub fn derive(self: *Derive) DeriveResult {
     self.scanned_bindings_used = 0;
     for (self.hashed_rules.items) |hashed_rule| {
         const bindings = self.bindings[self.bindings_used];
@@ -251,7 +251,7 @@ pub fn derive(self: *Eval) DeriveResult {
     return .{ .success = self.derivations[0..self.derivations_used] };
 }
 
-pub fn init(allocator: std.mem.Allocator, file: Syntax.XFlowFile) Eval {
+pub fn init(allocator: std.mem.Allocator, file: Syntax.XFlowFile) Derive {
     var rules = std.ArrayList(rule.Rule).init(allocator);
     for (file.loc_value.definitions.loc_value) |definition| {
         switch (definition.loc_value) {
@@ -281,7 +281,7 @@ pub fn init(allocator: std.mem.Allocator, file: Syntax.XFlowFile) Eval {
 
     const scanned_bindings = allocator.alloc(u64, max_scanned_bindings) catch unreachable;
 
-    return Eval{
+    return Derive{
         .rules = rules,
         .facts = facts,
         .derivations = derivations,

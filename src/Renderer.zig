@@ -174,6 +174,8 @@ pub fn render(self: *Renderer, template_name: []const u8, context: *Server.Conte
     self.render_payload.free_texts.used_items = 0;
     self.render_payload.save_actions.used_items = 0;
 
+    context.render_context.onUsed();
+
     var template: ?Syntax.Template = null;
 
     for (self.xflow_file.loc_value.definitions.loc_value) |definition| {
