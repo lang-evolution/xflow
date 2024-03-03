@@ -158,7 +158,6 @@ fn parseInner(self: *Parser, comptime T: type) error{OutOfMemory}!InnerParseResu
                 },
                 .failures => |failures| {
                     try prev_failures.appendSlice(failures.items);
-                    self.token_offset = prev_offset;
                     break;
                 },
             }
