@@ -251,9 +251,9 @@ pub fn derive(self: *Derive) DeriveResult {
     return .{ .success = self.derivations[0..self.derivations_used] };
 }
 
-pub fn init(allocator: std.mem.Allocator, file: Syntax.XFlowFile) Derive {
+pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) Derive {
     var rules = std.ArrayList(rule.Rule).init(allocator);
-    for (file.loc_value.definitions.loc_value) |definition| {
+    for (xflow_file.loc_value.definitions.loc_value) |definition| {
         switch (definition.loc_value) {
             .rule => |inner_rule| {
                 _ = rules.append(inner_rule) catch unreachable;

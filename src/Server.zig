@@ -5,6 +5,7 @@ const Renderer = @import("./Renderer.zig");
 const zap = @import("zap");
 const WebSockets = zap.WebSockets;
 const RenderContext = @import("./RenderContext.zig");
+const Derive = @import("./Derive.zig");
 
 file: Syntax.XFlowFile,
 
@@ -31,17 +32,21 @@ const ContextManager = struct {
     lock: std.Thread.Mutex = .{},
     contexts: []Context,
     renderer: Renderer,
+    derive: Derive,
 
     const ContextManger = @This();
 
     pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) ContextManager {
         const contexts = allocator.alloc(Context, max_connections) catch unreachable;
+        const derive = Derive.init(allocator, xflow_file);
+        
         for (contexts) |*context| {
             context.* = .{
-                .render_context = RenderContext.init(allocator),
+                .render_context = RenderContext.init(allocator, &derive),
             };
         }
         return .{
+            .derive = derive,
             .allocator = allocator,
             .contexts = contexts,
             .renderer = Renderer.init(allocator, xflow_file),

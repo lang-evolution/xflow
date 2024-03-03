@@ -6,6 +6,13 @@ const LOC = @import("./Location.zig").LOC;
 // Lean field
 pub const LField = LOC([]const u8);
 
+pub fn toLField(term: anytype) LField {
+    return .{
+        .loc_value = term.loc_value.term_value.?,
+        .location = term.location,
+    };
+}
+
 pub fn flatten(alloc: std.mem.Allocator, comptime I: type, separated: anytype) std.ArrayList(I) {
     var result = std.ArrayList(I).init(alloc);
     switch (separated.loc_value) {
@@ -21,6 +28,5 @@ pub fn flatten(alloc: std.mem.Allocator, comptime I: type, separated: anytype) s
 }
 
 test {
-    expr.dontignore();
     testing.refAllDecls(@This());
 }

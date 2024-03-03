@@ -246,6 +246,8 @@ test "RenderPayload to bytes and back" {
     @memset(attributes, .{});
     const free_texts = alloc.alloc(FreeText, max_free_texts) catch unreachable;
     @memset(free_texts, .{});
+    const save_actions = alloc.alloc(SaveAction, max_save_actions) catch unreachable;
+    @memset(save_actions, .{});
 
     diffs[0].parent_id = 399;
     attributes[3].parent_id = 28;
@@ -261,6 +263,10 @@ test "RenderPayload to bytes and back" {
         },
         .free_texts = .{
             .buffer = free_texts,
+            .used_items = 0,
+        },
+        .save_actions = .{
+            .buffer = save_actions,
             .used_items = 0,
         },
     };
