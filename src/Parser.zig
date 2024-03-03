@@ -10,6 +10,7 @@ allocator: std.mem.Allocator,
 tokens: []const Token,
 token_offset: usize = 0,
 depth: usize = 0,
+reporter: *Reporter,
 
 const Parser = @This();
 
@@ -130,7 +131,13 @@ fn getFailureOptions(allocator: std.mem.Allocator, failures: std.ArrayList(Failu
     return .{ .expected = new_variants, .found = token };
 }
 
-fn parseInner(self: *Parser, comptime T: type) error{OutOfMemory}!InnerParseResult(T) {
+const ParserErrors = error{
+    OutOfMemory,
+    ParserOpenCloseMismatch,
+    B_match_open_missing,
+};
+
+fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) {
     if (comptime getSeparator(T)) |separator| {
         const arr_type = @typeInfo(T).Struct.fields[0].type;
         const item_type = @typeInfo(arr_type).Pointer.child;
@@ -226,10 +233,11 @@ fn parseInner(self: *Parser, comptime T: type) error{OutOfMemory}!InnerParseResu
                             if (comptime std.mem.eql(u8, field.name, "B_match_close")) {
                                 if (matching_field) |matching_field_inner| {
                                     if (!std.mem.eql(u8, matching_field_inner.term_value.?, field_value.term_value.?)) {
-                                        std.debug.print("mismatch between {s} and {s}\n", .{ matching_field_inner.term_value.?, field_value.term_value.? });
+                                        try self.reporter.parseOpenCloseMismatch(matching_field_inner, field_value);
+                                        return error.ParserOpenCloseMismatch;
                                     }
                                 } else {
-                                    unreachable;
+                                    return error.B_match_open_missing;
                                 }
                             }
                         },
@@ -318,7 +326,7 @@ fn parseInner(self: *Parser, comptime T: type) error{OutOfMemory}!InnerParseResu
 }
 
 pub fn parseLeaky(allocator: std.mem.Allocator, comptime T: type, tokens: []const Token, reporter: *Reporter) !T {
-    var parser = Parser{ .allocator = allocator, .tokens = tokens };
+    var parser = Parser{ .allocator = allocator, .tokens = tokens, .reporter = reporter };
     switch (try parser.parseInner(T)) {
         .success => |success| {
             return success.result;

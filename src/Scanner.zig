@@ -38,7 +38,7 @@ pub fn scan(alloc: std.mem.Allocator, input: []const u8, reporter: *Reporter) !S
 
     if (scanner.lexical_errors.items.len > 0) {
         try reporter.scannerLexicalErrors(scanner.lexical_errors);
-        std.os.exit(1);
+        return error.ScannerInvalidChar;
     }
 
     return scanner;

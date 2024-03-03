@@ -2,6 +2,8 @@ const std = @import("std");
 const Token = @import("./Token.zig");
 const Parser = @import("./Parser.zig");
 const Location = @import("./Location.zig");
+const Terminal = Parser.Terminal;
+const V = Token.Variant;
 pub const LexicalError = @import("./LexicalError.zig");
 const concat = std.mem.concat;
 const allocPrint = std.fmt.allocPrint;
@@ -60,6 +62,11 @@ pub fn scannerLexicalErrors(self: *Reporter, errors: std.ArrayList(LexicalError)
     for (errors.items) |err| {
         try self.reportAtLocation(try allocPrint(self.allocator, "unexpected char: {c}", .{err.invalid_char}), err.location);
     }
+}
+
+pub fn parseOpenCloseMismatch(self: *Reporter, opening_tag: Terminal(V.IDENTIFIER), closing_tag: Terminal(V.IDENTIFIER)) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "opening tag: {s}", .{opening_tag.term_value.?}), opening_tag.location);
+    try self.reportAtLocation(try allocPrint(self.allocator, "mismatching closing tag: {s}", .{closing_tag.term_value.?}), closing_tag.location);
 }
 
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {
