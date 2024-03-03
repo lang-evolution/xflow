@@ -162,11 +162,36 @@ fn parseInner(self: *Parser, comptime T: type) error{OutOfMemory}!InnerParseResu
     }
 
     if (comptime getSeparator(T)) |separator| {
+        const arr_type = @typeInfo(T).Struct.fields[0].type;
+        const item_type = @typeInfo(arr_type).Pointer.child;
         _ = separator;
-        return .{ .success = .{
-            .result = .{ .sep_items = &.{} },
-            .prev_failures = std.ArrayList(Failure).init(self.allocator),
-        } };
+
+        var results = std.ArrayList(item_type).init(self.allocator);
+
+        var prev_failures = std.ArrayList(Failure).init(self.allocator);
+
+        while (true) {
+            const prev_offset = self.token_offset;
+            switch (try self.parseInner(item_type)) {
+                .success => |success| {
+                    const result = success.result;
+                    try prev_failures.appendSlice(success.prev_failures.items);
+                    try results.append(result);
+                },
+                .failures => |failures| {
+                    try prev_failures.appendSlice(failures.items);
+                    self.token_offset = prev_offset;
+                    break;
+                },
+            }
+        }
+
+        return .{
+            .success = .{
+                .result = .{ .sep_items = results.items },
+                .prev_failures = prev_failures,
+            },
+        };
     } else if (comptime getTerminalVariant(T)) |default_value| {
         if (self.tokens.len > self.token_offset) {
             const token = self.tokens[self.token_offset];
