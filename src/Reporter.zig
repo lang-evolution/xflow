@@ -148,6 +148,7 @@ pub fn preprocessorInvalidPropType(self: *Reporter, ty: Terminal(V.IDENTIFIER), 
 pub fn preprocessorInvalidRulePropType(self: *Reporter, ty: Terminal(V.IDENTIFIER), property: Terminal(V.IDENTIFIER), valid_item_properties: []const []const u8) !void {
     const valid_types = try std.mem.join(self.allocator, ", ", valid_item_properties);
     try self.reportAtLocation(try allocPrint(self.allocator, "invalid property '{s}' - type '{s}' has properties: {s}", .{property.term_value.?, ty.term_value.?, valid_types}), property.location);
+    try self.reportAtLocation(try allocPrint(self.allocator, "type '{s}' was defined here", .{ty.term_value.?}), ty.location);
 }
 
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {
