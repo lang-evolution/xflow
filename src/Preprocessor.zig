@@ -315,9 +315,24 @@ fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Vari
 }
 
 fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute), variables: []const Variable) !void {
-    _ = self;
-    _ = attributes;
-    _ = variables;
+    switch(attributes) {
+        .some => |inner_attributes| {
+            for (inner_attributes) |attribute| {
+                switch(attribute) {
+                    .basic => {},
+                    .keyword => |keyword_attribute| {
+                        switch(keyword_attribute) {
+                            .bind_attr => |bind_attribute| {
+                                try self.validateValue(bind_attribute.bind_expr, variables);
+                            },
+                            else => {},
+                        }
+                    },
+                }
+            }
+        },
+        .none => {},
+    }
 }
 
 fn validateRef(self: *Preprocessor, ref: Terminal(V.TEMPLATE_REF), args: Optional(html.RefArgs), variables: []const Variable, delayed: bool) !void {
