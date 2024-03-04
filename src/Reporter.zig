@@ -91,6 +91,11 @@ pub fn preprocessorFieldTypeMismatch(self: *Reporter, field_index: usize, ty0: T
     try self.reportAtLocation(try allocPrint(self.allocator, "but type {s} here", .{ty1.term_value.?}), ty1.location);
 }
 
+pub fn preprocessorFieldPrimarinessMismatch(self: *Reporter, field_index: usize, other_field: Terminal(V.IDENTIFIER), at_sign: Terminal(V.AT)) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "field {} is declared primary here", .{field_index}), at_sign.location);
+    try self.reportAtLocation(try allocPrint(self.allocator, "but is not primary here", .{}), other_field.location);
+}
+
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;

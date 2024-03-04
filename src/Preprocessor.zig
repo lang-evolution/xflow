@@ -183,7 +183,6 @@ fn checkBodyClausesHaveMatchingTypes(self: *Preprocessor) !void {
                     try self.validateType(field.ty);
                     try self.validateType(inner_field.ty);
 
-
                     if (field.attribute_len != inner_field.attribute_len) {
                         if (self.reporter) |reporter| {
                             try reporter.preprocessorFieldLenMismatch(field.clause_name, field.attribute_len, inner_field.clause_name, inner_field.attribute_len);
@@ -191,18 +190,30 @@ fn checkBodyClausesHaveMatchingTypes(self: *Preprocessor) !void {
                         return error.PreprocessorFieldLenMismatch;
                     }
 
-                    if (field.index == inner_field.index and !std.mem.eql(u8, field.ty.term_value.?, inner_field.ty.term_value.?)) {
-                        if (self.reporter) |reporter| {
-                            try reporter.preprocessorFieldTypeMismatch(field.index, field.ty, inner_field.ty);
+                    if (field.index == inner_field.index) {
+                        if (!std.mem.eql(u8, field.ty.term_value.?, inner_field.ty.term_value.?)) {
+                            if (self.reporter) |reporter| {
+                                try reporter.preprocessorFieldTypeMismatch(field.index, field.ty, inner_field.ty);
+                            }
+                            return error.PreprocessorFieldTypeMismatch;
                         }
-                        return error.PreprocessorFieldTypeMismatch;
-                    }
-                    
-                    // var found_error = false;
 
-                    // if (found_error) {
-                    //     return error.PreprocessorFieldConflict;
-                    // }
+                        if (field.primary_key) |primary_key| {
+                            if (inner_field.primary_key) |_| {} else {
+                                if (self.reporter) |reporter| {
+                                    try reporter.preprocessorFieldPrimarinessMismatch(field.index, inner_field.field, primary_key);
+                                }
+                                return error.PreprocessorFieldPrimarinessMismatch;
+                            }
+                        } else {
+                            if (inner_field.primary_key) |inner_primary_key| {
+                                if (self.reporter) |reporter| {
+                                    try reporter.preprocessorFieldPrimarinessMismatch(field.index, field.field, inner_primary_key);
+                                }
+                                return error.PreprocessorFieldPrimarinessMismatch;
+                            }
+                        }
+                    }
                 }
             }
         }
