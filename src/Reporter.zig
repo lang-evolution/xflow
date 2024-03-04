@@ -86,14 +86,28 @@ pub fn preprocessorFieldLenMismatch(self: *Reporter, clause0: Terminal(V.IDENTIF
     try self.reportAtLocation(try allocPrint(self.allocator, "but length {} here", .{clause1_len}), clause1.location);
 }
 
-pub fn preprocessorFieldTypeMismatch(self: *Reporter, field_index: usize, ty0: Terminal(V.IDENTIFIER), ty1: Terminal(V.IDENTIFIER)) !void {
+pub fn preprocessorIndexedFieldTypeMismatch(self: *Reporter, field_index: usize, ty0: Terminal(V.IDENTIFIER), ty1: Terminal(V.IDENTIFIER)) !void {
     try self.reportAtLocation(try allocPrint(self.allocator, "field {} has type {s} here", .{field_index, ty0.term_value.?}), ty0.location);
     try self.reportAtLocation(try allocPrint(self.allocator, "but type {s} here", .{ty1.term_value.?}), ty1.location);
 }
 
-pub fn preprocessorFieldPrimarinessMismatch(self: *Reporter, field_index: usize, other_field: Terminal(V.IDENTIFIER), at_sign: Terminal(V.AT)) !void {
+pub fn preprocessorNamedFieldTypeMismatch(self: *Reporter, field: Terminal(V.IDENTIFIER), ty0: Terminal(V.IDENTIFIER), ty1: Terminal(V.IDENTIFIER)) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "field '{s}' has type {s} here", .{field.term_value.?, ty0.term_value.?}), ty0.location);
+    try self.reportAtLocation(try allocPrint(self.allocator, "but type {s} here", .{ty1.term_value.?}), ty1.location);
+}
+
+pub fn preprocessorIndexedFieldPrimarinessMismatch(self: *Reporter, field_index: usize, other_field: Terminal(V.IDENTIFIER), at_sign: Terminal(V.AT)) !void {
     try self.reportAtLocation(try allocPrint(self.allocator, "field {} is declared primary here", .{field_index}), at_sign.location);
     try self.reportAtLocation(try allocPrint(self.allocator, "but is not primary here", .{}), other_field.location);
+}
+
+pub fn preprocessorNamedFieldPrimarinessMismatch(self: *Reporter, field: Terminal(V.IDENTIFIER), other_field: Terminal(V.IDENTIFIER), at_sign: Terminal(V.AT)) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "field '{s}' is declared primary here", .{field.term_value.?}), at_sign.location);
+    try self.reportAtLocation(try allocPrint(self.allocator, "but is not primary here", .{}), other_field.location);
+}
+
+pub fn preprocessorUndeclaredAttribute(self: *Reporter, attribute: Terminal(V.IDENTIFIER)) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "attribute {s} is not declared in a body clause", .{attribute.term_value.?}), attribute.location);
 }
 
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {

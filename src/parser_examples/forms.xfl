@@ -1,10 +1,7 @@
 PostForm(session, id, name, body) :-
     PostId(@session: Session, id: Id),
-    PostName(session: Id, name: String),
-    PostName(@session: Id, name: String),
-    PostBody(@session: Session, body: String).
-
-// TODO test property types across different rules
+    PostName(session: Session, name: String),
+    PostBody(@session: Session, body: String). 
 
 AllPosts(id, name, body) :- Post(@id: Id, name: String, body: String).
 

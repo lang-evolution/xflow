@@ -172,17 +172,68 @@ fn checkBodyClausesHaveMatchingTypes(self: *Preprocessor) !void {
 
     // Stuff to check
 
-    // for a rule, all the field names of clauses need to have same primariness and type
+    // for a rule, all attributes need to be declared
 
-    // for a clause, all field indexes need to have same primariness and type (and fields need to have same length)
+    for (self.rules.items) |inner_rule| {
+        for (inner_rule.head.attributes.sep_items) |head_attribute| {
+            var is_used = false;
+
+            for (check_body_fields.items) |field| {
+                if (std.mem.eql(u8, field.rule.term_value.?, inner_rule.head.name.term_value.?) and
+                    std.mem.eql(u8, field.field.term_value.?, head_attribute.term_value.?))
+                {
+                    is_used = true;
+                }
+            }
+
+            if (!is_used) {
+                if (self.reporter) |reporter| {
+                    try reporter.preprocessorUndeclaredAttribute(head_attribute);
+                }
+
+                return error.PreprocessorUndeclaredAttribute;
+            }
+        }
+    }
 
     for (check_body_fields.items, 0..) |field, index| {
         for (check_body_fields.items, 0..) |inner_field, inner_index| {
             if (index != inner_index) {
-                if (std.mem.eql(u8, field.clause_name.term_value.?, inner_field.clause_name.term_value.?)) {
-                    try self.validateType(field.ty);
-                    try self.validateType(inner_field.ty);
+                try self.validateType(field.ty);
+                try self.validateType(inner_field.ty);
 
+                // for a rule, all the field names of clauses need to have same primariness and type
+
+                if (std.mem.eql(u8, field.rule.term_value.?, inner_field.rule.term_value.?) and
+                    std.mem.eql(u8, field.field.term_value.?, inner_field.field.term_value.?))
+                {
+                    if (!std.mem.eql(u8, field.ty.term_value.?, inner_field.ty.term_value.?)) {
+                        if (self.reporter) |reporter| {
+                            try reporter.preprocessorNamedFieldTypeMismatch(field.field, field.ty, inner_field.ty);
+                        }
+                        return error.PreprocessorFieldTypeMismatch;
+                    }
+
+                    if (field.primary_key) |primary_key| {
+                        if (inner_field.primary_key) |_| {} else {
+                            if (self.reporter) |reporter| {
+                                try reporter.preprocessorNamedFieldPrimarinessMismatch(field.field, inner_field.field, primary_key);
+                            }
+                            return error.PreprocessorFieldPrimarinessMismatch;
+                        }
+                    } else {
+                        if (inner_field.primary_key) |inner_primary_key| {
+                            if (self.reporter) |reporter| {
+                                try reporter.preprocessorNamedFieldPrimarinessMismatch(field.field, field.field, inner_primary_key);
+                            }
+                            return error.PreprocessorFieldPrimarinessMismatch;
+                        }
+                    }
+                }
+
+                // for a clause, all field indexes need to have same primariness and type (and fields need to have same length)
+
+                if (std.mem.eql(u8, field.clause_name.term_value.?, inner_field.clause_name.term_value.?)) {
                     if (field.attribute_len != inner_field.attribute_len) {
                         if (self.reporter) |reporter| {
                             try reporter.preprocessorFieldLenMismatch(field.clause_name, field.attribute_len, inner_field.clause_name, inner_field.attribute_len);
@@ -193,7 +244,7 @@ fn checkBodyClausesHaveMatchingTypes(self: *Preprocessor) !void {
                     if (field.index == inner_field.index) {
                         if (!std.mem.eql(u8, field.ty.term_value.?, inner_field.ty.term_value.?)) {
                             if (self.reporter) |reporter| {
-                                try reporter.preprocessorFieldTypeMismatch(field.index, field.ty, inner_field.ty);
+                                try reporter.preprocessorIndexedFieldTypeMismatch(field.index, field.ty, inner_field.ty);
                             }
                             return error.PreprocessorFieldTypeMismatch;
                         }
@@ -201,14 +252,14 @@ fn checkBodyClausesHaveMatchingTypes(self: *Preprocessor) !void {
                         if (field.primary_key) |primary_key| {
                             if (inner_field.primary_key) |_| {} else {
                                 if (self.reporter) |reporter| {
-                                    try reporter.preprocessorFieldPrimarinessMismatch(field.index, inner_field.field, primary_key);
+                                    try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.index, inner_field.field, primary_key);
                                 }
                                 return error.PreprocessorFieldPrimarinessMismatch;
                             }
                         } else {
                             if (inner_field.primary_key) |inner_primary_key| {
                                 if (self.reporter) |reporter| {
-                                    try reporter.preprocessorFieldPrimarinessMismatch(field.index, field.field, inner_primary_key);
+                                    try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.index, field.field, inner_primary_key);
                                 }
                                 return error.PreprocessorFieldPrimarinessMismatch;
                             }
