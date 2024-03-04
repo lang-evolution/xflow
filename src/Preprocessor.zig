@@ -2,8 +2,12 @@ const std = @import("std");
 const Syntax = @import("./Syntax.zig");
 const Reporter = @import("./Reporter.zig");
 const rule = @import("./Syntax/rule.zig");
+const html = @import("./Syntax/html.zig");
+const expr = @import("./Syntax/expr.zig");
 const Parser = @import("./Parser.zig");
 const Token = @import("./Token.zig");
+const Location = @import("./Location.zig");
+const template = @import("./Syntax/template.zig");
 const V = Token.Variant;
 const Terminal = Parser.Terminal;
 
@@ -13,10 +17,12 @@ allocator: std.mem.Allocator,
 
 hashed_rules: std.ArrayList(HashedRule),
 body_clauses: std.ArrayList(BodyClause),
+check_body_fields: std.ArrayList(CheckBodyField),
 
 xflow_file: Syntax.XFlowFile,
 reporter: ?*Reporter,
 rules: std.ArrayList(rule.Rule),
+templates: std.ArrayList(template.Template),
 
 // Instead of always comparing strings we enhance performance
 // by storing all names as hashes to we can super-efficiently compare u64's
@@ -132,22 +138,11 @@ const CheckBodyField = struct {
     attribute_len: usize,
 };
 
-fn validateType(self: *Preprocessor, ty: Terminal(V.IDENTIFIER)) !void {
-    const value = ty.term_value.?;
-    if (!std.mem.eql(u8, value, "String") and !std.mem.eql(u8, value, "Session") and !std.mem.eql(u8, value, "Id")) {
-        if (self.reporter) |reporter| {
-            try reporter.preprocessorInvalidType(ty, "'Id' or 'Session' or 'String'");
-            return error.PreprocessorInvalidType;
-        }
-    }
-}
+fn initCheckBodyField(allocator: std.mem.Allocator, rules: std.ArrayList(Syntax.Rule)) !std.ArrayList(CheckBodyField) {
+    var check_body_fields = std.ArrayList(CheckBodyField).init(allocator);
 
-fn checkBodyClausesHaveMatchingTypes(self: *Preprocessor) !void {
-    var check_body_fields = std.ArrayList(CheckBodyField).init(self.allocator);
-
-    for (self.rules.items) |inner_rule| {
+    for (rules.items) |inner_rule| {
         for (inner_rule.body.sep_items) |body_item| {
-            // _ = body_item;
             for (body_item.attributes.sep_items, 0..) |attribute, attribute_index| {
                 var primary_key: ?Terminal(V.AT) = null;
                 switch (attribute.primary_key) {
@@ -170,7 +165,77 @@ fn checkBodyClausesHaveMatchingTypes(self: *Preprocessor) !void {
         }
     }
 
-    // Stuff to check
+    return check_body_fields;
+}
+
+fn validateType(self: *Preprocessor, ty: expr.Property) !void {
+    if (ty.sep_items.len == 1) {
+        const term_value = ty.sep_items[0].term_value.?;
+        if (!isValidClauseType(term_value) and !std.mem.eql(u8, term_value, "HTML")) {
+            if (self.reporter) |reporter| {
+                try reporter.preprocessorInvalidType(ty.sep_items[0].location);
+            }
+            return error.PreprocessorInvalidType;
+        }
+    } else if (ty.sep_items.len == 2 and std.mem.eql(u8, ty.sep_items[1].term_value.?, "Item")) {
+        const term_value = ty.sep_items[0].term_value.?;
+        var found_valid_rule = false;
+        var valid_rules = std.ArrayList([]const u8).init(self.allocator);
+
+        for (self.rules.items) |inner_rule| {
+            const rule_name = inner_rule.head.name.term_value.?;
+            if (std.mem.eql(u8, term_value, rule_name)) {
+                found_valid_rule = true;
+            }
+            try valid_rules.append(rule_name);
+        }
+
+        if (!found_valid_rule) {
+            if (self.reporter) |reporter| {
+                try reporter.preprocessorInvalidItemType(ty.sep_items[0].location, valid_rules.items);
+            }
+            return error.PreprocessorInvalidItemType;
+        }
+    } else {
+        if (self.reporter) |reporter| {
+            try reporter.preprocessorInvalidType(Location.range(ty.sep_items[0].location, ty.sep_items[ty.sep_items.len - 1].location));
+        }
+        return error.PreprocessorInvalidType;
+    }
+}
+
+fn validateHtml(inner_html: html.HTML) !void {
+    _ = inner_html;
+}
+
+fn validateTemplates(self: *Preprocessor) !void {
+    for (self.templates.items) |inner_template| {
+        switch (inner_template.args) {
+            .some => |args| {
+                for (args.sep_items) |arg| {
+                    try self.validateType(arg.ty);
+                }
+            },
+            .none => {},
+        }
+    }
+}
+
+fn isValidClauseType(value: []const u8) bool {
+    return std.mem.eql(u8, value, "String") or std.mem.eql(u8, value, "Session") or std.mem.eql(u8, value, "Id");
+}
+
+fn validateClauseType(self: *Preprocessor, ty: Terminal(V.IDENTIFIER)) !void {
+    const value = ty.term_value.?;
+    if (!isValidClauseType(value)) {
+        if (self.reporter) |reporter| {
+            try reporter.preprocessorInvalidClauseType(ty, "'Id' or 'Session' or 'String'");
+            return error.PreprocessorInvalidClauseType;
+        }
+    }
+}
+
+fn validateRules(self: *Preprocessor) !void {
 
     // for a rule, all attributes need to be declared
 
@@ -178,7 +243,7 @@ fn checkBodyClausesHaveMatchingTypes(self: *Preprocessor) !void {
         for (inner_rule.head.attributes.sep_items) |head_attribute| {
             var is_used = false;
 
-            for (check_body_fields.items) |field| {
+            for (self.check_body_fields.items) |field| {
                 if (std.mem.eql(u8, field.rule.term_value.?, inner_rule.head.name.term_value.?) and
                     std.mem.eql(u8, field.field.term_value.?, head_attribute.term_value.?))
                 {
@@ -196,11 +261,11 @@ fn checkBodyClausesHaveMatchingTypes(self: *Preprocessor) !void {
         }
     }
 
-    for (check_body_fields.items, 0..) |field, index| {
-        for (check_body_fields.items, 0..) |inner_field, inner_index| {
+    for (self.check_body_fields.items, 0..) |field, index| {
+        for (self.check_body_fields.items, 0..) |inner_field, inner_index| {
             if (index != inner_index) {
-                try self.validateType(field.ty);
-                try self.validateType(inner_field.ty);
+                try self.validateClauseType(field.ty);
+                try self.validateClauseType(inner_field.ty);
 
                 // for a rule, all the field names of clauses need to have same primariness and type
 
@@ -269,62 +334,35 @@ fn checkBodyClausesHaveMatchingTypes(self: *Preprocessor) !void {
             }
         }
     }
-
-    // for (check_body_fields.items, 0..) |field, index| {
-    //     for (check_body_fields.items, 0..) |inner_field, inner_index| {
-    //         if (index != inner_index) {
-    //             if (std.mem.eql(u8, field.clause_name.term_value.?, inner_field.clause_name.term_value.?)) {
-    //                     std.debug.print("mismatched primary key: {s} - {s}\n", .{field.field.term_value.?, inner_field.field.term_value.?});
-    //                 if (std.mem.eql(u8, field.field.term_value.?, inner_field.field.term_value.?)) {
-    //                     var found_error = false;
-
-    //                     if (field.primary_key) |primary_key| {
-    //                         _ = primary_key;
-    //                         if (inner_field.primary_key) |_| {} else {
-    //                             // error
-    //                             std.debug.print("mismatched primary key\n", .{});
-    //                             found_error = true;
-    //                         }
-    //                     } else {
-    //                         if (inner_field.primary_key) |inner_primary_key| {
-    //                             _ = inner_primary_key;
-    //                             // error
-    //                             std.debug.print("mismatched primary key\n", .{});
-    //                             found_error = true;
-    //                         }
-    //                     }
-
-    //                     if (found_error) {
-    //                         return error.PreprocessorFieldConflict;
-    //                     }
-    //                 }
-    //             }
-    //         }
-    //     }
-    // }
 }
 
 pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, reporter: ?*Reporter) !*Preprocessor {
     const preprocessor = try allocator.create(Preprocessor);
 
     var rules = std.ArrayList(rule.Rule).init(allocator);
+    var templates = std.ArrayList(template.Template).init(allocator);
     for (xflow_file.definitions) |definition| {
         switch (definition) {
             .rule => |inner_rule| {
                 try rules.append(inner_rule);
             },
-            else => {},
+            .template => |inner_template| {
+                try templates.append(inner_template);
+            },
         }
     }
 
     preprocessor.* = .{
         .allocator = allocator,
         .rules = rules,
+        .templates = templates,
         .reporter = reporter,
         .xflow_file = xflow_file,
         .hashed_rules = try initHashedRules(allocator, rules),
         .body_clauses = try initBodyClauses(allocator, rules),
+        .check_body_fields = try initCheckBodyField(allocator, rules),
     };
-    try preprocessor.checkBodyClausesHaveMatchingTypes();
+    try preprocessor.validateRules();
+    try preprocessor.validateTemplates();
     return preprocessor;
 }

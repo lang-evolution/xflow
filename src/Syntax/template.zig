@@ -11,11 +11,12 @@ const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
 const html = @import("./html.zig");
 const HTML = html.HTML;
+const expr = @import("./expr.zig");
 
 pub const TemplateArg = struct {
     name: Terminal(V.IDENTIFIER),
     _0: Terminal(V.COLON),
-    ty: Terminal(V.IDENTIFIER),
+    ty: expr.Property,
 };
 
 pub const TemplateArgs = Separated(V.COMMA, TemplateArg);

@@ -77,7 +77,7 @@ pub fn evalClauseMissing(self: *Reporter, clause: Terminal(V.IDENTIFIER)) !void 
     try self.reportAtLocation(try allocPrint(self.allocator, "clause '{s}' is not used in the body of any rule", .{clause.term_value.?}), clause.location);
 }
 
-pub fn preprocessorInvalidType(self: *Reporter, ty: Terminal(V.IDENTIFIER), valid_types: []const u8) !void {
+pub fn preprocessorInvalidClauseType(self: *Reporter, ty: Terminal(V.IDENTIFIER), valid_types: []const u8) !void {
     try self.reportAtLocation(try allocPrint(self.allocator, "type '{s}' is not valid - only {s} are valid types", .{ty.term_value.?, valid_types}), ty.location);
 }
 
@@ -108,6 +108,15 @@ pub fn preprocessorNamedFieldPrimarinessMismatch(self: *Reporter, field: Termina
 
 pub fn preprocessorUndeclaredAttribute(self: *Reporter, attribute: Terminal(V.IDENTIFIER)) !void {
     try self.reportAtLocation(try allocPrint(self.allocator, "attribute {s} is not declared in a body clause", .{attribute.term_value.?}), attribute.location);
+}
+
+pub fn preprocessorInvalidType(self: *Reporter, location: Location) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "type must be String, Id, Session, HTML or <HeadClause>.Item", .{}), location);
+}
+
+pub fn preprocessorInvalidItemType(self: *Reporter, location: Location, valid_item_types: []const []const u8) !void {
+    const valid_types = try std.mem.join(self.allocator, ", ", valid_item_types); 
+    try self.reportAtLocation(try allocPrint(self.allocator, "<HeadClause>.Item type must have a <HeadClause> that is one of:\n{s}", .{valid_types}), location);
 }
 
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {

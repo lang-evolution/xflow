@@ -1,6 +1,6 @@
 PostForm(session, id, name, body) :-
     PostId(@session: Session, id: Id),
-    PostName(session: Session, name: String),
+    PostName(@session: Session, name: String),
     PostBody(@session: Session, body: String). 
 
 AllPosts(id, name, body) :- Post(@id: Id, name: String, body: String).
@@ -12,7 +12,7 @@ CommentForm(session, post_id, id, body) :-
 AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 
 
-```Post(children: HTML, post: Post)
+```Post(children: HTML, post: AllPost.Item)
 <div>
     <div>[children]</div>
     <div>[post.name]</div>
