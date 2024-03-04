@@ -221,7 +221,16 @@ fn validateTemplates(self: *Preprocessor) !void {
 
         switch (inner_template.args) {
             .some => |args| {
-                for (args.sep_items) |arg| {
+                for (args.sep_items, 0..) |arg, arg_index| {
+                    for (args.sep_items, 0..) |inner_arg, inner_arg_index| {
+                        if (arg_index != inner_arg_index and std.mem.eql(u8, arg.name.term_value.?, inner_arg.name.term_value.?)) {
+                            if (self.reporter) |reporter| {
+                                try reporter.preprocessorDuplicateTemplateArg(arg.name, inner_arg.name);
+                            }
+                            return error.PreprocessorDuplicateTemplateArg;
+                        }
+                    }
+
                     try self.validateType(arg.ty);
                 }
             },

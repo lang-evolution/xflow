@@ -12,7 +12,7 @@ CommentForm(session, post_id, id, body) :-
 AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 
 
-```Post(children: HTML, post: AllPosts.Item)
+```Post(children: HTML, post: AllPosts.Item, post: String)
 <div>
     <div>[children]</div>
     <div>[post.name]</div>
@@ -28,7 +28,7 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 
 // Comment
 
-```Post()
+```Home()
 <div>
     <form .save=[PostForm{ session } as Post] .init=[gen_id() as post_id]>
         <input type="hidden" .save=[PostId(session,  post_id)] />

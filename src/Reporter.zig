@@ -78,7 +78,7 @@ pub fn evalClauseMissing(self: *Reporter, clause: Terminal(V.IDENTIFIER)) !void 
 }
 
 pub fn preprocessorInvalidClauseType(self: *Reporter, ty: Terminal(V.IDENTIFIER), valid_types: []const u8) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "type '{s}' is not valid - only {s} are valid types", .{ty.term_value.?, valid_types}), ty.location);
+    try self.reportAtLocation(try allocPrint(self.allocator, "type '{s}' is not valid - only {s} are valid types", .{ ty.term_value.?, valid_types }), ty.location);
 }
 
 pub fn preprocessorFieldLenMismatch(self: *Reporter, clause0: Terminal(V.IDENTIFIER), clause0_len: usize, clause1: Terminal(V.IDENTIFIER), clause1_len: usize) !void {
@@ -87,12 +87,12 @@ pub fn preprocessorFieldLenMismatch(self: *Reporter, clause0: Terminal(V.IDENTIF
 }
 
 pub fn preprocessorIndexedFieldTypeMismatch(self: *Reporter, field_index: usize, ty0: Terminal(V.IDENTIFIER), ty1: Terminal(V.IDENTIFIER)) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "field {} has type {s} here", .{field_index, ty0.term_value.?}), ty0.location);
+    try self.reportAtLocation(try allocPrint(self.allocator, "field {} has type {s} here", .{ field_index, ty0.term_value.? }), ty0.location);
     try self.reportAtLocation(try allocPrint(self.allocator, "but type {s} here", .{ty1.term_value.?}), ty1.location);
 }
 
 pub fn preprocessorNamedFieldTypeMismatch(self: *Reporter, field: Terminal(V.IDENTIFIER), ty0: Terminal(V.IDENTIFIER), ty1: Terminal(V.IDENTIFIER)) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "field '{s}' has type {s} here", .{field.term_value.?, ty0.term_value.?}), ty0.location);
+    try self.reportAtLocation(try allocPrint(self.allocator, "field '{s}' has type {s} here", .{ field.term_value.?, ty0.term_value.? }), ty0.location);
     try self.reportAtLocation(try allocPrint(self.allocator, "but type {s} here", .{ty1.term_value.?}), ty1.location);
 }
 
@@ -115,7 +115,7 @@ pub fn preprocessorInvalidType(self: *Reporter, location: Location) !void {
 }
 
 pub fn preprocessorInvalidItemType(self: *Reporter, location: Location, valid_item_types: []const []const u8) !void {
-    const valid_types = try std.mem.join(self.allocator, ", ", valid_item_types); 
+    const valid_types = try std.mem.join(self.allocator, ", ", valid_item_types);
     try self.reportAtLocation(try allocPrint(self.allocator, "<HeadClause>.Item type must have a <HeadClause> that is one of:\n{s}", .{valid_types}), location);
 }
 
@@ -124,6 +124,10 @@ pub fn preprocessorDuplicateTemplateName(self: *Reporter, name: Terminal(V.IDENT
     try self.reportAtLocation(try allocPrint(self.allocator, "but then again here", .{}), other_name.location);
 }
 
+pub fn preprocessorDuplicateTemplateArg(self: *Reporter, arg: Terminal(V.IDENTIFIER), other_arg: Terminal(V.IDENTIFIER)) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "argument '{s}' is declared here", .{arg.term_value.?}), arg.location);
+    try self.reportAtLocation(try allocPrint(self.allocator, "but then again here", .{}), other_arg.location);
+}
 
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
