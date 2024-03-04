@@ -77,6 +77,10 @@ pub fn evalClauseMissing(self: *Reporter, clause: Terminal(V.IDENTIFIER)) !void 
     try self.reportAtLocation(try allocPrint(self.allocator, "clause '{s}' is not used in the body of any rule", .{clause.term_value.?}), clause.location);
 }
 
+pub fn preprocessorInvalidType(self: *Reporter, ty: Terminal(V.IDENTIFIER), valid_types: []const u8) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "type '{s}' is not valid - only {s} are valid types", .{ty.term_value.?, valid_types}), ty.location);
+}
+
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;

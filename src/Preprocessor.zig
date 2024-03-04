@@ -2,14 +2,21 @@ const std = @import("std");
 const Syntax = @import("./Syntax.zig");
 const Reporter = @import("./Reporter.zig");
 const rule = @import("./Syntax/rule.zig");
+const Parser = @import("./Parser.zig");
+const Token = @import("./Token.zig");
+const V = Token.Variant;
+const Terminal = Parser.Terminal;
 
 const Preprocessor = @This();
+
+allocator: std.mem.Allocator,
 
 hashed_rules: std.ArrayList(HashedRule),
 body_clauses: std.ArrayList(BodyClause),
 
 xflow_file: Syntax.XFlowFile,
 reporter: ?*Reporter,
+rules: std.ArrayList(rule.Rule),
 
 // Instead of always comparing strings we enhance performance
 // by storing all names as hashes to we can super-efficiently compare u64's
@@ -112,9 +119,106 @@ pub fn initBodyClauses(allocator: std.mem.Allocator, rules: std.ArrayList(rule.R
         }
     }
 
-    // TODO check if all body clauses have matching types, remove duplicates
-
     return body_clauses;
+}
+
+const CheckBodyField = struct {
+    rule: Terminal(V.IDENTIFIER),
+    clause_name: Terminal(V.IDENTIFIER),
+    primary_key: ?Terminal(V.AT),
+    field: Terminal(V.IDENTIFIER),
+    ty: Terminal(V.IDENTIFIER),
+    index: usize,
+};
+
+fn validateType(self: *Preprocessor, ty: Terminal(V.IDENTIFIER)) !void {
+    const value = ty.term_value.?;
+    if (!std.mem.eql(u8, value, "String") and !std.mem.eql(u8, value, "Session") and !std.mem.eql(u8, value, "Id")) {
+        if (self.reporter) |reporter| {
+            try reporter.preprocessorInvalidType(ty, "'Id' or 'Session' or 'String'");
+            return error.PreprocessorInvalidType;
+        }
+    }
+}
+
+fn checkBodyClausesHaveMatchingTypes(self: *Preprocessor) !void {
+    var check_body_fields = std.ArrayList(CheckBodyField).init(self.allocator);
+
+    for (self.rules.items) |inner_rule| {
+        for (inner_rule.body.sep_items) |body_item| {
+            // _ = body_item;
+            for (body_item.attributes.sep_items, 0..) |attribute, attribute_index| {
+                var primary_key: ?Terminal(V.AT) = null;
+                switch (attribute.primary_key) {
+                    .some => |inner_primary_key| {
+                        primary_key = inner_primary_key;
+                    },
+                    else => {},
+                }
+
+                try check_body_fields.append(.{
+                    .rule = inner_rule.head.name,
+                    .clause_name = body_item.name,
+                    .primary_key = primary_key,
+                    .field = attribute.name,
+                    .ty = attribute.ty,
+                    .index = attribute_index,
+                });
+            }
+        }
+    }
+
+    // Stuff to check
+
+    // for a rule, all the field names of clauses need to have same primariness and type
+
+    // for a clause, all field indexes need to have same primariness and type (and fields need to have same length)
+
+    for (check_body_fields.items, 0..) |field, index| {
+        for (check_body_fields.items, 0..) |inner_field, inner_index| {
+            if (index != inner_index) {
+                if (std.mem.eql(u8, field.clause_name.term_value.?, inner_field.clause_name.term_value.?)) {
+                    try self.validateType(field.ty);
+                    try self.validateType(inner_field.ty);
+                }
+            }
+        }
+    }
+    
+
+    // for (check_body_fields.items, 0..) |field, index| {
+    //     for (check_body_fields.items, 0..) |inner_field, inner_index| {
+    //         if (index != inner_index) {
+    //             if (std.mem.eql(u8, field.clause_name.term_value.?, inner_field.clause_name.term_value.?)) {
+    //                     std.debug.print("mismatched primary key: {s} - {s}\n", .{field.field.term_value.?, inner_field.field.term_value.?});
+    //                 if (std.mem.eql(u8, field.field.term_value.?, inner_field.field.term_value.?)) {
+    //                     var found_error = false;
+                        
+
+    //                     if (field.primary_key) |primary_key| {
+    //                         _ = primary_key;
+    //                         if (inner_field.primary_key) |_| {} else {
+    //                             // error
+    //                             std.debug.print("mismatched primary key\n", .{});
+    //                             found_error = true;
+    //                         }
+    //                     } else {
+    //                         if (inner_field.primary_key) |inner_primary_key| {
+    //                             _ = inner_primary_key;
+    //                             // error
+    //                             std.debug.print("mismatched primary key\n", .{});
+    //                             found_error = true;
+    //                         }
+    //                     }
+
+    //                     if (found_error) {
+    //                         return error.PreprocessorFieldConflict;
+    //                     }
+    //                 }
+    //             }
+    //         }
+    //     }
+    // }
 }
 
 pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, reporter: ?*Reporter) !*Preprocessor {
@@ -131,10 +235,13 @@ pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, reporter
     }
 
     preprocessor.* = .{
+        .allocator = allocator,
+        .rules = rules,
         .reporter = reporter,
         .xflow_file = xflow_file,
         .hashed_rules = try initHashedRules(allocator, rules),
         .body_clauses = try initBodyClauses(allocator, rules),
     };
+    try preprocessor.checkBodyClausesHaveMatchingTypes();
     return preprocessor;
 }
