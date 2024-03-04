@@ -10,6 +10,11 @@ const Terminal = Parser.Terminal;
 const Token = @import("./Token.zig");
 const V = Token.Variant;
 const LOC = Location.LOC;
+const Preprocessor = @import("./Preprocessor.zig");
+const Hash = Preprocessor.Hash;
+const BodyClause = Preprocessor.BodyClause;
+const BodyField = Preprocessor.BodyField;
+const hash = Preprocessor.hash;
 
 const Derive = @This();
 
@@ -19,25 +24,14 @@ const max_scanned_bindings = 1024 * 64;
 // 16 million facts for now
 const max_facts = 1000 * 1000 * 16;
 
-rules: std.ArrayList(rule.Rule),
 facts: []Term,
 facts_used: usize = 0,
-hashed_rules: std.ArrayList(HashedRule),
 derivations: []Term,
 derivations_used: usize = 0,
 bindings: [][]Binding,
 bindings_used: usize = 0,
 scanned_bindings: []u64,
 scanned_bindings_used: usize = 0,
-body_clauses: std.ArrayList(BodyClause),
-
-// Instead of always comparing strings we enhance performance
-// by storing all names as hashes to we can super-efficiently compare u64's
-// instead of strings
-
-const Hash = struct {
-    hash_out: u64,
-};
 
 const Binding = struct {
     matched: bool = false,
@@ -84,17 +78,6 @@ pub fn fieldValueType(value: Value) []const u8 {
 pub const ScannedBindings = struct {
     head_name: Hash,
     bindings: []Binding,
-};
-
-pub const BodyClause = struct {
-    rule: Hash,
-    fields: std.ArrayList(BodyField),
-};
-
-pub const BodyField = struct {
-    primary_key: bool,
-    field: Hash,
-    ty: u8,
 };
 
 fn scannedBindingsHash(scanned_bindings: ScannedBindings) u64 {
@@ -204,82 +187,6 @@ fn match(self: *Derive, binding_index: usize, head_name: Hash, head_attributes: 
     }
 }
 
-pub const HashedRule = struct {
-    head_name_hash: Hash,
-    head_attribute_hashes: []Hash,
-    body_clause_hashes: []Hash,
-};
-
-pub fn initHashedRules(allocator: std.mem.Allocator, rules: std.ArrayList(rule.Rule)) !std.ArrayList(HashedRule) {
-    var hashed_rules = std.ArrayList(HashedRule).init(allocator);
-
-    for (rules.items) |inner_rule| {
-        const head = inner_rule.head;
-        const name = head.name;
-
-        const head_name_hash = hash(name.term_value.?);
-
-        var head_attribute_hashes = std.ArrayList(Hash).init(allocator);
-        for (head.attributes.sep_items) |attribute| {
-            const attribute_name_hash = hash(attribute.term_value.?);
-            try head_attribute_hashes.append(attribute_name_hash);
-        }
-
-        var body_clause_hashes = std.ArrayList(Hash).init(allocator);
-        for (inner_rule.body.sep_items) |body_clause| {
-            const body_clause_name_hash = hash(body_clause.name.term_value.?);
-            try body_clause_hashes.append(body_clause_name_hash);
-        }
-
-        try hashed_rules.append(.{
-            .head_name_hash = head_name_hash,
-            .head_attribute_hashes = head_attribute_hashes.items,
-            .body_clause_hashes = body_clause_hashes.items,
-        });
-    }
-
-    return hashed_rules;
-}
-
-pub fn initBodyClauses(allocator: std.mem.Allocator, rules: std.ArrayList(rule.Rule)) !std.ArrayList(BodyClause) {
-    var body_clauses = std.ArrayList(BodyClause).init(allocator);
-
-    for (rules.items) |inner_rule| {
-        for (inner_rule.body.sep_items) |body_item| {
-            var body_fields = std.ArrayList(BodyField).init(allocator);
-            const rule_hash = hash(body_item.name.term_value.?);
-            for (body_item.attributes.sep_items) |attribute| {
-                var primary_key = false;
-                const field_hash = hash(attribute.name.term_value.?);
-                switch (attribute.primary_key) {
-                    .some => {
-                        primary_key = true;
-                    },
-                    else => {},
-                }
-
-                var ty: u8 = 0;
-                const ty_str = attribute.ty.term_value.?;
-                if (std.mem.eql(u8, "Session", ty_str)) {
-                    ty = 0;
-                } else if (std.mem.eql(u8, "Id", ty_str)) {
-                    ty = 1;
-                } else if (std.mem.eql(u8, "String", ty_str)) {
-                    ty = 2;
-                }
-
-                try body_fields.append(.{ .primary_key = primary_key, .field = field_hash, .ty = ty });
-            }
-
-            try body_clauses.append(.{ .rule = rule_hash, .fields = body_fields });
-        }
-    }
-
-    // TODO check if all body clauses have matching types, remove duplicates
-
-    return body_clauses;
-}
-
 pub fn derive(self: *Derive) DeriveResult {
     self.scanned_bindings_used = 0;
     for (self.hashed_rules.items) |hashed_rule| {
@@ -297,22 +204,12 @@ pub fn derive(self: *Derive) DeriveResult {
     return .{ .success = self.derivations[0..self.derivations_used] };
 }
 
-pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) !Derive {
-    var rules = std.ArrayList(rule.Rule).init(allocator);
-    for (xflow_file.definitions) |definition| {
-        switch (definition) {
-            .rule => |inner_rule| {
-                try rules.append(inner_rule);
-            },
-            else => {},
-        }
-    }
-
+pub fn init(allocator: std.mem.Allocator, preprocessor: *Preprocessor) !Derive {
     const facts = allocator.alloc(Term, max_facts) catch unreachable;
     const derivations = allocator.alloc(Term, max_derivations) catch unreachable;
     const bindings = allocator.alloc([]Binding, max_bindings) catch unreachable;
 
-    const hashed_rules = try initHashedRules(allocator, rules);
+    const hashed_rules = preprocessor.hashed_rules;
     var max_head_attributes: usize = 0;
     for (hashed_rules.items) |hashed_rule| {
         if (hashed_rule.head_attribute_hashes.len > max_head_attributes) {
@@ -327,27 +224,11 @@ pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) !Derive 
 
     const scanned_bindings = allocator.alloc(u64, max_scanned_bindings) catch unreachable;
 
-    const body_clauses = try initBodyClauses(allocator, rules);
-
     return Derive{
-        .rules = rules,
         .facts = facts,
         .derivations = derivations,
         .bindings = bindings,
-        .hashed_rules = hashed_rules,
         .scanned_bindings = scanned_bindings,
-        .body_clauses = body_clauses,
-    };
-}
-
-pub fn hash(src: []const u8) Hash {
-    const key = [_]u8{0} ** 16;
-    var sip_hash = std.hash.SipHash64(4, 8).init(&key);
-    sip_hash.update(src);
-    const hash_out: u64 = sip_hash.finalInt();
-    return Hash{
-        .hash_out = hash_out,
-        // .original = src,
     };
 }
 

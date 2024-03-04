@@ -8,7 +8,7 @@ const Parser = @import("./Parser.zig");
 const Token = @import("./Token.zig");
 const Terminal = Parser.Terminal;
 const V = Token.Variant;
-
+const Preprocessor = @import("./Preprocessor.zig");
 
 pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_expr: expr.Value) !Derive.Value {
     _ = render_context;
@@ -28,10 +28,10 @@ pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_e
 }
 
 pub fn addFactsFromItems(render_context: *RenderContext, clause: Terminal(V.IDENTIFIER), var_context: usize, values_expr: expr.Values) !void {
-    const clause_hash = Derive.hash(clause.term_value.?);
+    const clause_hash = Preprocessor.hash(clause.term_value.?);
 
-    var body_clause: ?Derive.BodyClause = null;
-    for (render_context.derive.body_clauses.items) |inner_body_clause| {
+    var body_clause: ?Preprocessor.BodyClause = null;
+    for (render_context.preprocessor.body_clauses.items) |inner_body_clause| {
         if (clause_hash.hash_out == inner_body_clause.rule.hash_out) {
             body_clause = inner_body_clause;
             break;
@@ -85,7 +85,7 @@ pub fn addFactsFromSaves(render_context: *RenderContext, var_context: usize, inp
                                     switch (some.call) {
                                         .some => |inner_some| {
                                             addFactsFromItems(render_context, rule, context_with_value, inner_some.*) catch |err| {
-                                                std.debug.print("addFactsFromItems failed: {}\n", .{err}); 
+                                                std.debug.print("addFactsFromItems failed: {}\n", .{err});
                                             };
                                         },
                                         .none => {

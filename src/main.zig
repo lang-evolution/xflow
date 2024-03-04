@@ -4,6 +4,7 @@ const Scanner = @import("./Scanner.zig");
 const Syntax = @import("./Syntax.zig");
 const Reporter = @import("./Reporter.zig");
 const Server = @import("./Server.zig");
+const Preprocessor = @import("./Preprocessor.zig");
 
 pub fn main() !void {
     std.log.info("Allocating everything statically...", .{});
@@ -24,7 +25,11 @@ pub fn main() !void {
         std.os.exit(1);
     };
 
-    Server.serve(alloc, xflow_file, reporter) catch {
+    const preprocessor = Preprocessor.init(alloc, xflow_file, reporter) catch {
+        std.os.exit(1);
+    };
+
+    Server.serve(alloc, xflow_file, preprocessor, reporter) catch {
         std.os.exit(1);
     };
 }
