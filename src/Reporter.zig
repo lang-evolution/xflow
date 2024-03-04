@@ -116,7 +116,7 @@ pub fn preprocessorInvalidType(self: *Reporter, location: Location) !void {
 
 pub fn preprocessorInvalidItemType(self: *Reporter, location: Location, valid_item_types: []const []const u8) !void {
     const valid_types = try std.mem.join(self.allocator, ", ", valid_item_types);
-    try self.reportAtLocation(try allocPrint(self.allocator, "<HeadClause>.Item type must have a <HeadClause> that is one of:\n{s}", .{valid_types}), location);
+    try self.reportAtLocation(try allocPrint(self.allocator, "<HeadClause>.Item type must have a <HeadClause> that is one of: {s}", .{valid_types}), location);
 }
 
 pub fn preprocessorDuplicateTemplateName(self: *Reporter, name: Terminal(V.IDENTIFIER), other_name: Terminal(V.IDENTIFIER)) !void {
@@ -127,6 +127,10 @@ pub fn preprocessorDuplicateTemplateName(self: *Reporter, name: Terminal(V.IDENT
 pub fn preprocessorDuplicateTemplateArg(self: *Reporter, arg: Terminal(V.IDENTIFIER), other_arg: Terminal(V.IDENTIFIER)) !void {
     try self.reportAtLocation(try allocPrint(self.allocator, "argument '{s}' is declared here", .{arg.term_value.?}), arg.location);
     try self.reportAtLocation(try allocPrint(self.allocator, "but then again here", .{}), other_arg.location);
+}
+
+pub fn preprocessorUnsupportedFunction(self: *Reporter, location: Location) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "only the function 'gen_id()' is supported for now", .{}), location);
 }
 
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {

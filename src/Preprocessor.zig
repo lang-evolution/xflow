@@ -10,6 +10,7 @@ const Location = @import("./Location.zig");
 const template = @import("./Syntax/template.zig");
 const V = Token.Variant;
 const Terminal = Parser.Terminal;
+const Optional = Parser.Optional;
 
 const Preprocessor = @This();
 
@@ -168,6 +169,8 @@ fn initCheckBodyField(allocator: std.mem.Allocator, rules: std.ArrayList(Syntax.
     return check_body_fields;
 }
 
+// A type can be either String, Id, Session, HTML or <RuleHeadName>.Item
+
 fn validateType(self: *Preprocessor, ty: expr.Property) !void {
     if (ty.sep_items.len == 1) {
         const term_value = ty.sep_items[0].term_value.?;
@@ -204,8 +207,89 @@ fn validateType(self: *Preprocessor, ty: expr.Property) !void {
     }
 }
 
-fn validateHtml(inner_html: html.HTML) !void {
-    _ = inner_html;
+const Variable = struct {
+    name: Terminal(V.IDENTIFIER),
+    ty: expr.Property,
+};
+
+fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Variable) !void {
+    switch (value) {
+        .quote => {},
+        .non_quote_value => |non_quote_value| {
+
+            // only support the builtin gen_id() function for now
+
+            var is_function = false;
+            var invalid_function = false;
+            switch (non_quote_value.call_w_braces) {
+                .some => |call_w_braces| {
+                    is_function = true;
+                    switch (call_w_braces.call) {
+                        .some => {
+                            invalid_function = true;
+                        },
+                        .none => {},
+                    }
+                },
+                .none => {},
+            }
+
+            if (is_function) {
+                if (non_quote_value.property.sep_items.len != 1 or !std.mem.eql(u8, non_quote_value.property.sep_items[0].term_value.?, "gen_id")) {
+                    invalid_function = true;
+                }
+            }
+
+            if (invalid_function) {
+                if (self.reporter) |reporter| {
+                    try reporter.preprocessorUnsupportedFunction(Location.range(non_quote_value.property.sep_items[0].location, non_quote_value.property.sep_items[non_quote_value.property.sep_items.len - 1].location));
+                }
+                return error.PreprocessorUnsupportedFunction;
+            }
+        },
+    }
+    _ = variables;
+}
+
+fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute), variables: []const Variable) !void {
+    _ = self;
+    _ = attributes;
+    _ = variables;
+}
+
+fn validateRef(self: *Preprocessor, ref: Terminal(V.TEMPLATE_REF), args: Optional(html.RefArgs), variables: []const Variable, delayed: bool) !void {
+    _ = self;
+    _ = ref;
+    _ = args;
+    _ = delayed;
+    _ = variables;
+}
+
+fn validateHtml(self: *Preprocessor, inner_html: html.HTML, variables: []const Variable) !void {
+    switch (inner_html) {
+        .immediate_el => |immediate_el| {
+            try self.validateAttributes(immediate_el.attributes, variables);
+        },
+        .delayed_el => |delayed_el| {
+            try self.validateAttributes(delayed_el.attributes, variables);
+            for (delayed_el.children) |child| {
+                try self.validateHtml(child.*, variables);
+            }
+        },
+        .embedded_value => |embedded_value| {
+            try self.validateValue(embedded_value.value, variables);
+        },
+        .quoted_text => {},
+        .immediate_ref => |immediate_ref| {
+            try self.validateRef(immediate_ref.ref, immediate_ref.args, variables, false);
+        },
+        .delayed_ref => |delayed_ref| {
+            try self.validateRef(delayed_ref.ref, delayed_ref.args, variables, true);
+            for (delayed_ref.children) |child| {
+                try self.validateHtml(child.*, variables);
+            }
+        },
+    }
 }
 
 fn validateTemplates(self: *Preprocessor) !void {
@@ -218,6 +302,27 @@ fn validateTemplates(self: *Preprocessor) !void {
                 return error.PreprocessorDuplicateTemplateName;
             }
         }
+
+        var variables = std.ArrayList(Variable).init(self.allocator);
+
+        const session_sep_items: []const Terminal(V.IDENTIFIER) = &.{
+            .{
+                .variant = V.IDENTIFIER,
+                .term_value = "Session",
+                .location = Location.zero,
+            },
+        };
+
+        try variables.append(.{
+            .name = .{
+                .variant = V.IDENTIFIER,
+                .term_value = "session",
+                .location = Location.zero,
+            },
+            .ty = .{
+                .sep_items = @constCast(session_sep_items),
+            },
+        });
 
         switch (inner_template.args) {
             .some => |args| {
@@ -232,10 +337,14 @@ fn validateTemplates(self: *Preprocessor) !void {
                     }
 
                     try self.validateType(arg.ty);
+
+                    try variables.append(.{ .name = arg.name, .ty = arg.ty });
                 }
             },
             .none => {},
         }
+
+        try self.validateHtml(inner_template.html, variables.items);
     }
 }
 

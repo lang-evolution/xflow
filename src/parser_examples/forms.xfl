@@ -12,7 +12,7 @@ CommentForm(session, post_id, id, body) :-
 AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 
 
-```Post(children: HTML, post: AllPosts.Item, post: String)
+```Post(children: HTML, post: AllPosts.Item)
 <div>
     <div>[children]</div>
     <div>[post.name]</div>
