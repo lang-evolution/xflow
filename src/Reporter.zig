@@ -86,6 +86,11 @@ pub fn preprocessorFieldLenMismatch(self: *Reporter, clause0: Terminal(V.IDENTIF
     try self.reportAtLocation(try allocPrint(self.allocator, "but length {} here", .{clause1_len}), clause1.location);
 }
 
+pub fn preprocessorFieldTypeMismatch(self: *Reporter, field_index: usize, ty0: Terminal(V.IDENTIFIER), ty1: Terminal(V.IDENTIFIER)) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "field {} has type {s} here", .{field_index, ty0.term_value.?}), ty0.location);
+    try self.reportAtLocation(try allocPrint(self.allocator, "but type {s} here", .{ty1.term_value.?}), ty1.location);
+}
+
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;

@@ -188,7 +188,14 @@ fn checkBodyClausesHaveMatchingTypes(self: *Preprocessor) !void {
                         if (self.reporter) |reporter| {
                             try reporter.preprocessorFieldLenMismatch(field.clause_name, field.attribute_len, inner_field.clause_name, inner_field.attribute_len);
                         }
-                        return error.PreprocessorFieldConflict;
+                        return error.PreprocessorFieldLenMismatch;
+                    }
+
+                    if (field.index == inner_field.index and !std.mem.eql(u8, field.ty.term_value.?, inner_field.ty.term_value.?)) {
+                        if (self.reporter) |reporter| {
+                            try reporter.preprocessorFieldTypeMismatch(field.index, field.ty, inner_field.ty);
+                        }
+                        return error.PreprocessorFieldTypeMismatch;
                     }
                     
                     // var found_error = false;
