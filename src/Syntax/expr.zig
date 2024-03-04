@@ -53,6 +53,8 @@ pub const ForExpr = struct {
     query_expr: Query,
 };
 
+pub const BindExpr = Value;
+
 pub const DeleteExpr = Value;
 
 pub const InitAs = struct {
