@@ -119,6 +119,12 @@ pub fn preprocessorInvalidItemType(self: *Reporter, location: Location, valid_it
     try self.reportAtLocation(try allocPrint(self.allocator, "<HeadClause>.Item type must have a <HeadClause> that is one of:\n{s}", .{valid_types}), location);
 }
 
+pub fn preprocessorDuplicateTemplateName(self: *Reporter, name: Terminal(V.IDENTIFIER), other_name: Terminal(V.IDENTIFIER)) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "template '{s}' is declared here", .{name.term_value.?}), name.location);
+    try self.reportAtLocation(try allocPrint(self.allocator, "but then again here", .{}), other_name.location);
+}
+
+
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;

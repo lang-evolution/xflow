@@ -209,7 +209,16 @@ fn validateHtml(inner_html: html.HTML) !void {
 }
 
 fn validateTemplates(self: *Preprocessor) !void {
-    for (self.templates.items) |inner_template| {
+    for (self.templates.items, 0..) |inner_template, inner_template_index| {
+        for (self.templates.items, 0..) |inner2_template, inner2_template_index| {
+            if (inner_template_index != inner2_template_index and std.mem.eql(u8, inner_template.name.term_value.?, inner2_template.name.term_value.?)) {
+                if (self.reporter) |reporter| {
+                    try reporter.preprocessorDuplicateTemplateName(inner_template.name, inner2_template.name);
+                }
+                return error.PreprocessorDuplicateTemplateName;
+            }
+        }
+
         switch (inner_template.args) {
             .some => |args| {
                 for (args.sep_items) |arg| {
