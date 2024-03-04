@@ -1,7 +1,7 @@
 PostForm(session, id, name, body) :-
     PostId(@session: Session, id: Id),
     PostName(session: Id, name: String),
-    PostName(@session: String22, name: String),
+    PostName(@session: String, name: String),
     PostBody(@session: Session, body: String).
 
 // TODO test property types across different rules

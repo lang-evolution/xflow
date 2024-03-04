@@ -129,6 +129,7 @@ const CheckBodyField = struct {
     field: Terminal(V.IDENTIFIER),
     ty: Terminal(V.IDENTIFIER),
     index: usize,
+    attribute_len: usize,
 };
 
 fn validateType(self: *Preprocessor, ty: Terminal(V.IDENTIFIER)) !void {
@@ -163,6 +164,7 @@ fn checkBodyClausesHaveMatchingTypes(self: *Preprocessor) !void {
                     .field = attribute.name,
                     .ty = attribute.ty,
                     .index = attribute_index,
+                    .attribute_len = body_item.attributes.sep_items.len,
                 });
             }
         }
@@ -180,11 +182,24 @@ fn checkBodyClausesHaveMatchingTypes(self: *Preprocessor) !void {
                 if (std.mem.eql(u8, field.clause_name.term_value.?, inner_field.clause_name.term_value.?)) {
                     try self.validateType(field.ty);
                     try self.validateType(inner_field.ty);
+
+
+                    if (field.attribute_len != inner_field.attribute_len) {
+                        if (self.reporter) |reporter| {
+                            try reporter.preprocessorFieldLenMismatch(field.clause_name, field.attribute_len, inner_field.clause_name, inner_field.attribute_len);
+                        }
+                        return error.PreprocessorFieldConflict;
+                    }
+                    
+                    // var found_error = false;
+
+                    // if (found_error) {
+                    //     return error.PreprocessorFieldConflict;
+                    // }
                 }
             }
         }
     }
-    
 
     // for (check_body_fields.items, 0..) |field, index| {
     //     for (check_body_fields.items, 0..) |inner_field, inner_index| {
@@ -193,7 +208,6 @@ fn checkBodyClausesHaveMatchingTypes(self: *Preprocessor) !void {
     //                     std.debug.print("mismatched primary key: {s} - {s}\n", .{field.field.term_value.?, inner_field.field.term_value.?});
     //                 if (std.mem.eql(u8, field.field.term_value.?, inner_field.field.term_value.?)) {
     //                     var found_error = false;
-                        
 
     //                     if (field.primary_key) |primary_key| {
     //                         _ = primary_key;
