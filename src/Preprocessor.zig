@@ -212,6 +212,41 @@ const Variable = struct {
     ty: expr.Property,
 };
 
+fn validateDotProperty(self: *Preprocessor, base: Terminal(V.IDENTIFIER), property: Terminal(V.IDENTIFIER), ty: expr.Property) !void {
+    // Another validation already checks that types with length 2 have the "Item" property
+    // if (ty.sep_items.len == 2 and std.mem.eql(u8, ty.sep_items[1].term_value.?, "Item")) {
+
+    if (ty.sep_items.len == 2) {
+        const term_value = ty.sep_items[0].term_value.?;
+        var found_valid_property = false;
+        var valid_properties = std.ArrayList([]const u8).init(self.allocator);
+
+        for (self.rules.items) |inner_rule| {
+            const rule_name = inner_rule.head.name.term_value.?;
+            if (std.mem.eql(u8, term_value, rule_name)) {
+                for (inner_rule.head.attributes.sep_items) |attribute| {
+                    if (std.mem.eql(u8, attribute.term_value.?, property.term_value.?)) {
+                        found_valid_property = true;
+                    }
+                    try valid_properties.append(attribute.term_value.?);
+                }
+            }
+        }
+
+        if (!found_valid_property) {
+            if (self.reporter) |reporter| {
+                try reporter.preprocessorInvalidRulePropType(ty.sep_items[0], property, valid_properties.items);
+            }
+            return error.PreprocessorInvalidRulePropType;
+        }
+    } else {
+        if (self.reporter) |reporter| {
+            try reporter.preprocessorInvalidPropType(ty.sep_items[0], base.location);
+        }
+        return error.PreprocessorInvalidPropType;
+    }
+}
+
 fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Variable) !void {
     switch (value) {
         .quote => {},
@@ -234,21 +269,49 @@ fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Vari
                 .none => {},
             }
 
+            const items = non_quote_value.property.sep_items;
+
             if (is_function) {
-                if (non_quote_value.property.sep_items.len != 1 or !std.mem.eql(u8, non_quote_value.property.sep_items[0].term_value.?, "gen_id")) {
+                if (items.len != 1 or !std.mem.eql(u8, items[0].term_value.?, "gen_id")) {
                     invalid_function = true;
                 }
             }
 
             if (invalid_function) {
                 if (self.reporter) |reporter| {
-                    try reporter.preprocessorUnsupportedFunction(Location.range(non_quote_value.property.sep_items[0].location, non_quote_value.property.sep_items[non_quote_value.property.sep_items.len - 1].location));
+                    try reporter.preprocessorUnsupportedFunction(Location.range(items[0].location, items[items.len - 1].location));
                 }
                 return error.PreprocessorUnsupportedFunction;
+            } else {
+                if (items.len == 1 or items.len == 2) {
+                    const item = items[0];
+
+                    var found_variable_ty: ?expr.Property = null;
+                    for (variables) |variable| {
+                        if (std.mem.eql(u8, variable.name.term_value.?, item.term_value.?)) {
+                            found_variable_ty = variable.ty;
+                        }
+                    }
+
+                    if (found_variable_ty) |inner_found_variable_ty| {
+                        if (items.len == 2) {
+                            try self.validateDotProperty(items[0], items[1], inner_found_variable_ty);
+                        }
+                    } else {
+                        if (self.reporter) |reporter| {
+                            try reporter.preprocessorUndeclaredSingleVar(item.location);
+                        }
+                        return error.PreprocessorUndeclaredSingleVar;
+                    }
+                } else {
+                    if (self.reporter) |reporter| {
+                        try reporter.preprocessorMaxOneProperty(Location.range(items[0].location, items[items.len - 1].location));
+                    }
+                    return error.PreprocessorMaxOneProperty;
+                }
             }
         },
     }
-    _ = variables;
 }
 
 fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute), variables: []const Variable) !void {

@@ -133,6 +133,23 @@ pub fn preprocessorUnsupportedFunction(self: *Reporter, location: Location) !voi
     try self.reportAtLocation(try allocPrint(self.allocator, "only the function 'gen_id()' is supported for now", .{}), location);
 }
 
+pub fn preprocessorUndeclaredSingleVar(self: *Reporter, location: Location) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "undefined variable", .{}), location);
+}
+
+pub fn preprocessorMaxOneProperty(self: *Reporter, location: Location) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "variables with more than one property are not supported", .{}), location);
+}
+
+pub fn preprocessorInvalidPropType(self: *Reporter, ty: Terminal(V.IDENTIFIER), location: Location) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "type '{s}' has no properties", .{ty.term_value.?}), location);
+}
+
+pub fn preprocessorInvalidRulePropType(self: *Reporter, ty: Terminal(V.IDENTIFIER), property: Terminal(V.IDENTIFIER), valid_item_properties: []const []const u8) !void {
+    const valid_types = try std.mem.join(self.allocator, ", ", valid_item_properties);
+    try self.reportAtLocation(try allocPrint(self.allocator, "invalid property '{s}' - type '{s}' has properties: {s}", .{property.term_value.?, ty.term_value.?, valid_types}), property.location);
+}
+
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;
