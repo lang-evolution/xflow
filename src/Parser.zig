@@ -10,7 +10,7 @@ allocator: std.mem.Allocator,
 tokens: []const Token,
 token_offset: usize = 0,
 depth: usize = 0,
-reporter: *Reporter,
+reporter: ?*Reporter,
 
 const Parser = @This();
 
@@ -226,7 +226,9 @@ fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) 
                             if (comptime std.mem.eql(u8, field.name, "B_match_close")) {
                                 if (matching_field) |matching_field_inner| {
                                     if (!std.mem.eql(u8, matching_field_inner.term_value.?, field_value.term_value.?)) {
-                                        try self.reporter.parseOpenCloseMismatch(matching_field_inner, field_value);
+                                        if (self.reporter) |reporter| {
+                                            try reporter.parseOpenCloseMismatch(matching_field_inner, field_value);
+                                        }
                                         return error.ParserOpenCloseMismatch;
                                     }
                                 } else {
@@ -318,14 +320,16 @@ fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) 
     }
 }
 
-pub fn parseLeaky(allocator: std.mem.Allocator, comptime T: type, tokens: []const Token, reporter: *Reporter) !T {
+pub fn parseLeaky(allocator: std.mem.Allocator, comptime T: type, tokens: []const Token, reporter: ?*Reporter) !T {
     var parser = Parser{ .allocator = allocator, .tokens = tokens, .reporter = reporter };
     switch (try parser.parseInner(T)) {
         .success => |success| {
             return success.result;
         },
         .failures => |failures| {
-            try reporter.parseFailures(try getFailureOptions(allocator, failures));
+            if (reporter) |inner_reporter| {
+                try inner_reporter.parseFailures(try getFailureOptions(allocator, failures));
+            }
             return error.ParserFailed;
         },
     }
@@ -413,8 +417,8 @@ test "encountered wrong token" {
     try tokens.append(.{ .variant = V.LEFT_BRACE });
 
     const ty = RelationFlat;
-    const reporter = try Reporter.init(allocator, "");
-    const actual = parseLeaky(allocator, ty, tokens.items, reporter);
+    // const reporter = try Reporter.init(allocator, "");
+    const actual = parseLeaky(allocator, ty, tokens.items, null);
 
     try testing.expectEqualDeep(error.ParserFailed, actual);
 }
@@ -431,8 +435,8 @@ test "ran out of tokens" {
     try tokens.append(.{ .variant = V.LEFT_BRACE });
 
     const ty = RelationFlat;
-    const reporter = try Reporter.init(allocator, "");
-    const actual = parseLeaky(allocator, ty, tokens.items, reporter);
+    // const reporter = try Reporter.init(allocator, "");
+    const actual = parseLeaky(allocator, ty, tokens.items, null);
     // try pretty.print(allocator, actual, .{});
     try testing.expectEqual(error.ParserFailed, actual);
 }

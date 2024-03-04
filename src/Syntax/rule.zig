@@ -50,10 +50,10 @@ test "Empty Clause Error" {
     defer arena.deinit();
 
     const rule_src = "Asdf(a) :- B(@a: b, c: d), D().";
-    const reporter = try Reporter.init(alloc, rule_src);
+    // const reporter = try Reporter.init(alloc, rule_src);
 
-    const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
-    const actual = Parser.parseLeaky(alloc, Rule, tokens.items, reporter);
+    const tokens = (try Scanner.scan(alloc, rule_src, null)).tokens;
+    const actual = Parser.parseLeaky(alloc, Rule, tokens.items, null);
 
     // try pretty.print(alloc, actual, .{});
 

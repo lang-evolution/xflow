@@ -17,12 +17,12 @@ lexical_errors: std.ArrayList(LexicalError),
 offset: u64 = 0,
 line: u64 = 0,
 column: u64 = 0,
-reporter: *Reporter,
+reporter: ?*Reporter,
 
 offset_start: u64 = 0,
 column_start: u64 = 0,
 
-pub fn scan(alloc: std.mem.Allocator, input: []const u8, reporter: *Reporter) !Scanner {
+pub fn scan(alloc: std.mem.Allocator, input: []const u8, reporter: ?*Reporter) !Scanner {
     var scanner = Scanner{
         .alloc = alloc,
         .input = input,
@@ -37,7 +37,9 @@ pub fn scan(alloc: std.mem.Allocator, input: []const u8, reporter: *Reporter) !S
     scanner.scanInner();
 
     if (scanner.lexical_errors.items.len > 0) {
-        try reporter.scannerLexicalErrors(scanner.lexical_errors);
+        if (reporter) |inner_reporter| {
+            try inner_reporter.scannerLexicalErrors(scanner.lexical_errors);
+        }
         return error.ScannerInvalidChar;
     }
 
@@ -345,8 +347,8 @@ test "Invalid Char" {
     defer arena.deinit();
 
     const src = "%";
-    const reporter = try Reporter.init(alloc, src);
-    try testing.expectEqual(error.ScannerInvalidChar, Scanner.scan(alloc, src, reporter));
+    // const reporter = try Reporter.init(alloc, src);
+    try testing.expectEqual(error.ScannerInvalidChar, Scanner.scan(alloc, src, null));
 }
 
 test "Token with length two" {
