@@ -23,7 +23,7 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
     <div>
         "Comments:"
         <div .for=[comment in AllComments{ post_id: post.id }]>
-            <div>[comment.body2]</div>
+            <div>[comment.body]</div>
         </div>
     </div>
 </div>
@@ -47,7 +47,7 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
             <form .save=[comment_form as Comment]>
                 <input placeholder="Body" .save=[CommentBody(session, post_id, _value)] />
             </form>
-            <form .delete=[comment_form]>
+            <form .delete=[post_id]>
                 <button type="submit">"Remove"</button>
             </form>
         </div>

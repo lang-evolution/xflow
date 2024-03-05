@@ -239,10 +239,9 @@ fn validateDotProperty(self: *Preprocessor, base: Terminal(V.IDENTIFIER), proper
             var valid_attribute_names = std.StringHashMap(void).init(self.allocator);
             for (self.check_body_fields.items) |check_body_field| {
                 if (std.mem.eql(u8, query.rule_name, check_body_field.rule.term_value.?)) {
-
                     valid_ty_exists = true;
                     try valid_attribute_names.put(check_body_field.field.term_value.?, {});
-                    
+
                     if (std.mem.eql(u8, property.term_value.?, check_body_field.field.term_value.?)) {
                         const sep_items = try self.allocator.dupe(Terminal(V.IDENTIFIER), &.{check_body_field.ty});
                         return .{ .simple = .{ .sep_items = sep_items } };
@@ -522,6 +521,63 @@ fn validateQuery(self: *Preprocessor, query: expr.Query, variables: []const Vari
     }
 }
 
+fn validateDeleteExpr(self: *Preprocessor, delete_expr: expr.DeleteExpr, variables: []const Variable) !void {
+    const location = calcValueLocation(delete_expr);
+    switch (delete_expr) {
+        .non_quote_value => |non_quote_value| {
+            switch (non_quote_value.call_w_braces) {
+                .some => {
+                    if (self.reporter) |reporter| {
+                        try reporter.preprocessorCannotDeleteFunction(location);
+                    }
+                    return error.PreprocessorCannotDeleteFunction;
+                },
+                .none => {
+                    if (non_quote_value.property.sep_items.len == 1) {
+                        const property = non_quote_value.property.sep_items[0];
+                        var matching_variable_type: ?Type = null;
+                        for (variables) |variable| {
+                            if (std.mem.eql(u8, variable.name.term_value.?, property.term_value.?)) {
+                                matching_variable_type = variable.ty;
+                            }
+                        }
+
+                        if (matching_variable_type) |inner_matching_variable_type| {
+                            switch (inner_matching_variable_type) {
+                                .query => {
+                                    // Nothing to do
+                                },
+                                else => {
+                                    if (self.reporter) |reporter| {
+                                        try reporter.preprocessorDeleteInvalidType(try typeToString(self.allocator, inner_matching_variable_type), location);
+                                    }
+                                    return error.PreprocessorDeleteInvalidType;
+                                },
+                            }
+                        } else {
+                            if (self.reporter) |reporter| {
+                                try reporter.preprocessorUndeclaredSingleVar(location);
+                            }
+                            return error.PreprocessorUndeclaredSingleVar;
+                        }
+                    } else {
+                        if (self.reporter) |reporter| {
+                            try reporter.preprocessorCannotDeleteProperty(location);
+                        }
+                        return error.PreprocessorCannotDeleteProperty;
+                    }
+                },
+            }
+        },
+        .quote => |quote| {
+            if (self.reporter) |reporter| {
+                try reporter.preprocessorCannotDeleteString(quote.location);
+            }
+            return error.PreprocessorCannotDeleteString;
+        },
+    }
+}
+
 fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute), variables: []const Variable) ![]const Variable {
     var new_variables = std.ArrayList(Variable).init(self.allocator);
     try new_variables.appendSlice(variables);
@@ -534,11 +590,11 @@ fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute
                     .keyword => |keyword_attribute| {
                         switch (keyword_attribute) {
                             .bind_attr => |bind_attribute| {
-                                _ = try self.validateValue(bind_attribute.bind_expr, variables);
+                                _ = try self.validateValue(bind_attribute.bind_expr, new_variables.items);
                             },
                             .init_attr => |init_attribute| {
                                 for (init_attribute.bind_expr.sep_items) |init_as| {
-                                    const ty = try self.validateValue(init_as.value, variables);
+                                    const ty = try self.validateValue(init_as.value, new_variables.items);
                                     try new_variables.append(.{
                                         .name = init_as.var_name,
                                         .ty = ty,
@@ -546,13 +602,27 @@ fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute
                                 }
                             },
                             .for_attr => |for_attribute| {
-                                const query_type = try self.validateQuery(for_attribute.bind_expr.query_expr, variables);
+                                const query_type = try self.validateQuery(for_attribute.bind_expr.query_expr, new_variables.items);
                                 try new_variables.append(.{
                                     .name = for_attribute.bind_expr.loop_var,
                                     .ty = .{ .query = query_type },
                                 });
                             },
-                            else => {},
+                            .delete_attr => |delete_attribute| {
+                                try self.validateDeleteExpr(delete_attribute.bind_expr, new_variables.items);
+                            },
+                            .save_attr => |save_attr| {
+                                for (save_attr.bind_expr.ptr.sep_items) |save_expr| {
+                                    switch (save_expr) {
+                                        .query => |query| {
+                                            _ = query;
+                                        },
+                                        .value => |value| {
+                                            _ = value;
+                                        },
+                                    }
+                                }
+                            },
                         }
                     },
                 }

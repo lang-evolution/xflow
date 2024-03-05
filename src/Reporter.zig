@@ -170,6 +170,22 @@ pub fn preprocessorInvalidQueryPropType(self: *Reporter, rule_name: []const u8, 
     try self.reportAtLocation(try allocPrint(self.allocator, "type '{s}' does not have attribute '{s}' - attribute must be one of: {s}", .{rule_name, inner_valid_ty, valid_attribute_names_combined}), location);
 }
 
+pub fn preprocessorCannotDeleteString(self: *Reporter, location: Location) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "cannot delete a literal string", .{}), location);
+}
+
+pub fn preprocessorCannotDeleteFunction(self: *Reporter, location: Location) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "cannot delete a function - expected a single identifier", .{}), location);
+}
+
+pub fn preprocessorCannotDeleteProperty(self: *Reporter, location: Location) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "cannot delete a property of a value - expected a single identifier", .{}), location);
+}
+
+pub fn preprocessorDeleteInvalidType(self: *Reporter, actual_type: []const u8, location: Location) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "found type '{s}', expected type <HeadClause>.Query", .{actual_type}), location);
+}
+
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;
