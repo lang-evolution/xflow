@@ -145,10 +145,6 @@ pub fn preprocessorInvalidPropType(self: *Reporter, ty_name: []const u8, locatio
     try self.reportAtLocation(try allocPrint(self.allocator, "type '{s}' has no properties", .{ty_name}), location);
 }
 
-pub fn preprocessorInvalidQueryPropType(self: *Reporter, ty_name: []const u8, location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "query type '{s}' has no properties", .{ty_name}), location);
-}
-
 pub fn preprocessorInvalidRulePropType(self: *Reporter, ty: Terminal(V.IDENTIFIER), property: Terminal(V.IDENTIFIER), valid_item_properties: []const []const u8) !void {
     const valid_types = try std.mem.join(self.allocator, ", ", valid_item_properties);
     try self.reportAtLocation(try allocPrint(self.allocator, "invalid property '{s}' - type '{s}' has properties: {s}", .{property.term_value.?, ty.term_value.?, valid_types}), property.location);
@@ -167,6 +163,11 @@ pub fn preprocessorNonExistantQueryProp(self: *Reporter, rule_head: Terminal(V.I
 
 pub fn preprocessorWrongQueryPropType(self: *Reporter, wrong_type: []const u8, correct_type: []const u8, location: Location) !void {
     try self.reportAtLocation(try allocPrint(self.allocator, "value has type '{s}' but it should have type '{s}'", .{wrong_type, correct_type}), location);
+}
+
+pub fn preprocessorInvalidQueryPropType(self: *Reporter, rule_name: []const u8, inner_valid_ty: []const u8, valid_attribute_names: []const []const u8, location: Location) !void {
+    const valid_attribute_names_combined = try std.mem.join(self.allocator, ", ", valid_attribute_names);
+    try self.reportAtLocation(try allocPrint(self.allocator, "type '{s}' does not have attribute '{s}' - attribute must be one of: {s}", .{rule_name, inner_valid_ty, valid_attribute_names_combined}), location);
 }
 
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {

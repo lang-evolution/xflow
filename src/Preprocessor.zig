@@ -234,11 +234,36 @@ fn validateDotProperty(self: *Preprocessor, base: Terminal(V.IDENTIFIER), proper
             }
             return error.PreprocessorInvalidPropType;
         },
-        .query => |query_type| {
-            if (self.reporter) |reporter| {
-                try reporter.preprocessorInvalidQueryPropType(query_type.rule_name, base.location);
+        .query => |query| {
+            var valid_ty_exists = false;
+            var valid_attribute_names = std.StringHashMap(void).init(self.allocator);
+            for (self.check_body_fields.items) |check_body_field| {
+                if (std.mem.eql(u8, query.rule_name, check_body_field.rule.term_value.?)) {
+
+                    valid_ty_exists = true;
+                    try valid_attribute_names.put(check_body_field.field.term_value.?, {});
+                    
+                    if (std.mem.eql(u8, property.term_value.?, check_body_field.field.term_value.?)) {
+                        const sep_items = try self.allocator.dupe(Terminal(V.IDENTIFIER), &.{check_body_field.ty});
+                        return .{ .simple = .{ .sep_items = sep_items } };
+                    }
+                }
             }
-            return error.PreprocessorInvalidQueryPropType;
+
+            if (valid_ty_exists) {
+                if (self.reporter) |reporter| {
+                    try reporter.preprocessorInvalidQueryPropType(try typeToString(self.allocator, outer_ty), property.term_value.?, try stringHashMapToArrayList(self.allocator, valid_attribute_names), property.location);
+                }
+                return error.PreprocessorInvalidQueryPropType;
+            } else {
+                // We should not be given invalid types
+                std.debug.print("internal error - validateDotProperty recieved invalid type", .{});
+                return error.PreprocessorInvalidExistingType;
+            }
+            // if (self.reporter) |reporter| {
+            //     try reporter.preprocessorInvalidQueryPropType(query_type.rule_name, base.location);
+            // }
+            // return error.PreprocessorInvalidQueryPropType;
         },
         .simple => |ty| {
             if (ty.sep_items.len == 2) {
@@ -258,7 +283,7 @@ fn validateDotProperty(self: *Preprocessor, base: Terminal(V.IDENTIFIER), proper
                 }
 
                 if (self.reporter) |reporter| {
-                    try reporter.preprocessorInvalidRulePropType(ty.sep_items[0], property, (try stringHashMapToArrayList(self.allocator, valid_properties)).items);
+                    try reporter.preprocessorInvalidRulePropType(ty.sep_items[0], property, try stringHashMapToArrayList(self.allocator, valid_properties));
                 }
                 return error.PreprocessorInvalidRulePropType;
             } else {
@@ -349,13 +374,13 @@ fn terminalToValue(allocator: std.mem.Allocator, terminal: Terminal(V.IDENTIFIER
     return .{ .non_quote_value = .{ .property = property, .call_w_braces = .none } };
 }
 
-fn stringHashMapToArrayList(allocator: std.mem.Allocator, hash_map: std.StringHashMap(void)) !std.ArrayList([]const u8) {
+fn stringHashMapToArrayList(allocator: std.mem.Allocator, hash_map: std.StringHashMap(void)) ![]const []const u8 {
     var array_list = std.ArrayList([]const u8).init(allocator);
     var iter = hash_map.keyIterator();
     while (iter.next()) |item| {
         try array_list.append(item.*);
     }
-    return array_list;
+    return array_list.items;
 }
 
 fn calcValueLocation(value: expr.Value) Location {
@@ -474,7 +499,7 @@ fn validateQuery(self: *Preprocessor, query: expr.Query, variables: []const Vari
                         }
                     } else {
                         if (self.reporter) |reporter| {
-                            try reporter.preprocessorNonExistantQueryProp(query.head_clause_name, field_name, (try stringHashMapToArrayList(self.allocator, valid_attributes)).items);
+                            try reporter.preprocessorNonExistantQueryProp(query.head_clause_name, field_name, try stringHashMapToArrayList(self.allocator, valid_attributes));
                         }
                         return error.PreprocessorNonExistantQueryProp;
                     }
