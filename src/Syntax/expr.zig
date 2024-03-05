@@ -40,11 +40,11 @@ pub const QueryVals = Separated(V.COMMA, QueryVal);
 
 pub const Query = struct {
     head_clause_name: Terminal(V.IDENTIFIER),
-    bind_vals: Optional(struct {
+    bind_vals: struct {
         _0: Terminal(V.LEFT_CURLY_BRACE),
-        query_vals: QueryVals,
+        query_vals: Optional(QueryVals),
         _1: Terminal(V.RIGHT_CURLY_BRACE),
-    }),
+    },
 };
 
 pub const ForExpr = struct {
@@ -65,23 +65,29 @@ pub const InitAs = struct {
 
 pub const InitExpr = Separated(V.COMMA, InitAs);
 
-pub const SaveValueOrQuery = union(enum) {
+pub const SaveStruct = struct {
+    name: Terminal(V.IDENTIFIER),
+    _0: Terminal(V.LEFT_BRACE),
+    call: *const Values,
+    _1: Terminal(V.RIGHT_BRACE),
+};
+
+pub const SaveStructOrQuery = union(enum) {
+    ident: struct {
+        ident: Terminal(V.IDENTIFIER),
+        _0: Terminal(V.KEYWORD_AS),
+        var_name: Terminal(V.IDENTIFIER),
+    },
     query: struct {
         query: Query,
         _0: Terminal(V.KEYWORD_AS),
         var_name: Terminal(V.IDENTIFIER),
     },
-    value: struct {
-        value: Value,
-        op_var_name: Optional(struct {
-            _0: Terminal(V.KEYWORD_AS),
-            var_name: Terminal(V.IDENTIFIER),
-        }),
-    },
+    str: SaveStruct,
 };
 
 pub const SaveExpr = struct {
-    ptr: *const Separated(V.COMMA, SaveValueOrQuery),
+    ptr: *const Separated(V.COMMA, SaveStructOrQuery),
 };
 
 pub fn End(expr: type) type {
@@ -99,7 +105,7 @@ test "ForExpr" {
     const rule_src = "comment_form in CommentForm{ session, post_id: get_id('') }";
     const reporter = try Reporter.init(alloc, rule_src);
 
-    const tokens = ( try Scanner.scan(alloc, rule_src, reporter)).tokens;
+    const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
     const actual = try Parser.parseLeaky(alloc, End(ForExpr), tokens.items, reporter);
 
     // try pretty.print(alloc, actual, .{});

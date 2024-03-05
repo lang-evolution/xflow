@@ -251,7 +251,7 @@ fn validateDotProperty(self: *Preprocessor, base: Terminal(V.IDENTIFIER), proper
 
             if (valid_ty_exists) {
                 if (self.reporter) |reporter| {
-                    try reporter.preprocessorInvalidQueryPropType(try typeToString(self.allocator, outer_ty), property.term_value.?, try stringHashMapToArrayList(self.allocator, valid_attribute_names), property.location);
+                    try reporter.preprocessorInvalidQueryPropType(try typeToString(self.allocator, outer_ty), property.term_value.?, try stringHashMapToSlice(self.allocator, valid_attribute_names), property.location);
                 }
                 return error.PreprocessorInvalidQueryPropType;
             } else {
@@ -282,7 +282,7 @@ fn validateDotProperty(self: *Preprocessor, base: Terminal(V.IDENTIFIER), proper
                 }
 
                 if (self.reporter) |reporter| {
-                    try reporter.preprocessorInvalidRulePropType(ty.sep_items[0], property, try stringHashMapToArrayList(self.allocator, valid_properties));
+                    try reporter.preprocessorInvalidRulePropType(ty.sep_items[0], property, try stringHashMapToSlice(self.allocator, valid_properties));
                 }
                 return error.PreprocessorInvalidRulePropType;
             } else {
@@ -373,7 +373,7 @@ fn terminalToValue(allocator: std.mem.Allocator, terminal: Terminal(V.IDENTIFIER
     return .{ .non_quote_value = .{ .property = property, .call_w_braces = .none } };
 }
 
-fn stringHashMapToArrayList(allocator: std.mem.Allocator, hash_map: std.StringHashMap(void)) ![]const []const u8 {
+fn stringHashMapToSlice(allocator: std.mem.Allocator, hash_map: std.StringHashMap(void)) ![]const []const u8 {
     var array_list = std.ArrayList([]const u8).init(allocator);
     var iter = hash_map.keyIterator();
     while (iter.next()) |item| {
@@ -435,78 +435,77 @@ fn validateQuery(self: *Preprocessor, query: expr.Query, variables: []const Vari
     }
 
     if (valid_head_clause) |inner_valid_head_clause| {
-        switch (query.bind_vals) {
-            .some => |bind_val| {
-                for (bind_val.query_vals.sep_items) |query_val| {
-                    const field_name = query_val.name;
-                    var field_ty: ?Type = null;
-                    var field_ty_location: ?Location = null;
+        const bind_val = query.bind_vals;
 
-                    var actual_attribute_type: ?[]const u8 = null;
+        if (Parser.optToOpt(expr.QueryVals, bind_val.query_vals)) |query_vals| {
+            for (query_vals.sep_items) |query_val| {
+                const field_name = query_val.name;
+                var field_ty: ?Type = null;
+                var field_ty_location: ?Location = null;
 
-                    var valid_attributes = std.StringHashMap(void).init(self.allocator);
-                    for (self.check_body_fields.items) |check_body_field| {
-                        if (std.mem.eql(u8, check_body_field.rule.term_value.?, inner_valid_head_clause)) {
-                            try valid_attributes.put(check_body_field.field.term_value.?, {});
+                var actual_attribute_type: ?[]const u8 = null;
 
-                            if (std.mem.eql(u8, check_body_field.field.term_value.?, field_name.term_value.?)) {
-                                actual_attribute_type = check_body_field.ty.term_value.?;
-                            }
+                var valid_attributes = std.StringHashMap(void).init(self.allocator);
+                for (self.check_body_fields.items) |check_body_field| {
+                    if (std.mem.eql(u8, check_body_field.rule.term_value.?, inner_valid_head_clause)) {
+                        try valid_attributes.put(check_body_field.field.term_value.?, {});
+
+                        if (std.mem.eql(u8, check_body_field.field.term_value.?, field_name.term_value.?)) {
+                            actual_attribute_type = check_body_field.ty.term_value.?;
                         }
                     }
+                }
 
-                    if (actual_attribute_type) |inner_actual_attribute_type| {
-                        switch (query_val.op_value) {
-                            .some => |op_value| {
-                                field_ty = try self.validateValue(op_value.value, variables);
-                                field_ty_location = calcValueLocation(op_value.value);
-                            },
-                            .none => {
-                                field_ty = try self.validateValue(try terminalToValue(self.allocator, field_name), variables);
-                                field_ty_location = field_name.location;
-                            },
-                        }
+                if (actual_attribute_type) |inner_actual_attribute_type| {
+                    switch (query_val.op_value) {
+                        .some => |op_value| {
+                            field_ty = try self.validateValue(op_value.value, variables);
+                            field_ty_location = calcValueLocation(op_value.value);
+                        },
+                        .none => {
+                            field_ty = try self.validateValue(try terminalToValue(self.allocator, field_name), variables);
+                            field_ty_location = field_name.location;
+                        },
+                    }
 
-                        var attribute_type_matches = false;
-                        for (self.check_body_fields.items) |check_body_field| {
-                            if (std.mem.eql(u8, check_body_field.rule.term_value.?, inner_valid_head_clause)) {
-                                if (std.mem.eql(u8, check_body_field.field.term_value.?, field_name.term_value.?)) {
-                                    switch (field_ty.?) {
-                                        .simple => |simple| {
-                                            if (simple.sep_items.len == 1 and
-                                                std.mem.eql(u8, check_body_field.ty.term_value.?, simple.sep_items[0].term_value.?))
-                                            {
-                                                attribute_type_matches = true;
-                                            }
-                                        },
-                                        .builtin => |builtin| {
-                                            if (std.mem.eql(u8, check_body_field.ty.term_value.?, builtin)) {
-                                                attribute_type_matches = true;
-                                            }
-                                        },
-                                        else => {},
-                                    }
+                    var attribute_type_matches = false;
+                    for (self.check_body_fields.items) |check_body_field| {
+                        if (std.mem.eql(u8, check_body_field.rule.term_value.?, inner_valid_head_clause)) {
+                            if (std.mem.eql(u8, check_body_field.field.term_value.?, field_name.term_value.?)) {
+                                switch (field_ty.?) {
+                                    .simple => |simple| {
+                                        if (simple.sep_items.len == 1 and
+                                            std.mem.eql(u8, check_body_field.ty.term_value.?, simple.sep_items[0].term_value.?))
+                                        {
+                                            attribute_type_matches = true;
+                                        }
+                                    },
+                                    .builtin => |builtin| {
+                                        if (std.mem.eql(u8, check_body_field.ty.term_value.?, builtin)) {
+                                            attribute_type_matches = true;
+                                        }
+                                    },
+                                    else => {},
                                 }
                             }
                         }
-
-                        if (!attribute_type_matches) {
-                            if (self.reporter) |reporter| {
-                                try reporter.preprocessorWrongQueryPropType(try typeToString(self.allocator, field_ty.?), inner_actual_attribute_type, field_ty_location.?);
-                            }
-                            return error.PreprocessorWrongQueryPropType;
-                        }
-                    } else {
-                        if (self.reporter) |reporter| {
-                            try reporter.preprocessorNonExistantQueryProp(query.head_clause_name, field_name, try stringHashMapToArrayList(self.allocator, valid_attributes));
-                        }
-                        return error.PreprocessorNonExistantQueryProp;
                     }
 
-                    // TODO ensure field type matches attribute of rule
+                    if (!attribute_type_matches) {
+                        if (self.reporter) |reporter| {
+                            try reporter.preprocessorWrongQueryPropType(try typeToString(self.allocator, field_ty.?), inner_actual_attribute_type, field_ty_location.?);
+                        }
+                        return error.PreprocessorWrongQueryPropType;
+                    }
+                } else {
+                    if (self.reporter) |reporter| {
+                        try reporter.preprocessorNonExistantQueryProp(query.head_clause_name, field_name, try stringHashMapToSlice(self.allocator, valid_attributes));
+                    }
+                    return error.PreprocessorNonExistantQueryProp;
                 }
-            },
-            .none => {},
+
+                // TODO ensure field type matches attribute of rule
+            }
         }
 
         return .{
@@ -578,6 +577,66 @@ fn validateDeleteExpr(self: *Preprocessor, delete_expr: expr.DeleteExpr, variabl
     }
 }
 
+fn validateSaveAsVarName(self: *Preprocessor, var_name: Terminal(V.IDENTIFIER)) !void {
+    var found_body_clause = false;
+    var valid_body_clauses = std.StringHashMap(void).init(self.allocator);
+    for (self.check_body_fields.items) |check_body_field| {
+        if (std.mem.eql(u8, var_name.term_value.?, check_body_field.clause_name.term_value.?)) {
+            found_body_clause = true;
+        }
+        try valid_body_clauses.put(check_body_field.clause_name.term_value.?, {});
+    }
+    if (!found_body_clause) {
+        if (self.reporter) |reporter| {
+            try reporter.preprocessorInvalidBodyClause(var_name, try stringHashMapToSlice(self.allocator, valid_body_clauses));
+        }
+        return error.PreprocessorInvalidBodyClause;
+    }
+}
+
+fn validateSaveExpr(self: *Preprocessor, save_expr: expr.SaveExpr, variables: []const Variable) !void {
+    for (save_expr.ptr.sep_items) |inner_save_expr| {
+        switch (inner_save_expr) {
+            .ident => |ident| {
+                var matching_ty: ?Type = null;
+                for (variables) |variable| {
+                    if (std.mem.eql(u8, ident.ident.term_value.?, variable.name.term_value.?)) {
+                        matching_ty = variable.ty;
+                    }
+                }
+
+                if (matching_ty) |inner_matching_ty| {
+                    switch (inner_matching_ty) {
+                        .query => {
+                            // Nothing to do
+                        },
+                        else => {
+                            if (self.reporter) |reporter| {
+                                try reporter.preprocessorWrongQueryPropType(try typeToString(self.allocator, inner_matching_ty), "<HeadClause>.Query", ident.ident.location);
+                            }
+                            return error.PreprocessorWrongQueryPropType;
+                        },
+                    }
+                } else {
+                    if (self.reporter) |reporter| {
+                        try reporter.preprocessorUndeclaredSingleVar(ident.ident.location);
+                    }
+                    return error.PreprocessorUndeclaredSingleVar;
+                }
+
+                try self.validateSaveAsVarName(ident.var_name);
+            },
+            .query => |query| {
+                _ = try self.validateQuery(query.query, variables);
+                try self.validateSaveAsVarName(query.var_name);
+            },
+            .str => |str| {
+                _ = str;
+            },
+        }
+    }
+}
+
 fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute), variables: []const Variable) ![]const Variable {
     var new_variables = std.ArrayList(Variable).init(self.allocator);
     try new_variables.appendSlice(variables);
@@ -612,16 +671,7 @@ fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute
                                 try self.validateDeleteExpr(delete_attribute.bind_expr, new_variables.items);
                             },
                             .save_attr => |save_attr| {
-                                for (save_attr.bind_expr.ptr.sep_items) |save_expr| {
-                                    switch (save_expr) {
-                                        .query => |query| {
-                                            _ = query;
-                                        },
-                                        .value => |value| {
-                                            _ = value;
-                                        },
-                                    }
-                                }
+                                try self.validateSaveExpr(save_attr.bind_expr, new_variables.items);
                             },
                         }
                     },

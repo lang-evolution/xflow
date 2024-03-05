@@ -63,6 +63,17 @@ pub fn Optional(T: anytype) type {
     };
 }
 
+pub fn optToOpt(comptime T: type, opt: Optional(T)) ?T {
+    switch (opt) {
+        .some => |some| {
+            return some;
+        },
+        .none => {
+            return null;
+        },
+    }
+}
+
 pub fn Separated(comptime sep: V, comptime T: type) type {
     return struct {
         sep_items: []T = &.{},

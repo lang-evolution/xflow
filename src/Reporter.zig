@@ -147,27 +147,27 @@ pub fn preprocessorInvalidPropType(self: *Reporter, ty_name: []const u8, locatio
 
 pub fn preprocessorInvalidRulePropType(self: *Reporter, ty: Terminal(V.IDENTIFIER), property: Terminal(V.IDENTIFIER), valid_item_properties: []const []const u8) !void {
     const valid_types = try std.mem.join(self.allocator, ", ", valid_item_properties);
-    try self.reportAtLocation(try allocPrint(self.allocator, "invalid property '{s}' - type '{s}' has properties: {s}", .{property.term_value.?, ty.term_value.?, valid_types}), property.location);
+    try self.reportAtLocation(try allocPrint(self.allocator, "invalid property '{s}' - type '{s}' has properties: {s}", .{ property.term_value.?, ty.term_value.?, valid_types }), property.location);
     try self.reportAtLocation(try allocPrint(self.allocator, "type '{s}' was defined here", .{ty.term_value.?}), ty.location);
 }
 
 pub fn preprocessorInvalidQueryName(self: *Reporter, query_head: Terminal(V.IDENTIFIER), valid_rule_names: []const []const u8) !void {
     const valid_rule_names_combined = try std.mem.join(self.allocator, ", ", valid_rule_names);
-    try self.reportAtLocation(try allocPrint(self.allocator, "invalid rule head '{s}' - rule head name must be one of: {s}", .{query_head.term_value.?, valid_rule_names_combined}), query_head.location);
+    try self.reportAtLocation(try allocPrint(self.allocator, "invalid rule head '{s}' - rule head name must be one of: {s}", .{ query_head.term_value.?, valid_rule_names_combined }), query_head.location);
 }
 
 pub fn preprocessorNonExistantQueryProp(self: *Reporter, rule_head: Terminal(V.IDENTIFIER), query_head: Terminal(V.IDENTIFIER), valid_attribute_names: []const []const u8) !void {
     const valid_attribute_names_combined = try std.mem.join(self.allocator, ", ", valid_attribute_names);
-    try self.reportAtLocation(try allocPrint(self.allocator, "rule head '{s}' does not have attribute '{s}' - attribute must be one of: {s}", .{rule_head.term_value.?, query_head.term_value.?, valid_attribute_names_combined}), query_head.location);
+    try self.reportAtLocation(try allocPrint(self.allocator, "rule head '{s}' does not have attribute '{s}' - attribute must be one of: {s}", .{ rule_head.term_value.?, query_head.term_value.?, valid_attribute_names_combined }), query_head.location);
 }
 
 pub fn preprocessorWrongQueryPropType(self: *Reporter, wrong_type: []const u8, correct_type: []const u8, location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "value has type '{s}' but it should have type '{s}'", .{wrong_type, correct_type}), location);
+    try self.reportAtLocation(try allocPrint(self.allocator, "value has type '{s}' but it should have type '{s}'", .{ wrong_type, correct_type }), location);
 }
 
 pub fn preprocessorInvalidQueryPropType(self: *Reporter, rule_name: []const u8, inner_valid_ty: []const u8, valid_attribute_names: []const []const u8, location: Location) !void {
     const valid_attribute_names_combined = try std.mem.join(self.allocator, ", ", valid_attribute_names);
-    try self.reportAtLocation(try allocPrint(self.allocator, "type '{s}' does not have attribute '{s}' - attribute must be one of: {s}", .{rule_name, inner_valid_ty, valid_attribute_names_combined}), location);
+    try self.reportAtLocation(try allocPrint(self.allocator, "type '{s}' does not have attribute '{s}' - attribute must be one of: {s}", .{ rule_name, inner_valid_ty, valid_attribute_names_combined }), location);
 }
 
 pub fn preprocessorCannotDeleteString(self: *Reporter, location: Location) !void {
@@ -184,6 +184,11 @@ pub fn preprocessorCannotDeleteProperty(self: *Reporter, location: Location) !vo
 
 pub fn preprocessorDeleteInvalidType(self: *Reporter, actual_type: []const u8, location: Location) !void {
     try self.reportAtLocation(try allocPrint(self.allocator, "found type '{s}', expected type <HeadClause>.Query", .{actual_type}), location);
+}
+
+pub fn preprocessorInvalidBodyClause(self: *Reporter, var_name: Terminal(V.IDENTIFIER), valid_clause_names: []const []const u8) !void {
+    const valid_clause_names_combined = try std.mem.join(self.allocator, ", ", valid_clause_names);
+    try self.reportAtLocation(try allocPrint(self.allocator, "invalid body clause '{s}' - body clause must be one of: {s}", .{ var_name.term_value.?, valid_clause_names_combined }), var_name.location);
 }
 
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {

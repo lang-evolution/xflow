@@ -69,42 +69,47 @@ pub fn addFactsFromSaves(render_context: *RenderContext, var_context: usize, inp
     // try pretty.print(std.heap.page_allocator, save_expr, .{});
     for (save_expr.ptr.sep_items) |save| {
         switch (save) {
+            .ident => |ident| {
+                _ = ident;
+            },
             .query => |query| {
                 _ = query;
             },
-            .value => |value| {
-                // TODO handle 'as'
-                switch (value.value) {
-                    .non_quote_value => |non_quote_value| {
-                        const property = non_quote_value.property.sep_items;
-                        if (property.len == 1) {
-                            const rule = property[0];
+            .str => |value| {
+                _ = value;
+                _ = context_with_value;
+                // // TODO handle 'as'
+                // switch (value.value) {
+                //     .non_quote_value => |non_quote_value| {
+                //         const property = non_quote_value.property.sep_items;
+                //         if (property.len == 1) {
+                //             const rule = property[0];
 
-                            switch (non_quote_value.call_w_braces) {
-                                .some => |some| {
-                                    switch (some.call) {
-                                        .some => |inner_some| {
-                                            addFactsFromItems(render_context, rule, context_with_value, inner_some.*) catch |err| {
-                                                std.debug.print("addFactsFromItems failed: {}\n", .{err});
-                                            };
-                                        },
-                                        .none => {
-                                            // Error
-                                        },
-                                    }
-                                },
-                                .none => {
-                                    // Error
-                                },
-                            }
-                        } else {
-                            // Error
-                        }
-                    },
-                    .quote => {
-                        // Not implemented
-                    },
-                }
+                //             switch (non_quote_value.call_w_braces) {
+                //                 .some => |some| {
+                //                     switch (some.call) {
+                //                         .some => |inner_some| {
+                //                             addFactsFromItems(render_context, rule, context_with_value, inner_some.*) catch |err| {
+                //                                 std.debug.print("addFactsFromItems failed: {}\n", .{err});
+                //                             };
+                //                         },
+                //                         .none => {
+                //                             // Error
+                //                         },
+                //                     }
+                //                 },
+                //                 .none => {
+                //                     // Error
+                //                 },
+                //             }
+                //         } else {
+                //             // Error
+                //         }
+                //     },
+                //     .quote => {
+                //         // Not implemented
+                //     },
+                // }
             },
         }
     }
