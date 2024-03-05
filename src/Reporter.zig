@@ -145,10 +145,24 @@ pub fn preprocessorInvalidPropType(self: *Reporter, ty_name: []const u8, locatio
     try self.reportAtLocation(try allocPrint(self.allocator, "type '{s}' has no properties", .{ty_name}), location);
 }
 
+pub fn preprocessorInvalidQueryPropType(self: *Reporter, ty_name: []const u8, location: Location) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "query type '{s}' has no properties", .{ty_name}), location);
+}
+
 pub fn preprocessorInvalidRulePropType(self: *Reporter, ty: Terminal(V.IDENTIFIER), property: Terminal(V.IDENTIFIER), valid_item_properties: []const []const u8) !void {
     const valid_types = try std.mem.join(self.allocator, ", ", valid_item_properties);
     try self.reportAtLocation(try allocPrint(self.allocator, "invalid property '{s}' - type '{s}' has properties: {s}", .{property.term_value.?, ty.term_value.?, valid_types}), property.location);
     try self.reportAtLocation(try allocPrint(self.allocator, "type '{s}' was defined here", .{ty.term_value.?}), ty.location);
+}
+
+pub fn preprocessorInvalidQueryName(self: *Reporter, query_head: Terminal(V.IDENTIFIER), valid_rule_names: []const []const u8) !void {
+    const valid_rule_names_combined = try std.mem.join(self.allocator, ", ", valid_rule_names);
+    try self.reportAtLocation(try allocPrint(self.allocator, "invalid rule head '{s}' - rule head name must be one of: {s}", .{query_head.term_value.?, valid_rule_names_combined}), query_head.location);
+}
+
+pub fn preprocessorNonExistantQueryProp(self: *Reporter, rule_head: Terminal(V.IDENTIFIER), query_head: Terminal(V.IDENTIFIER), valid_attribute_names: []const []const u8) !void {
+    const valid_attribute_names_combined = try std.mem.join(self.allocator, ", ", valid_attribute_names);
+    try self.reportAtLocation(try allocPrint(self.allocator, "rule head '{s}' does not have attribute '{s}' - attribute must be one of: {s}", .{rule_head.term_value.?, query_head.term_value.?, valid_attribute_names_combined}), query_head.location);
 }
 
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {

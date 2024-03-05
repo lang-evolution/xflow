@@ -53,6 +53,12 @@ pub const HashedRule = struct {
 pub const Type = union(enum) {
     simple: expr.Property,
     builtin: []const u8,
+    query: QueryType,
+};
+
+pub const QueryType = struct {
+    rule_name: []const u8,
+    def_location: Location,
 };
 
 const Variable = struct {
@@ -228,6 +234,12 @@ fn validateDotProperty(self: *Preprocessor, base: Terminal(V.IDENTIFIER), proper
             }
             return error.PreprocessorInvalidPropType;
         },
+        .query => |query_type| {
+            if (self.reporter) |reporter| {
+                try reporter.preprocessorInvalidQueryPropType(query_type.rule_name, base.location);
+            }
+            return error.PreprocessorInvalidQueryPropType;
+        },
         .simple => |ty| {
             if (ty.sep_items.len == 2) {
                 const term_value = ty.sep_items[0].term_value.?;
@@ -334,11 +346,92 @@ fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Vari
     }
 }
 
-fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute), variables: []const Variable) ![]const Variable {
+fn terminalToValue(terminal: Terminal(V.IDENTIFIER)) expr.Value {
+    const sep_items: []const Terminal(V.IDENTIFIER) = &.{terminal};
+    const property: expr.Property = .{ .sep_items = @constCast(sep_items) };
+    return .{ .non_quote_value = .{ .property = property, .call_w_braces = .none } };
+}
 
+fn stringHashMapToArrayList(allocator: std.mem.Allocator, hash_map: std.StringHashMap(void)) !std.ArrayList([]const u8) {
+    var array_list = std.ArrayList([]const u8).init(allocator);
+    var iter = hash_map.keyIterator();
+    while (iter.next()) |item| {
+        try array_list.append(item.*);
+    }
+    return array_list;
+}
+
+fn validateQuery(self: *Preprocessor, query: expr.Query, variables: []const Variable) !QueryType {
+    var valid_head_clause: ?[]const u8 = null;
+    var valid_rule_head_names = std.ArrayList([]const u8).init(self.allocator);
+    for (self.rules.items) |inner_rule| {
+        const rule_head_name = inner_rule.head.name.term_value.?;
+        if (std.mem.eql(u8, rule_head_name, query.head_clause_name.term_value.?)) {
+            valid_head_clause = rule_head_name;
+        }
+        try valid_rule_head_names.append(rule_head_name);
+    }
+
+    if (valid_head_clause) |inner_valid_head_clause| {
+        switch (query.bind_vals) {
+            .some => |bind_val| {
+                for (bind_val.query_vals.sep_items) |query_val| {
+                    const field_name = query_val.name;
+                    var field_ty: ?Type = null;
+
+                    switch (query_val.op_value) {
+                        .some => |op_value| {
+                            field_ty = try self.validateValue(op_value.value, variables);
+                        },
+                        .none => {
+                            field_ty = try self.validateValue(terminalToValue(field_name), variables);
+                        },
+                    }
+
+                    var attribute_ty: ?Terminal(V.IDENTIFIER) = null;
+                    var valid_attributes = std.StringHashMap(void).init(self.allocator);
+                    for (self.check_body_fields.items) |check_body_field| {
+                        if (std.mem.eql(u8, check_body_field.rule.term_value.?, inner_valid_head_clause)) {
+                            
+                            try valid_attributes.put(check_body_field.field.term_value.?, {});
+                            
+                            if (std.mem.eql(u8, check_body_field.field.term_value.?, field_name.term_value.?)) {
+                                attribute_ty = check_body_field.ty;
+                            }
+                        }
+                    }
+
+                    if (attribute_ty) |inner_attribute_ty| {
+                        _ = inner_attribute_ty;
+                    } else {
+                        if (self.reporter) |reporter| {
+                            try reporter.preprocessorNonExistantQueryProp(query.head_clause_name, field_name, (try stringHashMapToArrayList(self.allocator, valid_attributes)).items);
+                        }
+                        return error.PreprocessorNonExistantQueryProp;
+                    }
+
+                    // TODO ensure field type matches attribute of rule
+                }
+            },
+            .none => {},
+        }
+
+        return .{
+            .rule_name = inner_valid_head_clause,
+            .def_location = query.head_clause_name.location,
+        };
+    } else {
+        if (self.reporter) |reporter| {
+            try reporter.preprocessorInvalidQueryName(query.head_clause_name, valid_rule_head_names.items);
+        }
+        return error.PreprocessorInvalidQueryName;
+    }
+}
+
+fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute), variables: []const Variable) ![]const Variable {
     var new_variables = std.ArrayList(Variable).init(self.allocator);
     try new_variables.appendSlice(variables);
-    
+
     switch (attributes) {
         .some => |inner_attributes| {
             for (inner_attributes) |attribute| {
@@ -357,6 +450,13 @@ fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute
                                         .ty = ty,
                                     });
                                 }
+                            },
+                            .for_attr => |for_attribute| {
+                                const query_type = try self.validateQuery(for_attribute.bind_expr.query_expr, variables);
+                                try new_variables.append(.{
+                                    .name = for_attribute.bind_expr.loop_var,
+                                    .ty = .{ .query = query_type },
+                                });
                             },
                             else => {},
                         }
