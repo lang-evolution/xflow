@@ -380,7 +380,7 @@ fn calcValueLocation(value: expr.Value) Location {
 }
 
 pub fn typeToString(allocator: std.mem.Allocator, ty: Type) ![]const u8 {
-    switch(ty) {
+    switch (ty) {
         .builtin => |builtin| {
             return builtin;
         },
@@ -418,20 +418,8 @@ fn validateQuery(self: *Preprocessor, query: expr.Query, variables: []const Vari
                     var field_ty: ?Type = null;
                     var field_ty_location: ?Location = null;
 
-                    switch (query_val.op_value) {
-                        .some => |op_value| {
-                            field_ty = try self.validateValue(op_value.value, variables);
-                            field_ty_location = calcValueLocation(op_value.value);
-                        },
-                        .none => {
-                            field_ty = try self.validateValue(try terminalToValue(self.allocator, field_name), variables);
-                            field_ty_location = field_name.location;
-                        },
-                    }
-
                     var actual_attribute_type: ?[]const u8 = null;
 
-                    var attribute_type_matches = false;
                     var valid_attributes = std.StringHashMap(void).init(self.allocator);
                     for (self.check_body_fields.items) |check_body_field| {
                         if (std.mem.eql(u8, check_body_field.rule.term_value.?, inner_valid_head_clause)) {
@@ -439,31 +427,51 @@ fn validateQuery(self: *Preprocessor, query: expr.Query, variables: []const Vari
 
                             if (std.mem.eql(u8, check_body_field.field.term_value.?, field_name.term_value.?)) {
                                 actual_attribute_type = check_body_field.ty.term_value.?;
-
-                                switch (field_ty.?) {
-                                    .simple => |simple| {
-                                        if (simple.sep_items.len == 1 and
-                                            std.mem.eql(u8, check_body_field.ty.term_value.?, simple.sep_items[0].term_value.?))
-                                        {
-                                            attribute_type_matches = true;
-                                        }
-                                    },
-                                    .builtin => |builtin| {
-                                        if (std.mem.eql(u8, check_body_field.ty.term_value.?, builtin)) {
-                                            attribute_type_matches = true;
-                                        }
-                                    },
-                                    else => {},
-                                }
                             }
                         }
                     }
 
                     if (actual_attribute_type) |inner_actual_attribute_type| {
-                        if (self.reporter) |reporter| {
-                            try reporter.preprocessorWrongQueryPropType(try typeToString(self.allocator, field_ty.?), inner_actual_attribute_type, field_ty_location.?);
+                        switch (query_val.op_value) {
+                            .some => |op_value| {
+                                field_ty = try self.validateValue(op_value.value, variables);
+                                field_ty_location = calcValueLocation(op_value.value);
+                            },
+                            .none => {
+                                field_ty = try self.validateValue(try terminalToValue(self.allocator, field_name), variables);
+                                field_ty_location = field_name.location;
+                            },
                         }
-                        return error.PreprocessorWrongQueryPropType;
+
+                        var attribute_type_matches = false;
+                        for (self.check_body_fields.items) |check_body_field| {
+                            if (std.mem.eql(u8, check_body_field.rule.term_value.?, inner_valid_head_clause)) {
+                                if (std.mem.eql(u8, check_body_field.field.term_value.?, field_name.term_value.?)) {
+                                    switch (field_ty.?) {
+                                        .simple => |simple| {
+                                            if (simple.sep_items.len == 1 and
+                                                std.mem.eql(u8, check_body_field.ty.term_value.?, simple.sep_items[0].term_value.?))
+                                            {
+                                                attribute_type_matches = true;
+                                            }
+                                        },
+                                        .builtin => |builtin| {
+                                            if (std.mem.eql(u8, check_body_field.ty.term_value.?, builtin)) {
+                                                attribute_type_matches = true;
+                                            }
+                                        },
+                                        else => {},
+                                    }
+                                }
+                            }
+                        }
+
+                        if (!attribute_type_matches) {
+                            if (self.reporter) |reporter| {
+                                try reporter.preprocessorWrongQueryPropType(try typeToString(self.allocator, field_ty.?), inner_actual_attribute_type, field_ty_location.?);
+                            }
+                            return error.PreprocessorWrongQueryPropType;
+                        }
                     } else {
                         if (self.reporter) |reporter| {
                             try reporter.preprocessorNonExistantQueryProp(query.head_clause_name, field_name, (try stringHashMapToArrayList(self.allocator, valid_attributes)).items);
