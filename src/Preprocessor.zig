@@ -50,6 +50,16 @@ pub const HashedRule = struct {
     body_clause_hashes: []Hash,
 };
 
+pub const Type = union(enum) {
+    simple: expr.Property,
+    builtin: []const u8,
+};
+
+const Variable = struct {
+    name: Terminal(V.IDENTIFIER),
+    ty: Type,
+};
+
 pub fn hash(src: []const u8) Hash {
     const key = [_]u8{0} ** 16;
     var sip_hash = std.hash.SipHash64(4, 8).init(&key);
@@ -207,47 +217,52 @@ fn validateType(self: *Preprocessor, ty: expr.Property) !void {
     }
 }
 
-const Variable = struct {
-    name: Terminal(V.IDENTIFIER),
-    ty: expr.Property,
-};
-
-fn validateDotProperty(self: *Preprocessor, base: Terminal(V.IDENTIFIER), property: Terminal(V.IDENTIFIER), ty: expr.Property) !void {
+fn validateDotProperty(self: *Preprocessor, base: Terminal(V.IDENTIFIER), property: Terminal(V.IDENTIFIER), outer_ty: Type) !void {
     // Another validation already checks that types with length 2 have the "Item" property
     // if (ty.sep_items.len == 2 and std.mem.eql(u8, ty.sep_items[1].term_value.?, "Item")) {
 
-    if (ty.sep_items.len == 2) {
-        const term_value = ty.sep_items[0].term_value.?;
-        var found_valid_property = false;
-        var valid_properties = std.ArrayList([]const u8).init(self.allocator);
-
-        for (self.rules.items) |inner_rule| {
-            const rule_name = inner_rule.head.name.term_value.?;
-            if (std.mem.eql(u8, term_value, rule_name)) {
-                for (inner_rule.head.attributes.sep_items) |attribute| {
-                    if (std.mem.eql(u8, attribute.term_value.?, property.term_value.?)) {
-                        found_valid_property = true;
-                    }
-                    try valid_properties.append(attribute.term_value.?);
-                }
-            }
-        }
-
-        if (!found_valid_property) {
+    switch (outer_ty) {
+        .builtin => |ty_name| {
             if (self.reporter) |reporter| {
-                try reporter.preprocessorInvalidRulePropType(ty.sep_items[0], property, valid_properties.items);
+                try reporter.preprocessorInvalidPropType(ty_name, base.location);
             }
-            return error.PreprocessorInvalidRulePropType;
-        }
-    } else {
-        if (self.reporter) |reporter| {
-            try reporter.preprocessorInvalidPropType(ty.sep_items[0], base.location);
-        }
-        return error.PreprocessorInvalidPropType;
+            return error.PreprocessorInvalidPropType;
+        },
+        .simple => |ty| {
+            if (ty.sep_items.len == 2) {
+                const term_value = ty.sep_items[0].term_value.?;
+                var found_valid_property = false;
+                var valid_properties = std.ArrayList([]const u8).init(self.allocator);
+
+                for (self.rules.items) |inner_rule| {
+                    const rule_name = inner_rule.head.name.term_value.?;
+                    if (std.mem.eql(u8, term_value, rule_name)) {
+                        for (inner_rule.head.attributes.sep_items) |attribute| {
+                            if (std.mem.eql(u8, attribute.term_value.?, property.term_value.?)) {
+                                found_valid_property = true;
+                            }
+                            try valid_properties.append(attribute.term_value.?);
+                        }
+                    }
+                }
+
+                if (!found_valid_property) {
+                    if (self.reporter) |reporter| {
+                        try reporter.preprocessorInvalidRulePropType(ty.sep_items[0], property, valid_properties.items);
+                    }
+                    return error.PreprocessorInvalidRulePropType;
+                }
+            } else {
+                if (self.reporter) |reporter| {
+                    try reporter.preprocessorInvalidPropType(ty.sep_items[0].term_value.?, base.location);
+                }
+                return error.PreprocessorInvalidPropType;
+            }
+        },
     }
 }
 
-fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Variable) !void {
+fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Variable) !?Type {
     switch (value) {
         .quote => {},
         .non_quote_value => |non_quote_value| {
@@ -282,11 +297,13 @@ fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Vari
                     try reporter.preprocessorUnsupportedFunction(Location.range(items[0].location, items[items.len - 1].location));
                 }
                 return error.PreprocessorUnsupportedFunction;
+            } else if (is_function) {
+                return .{ .builtin = "Id" };
             } else {
                 if (items.len == 1 or items.len == 2) {
                     const item = items[0];
 
-                    var found_variable_ty: ?expr.Property = null;
+                    var found_variable_ty: ?Type = null;
                     for (variables) |variable| {
                         if (std.mem.eql(u8, variable.name.term_value.?, item.term_value.?)) {
                             found_variable_ty = variable.ty;
@@ -297,6 +314,7 @@ fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Vari
                         if (items.len == 2) {
                             try self.validateDotProperty(items[0], items[1], inner_found_variable_ty);
                         }
+                        return inner_found_variable_ty;
                     } else {
                         if (self.reporter) |reporter| {
                             try reporter.preprocessorUndeclaredSingleVar(item.location);
@@ -312,18 +330,26 @@ fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Vari
             }
         },
     }
+
+    return null;
 }
 
 fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute), variables: []const Variable) !void {
-    switch(attributes) {
+    switch (attributes) {
         .some => |inner_attributes| {
             for (inner_attributes) |attribute| {
-                switch(attribute) {
+                switch (attribute) {
                     .basic => {},
                     .keyword => |keyword_attribute| {
-                        switch(keyword_attribute) {
+                        switch (keyword_attribute) {
                             .bind_attr => |bind_attribute| {
-                                try self.validateValue(bind_attribute.bind_expr, variables);
+                                _ = try self.validateValue(bind_attribute.bind_expr, variables);
+                            },
+                            .init_attr => |init_attribute| {
+                                for (init_attribute.bind_expr.sep_items) |init_as| {
+                                    const ty = try self.validateValue(init_as.value, variables);
+                                    _ = ty;
+                                }
                             },
                             else => {},
                         }
@@ -355,7 +381,7 @@ fn validateHtml(self: *Preprocessor, inner_html: html.HTML, variables: []const V
             }
         },
         .embedded_value => |embedded_value| {
-            try self.validateValue(embedded_value.value, variables);
+            _ = try self.validateValue(embedded_value.value, variables);
         },
         .quoted_text => {},
         .immediate_ref => |immediate_ref| {
@@ -383,14 +409,6 @@ fn validateTemplates(self: *Preprocessor) !void {
 
         var variables = std.ArrayList(Variable).init(self.allocator);
 
-        const session_sep_items: []const Terminal(V.IDENTIFIER) = &.{
-            .{
-                .variant = V.IDENTIFIER,
-                .term_value = "Session",
-                .location = Location.zero,
-            },
-        };
-
         try variables.append(.{
             .name = .{
                 .variant = V.IDENTIFIER,
@@ -398,7 +416,7 @@ fn validateTemplates(self: *Preprocessor) !void {
                 .location = Location.zero,
             },
             .ty = .{
-                .sep_items = @constCast(session_sep_items),
+                .builtin = "Session",
             },
         });
 
@@ -416,7 +434,7 @@ fn validateTemplates(self: *Preprocessor) !void {
 
                     try self.validateType(arg.ty);
 
-                    try variables.append(.{ .name = arg.name, .ty = arg.ty });
+                    try variables.append(.{ .name = arg.name, .ty = .{ .simple = arg.ty } });
                 }
             },
             .none => {},

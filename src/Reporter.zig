@@ -141,8 +141,8 @@ pub fn preprocessorMaxOneProperty(self: *Reporter, location: Location) !void {
     try self.reportAtLocation(try allocPrint(self.allocator, "variables with more than one property are not supported", .{}), location);
 }
 
-pub fn preprocessorInvalidPropType(self: *Reporter, ty: Terminal(V.IDENTIFIER), location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "type '{s}' has no properties", .{ty.term_value.?}), location);
+pub fn preprocessorInvalidPropType(self: *Reporter, ty_name: []const u8, location: Location) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "type '{s}' has no properties", .{ty_name}), location);
 }
 
 pub fn preprocessorInvalidRulePropType(self: *Reporter, ty: Terminal(V.IDENTIFIER), property: Terminal(V.IDENTIFIER), valid_item_properties: []const []const u8) !void {
