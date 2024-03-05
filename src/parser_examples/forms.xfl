@@ -14,9 +14,12 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 
 ```Post(children: HTML, post: AllPosts.Item)
 <div>
+    <div .init=['asdf' as something]>
+        <div>[something]</div>
+    </div>
     <div>[children]</div>
     <div>[post.name]</div>
-    <div .bind=[post.body]>[post.body]</div>
+    <div .bind=[post.body]></div>
     <div>
         "Comments:"
         <div .for=[comment in AllComments{ post_id: post.id }]>

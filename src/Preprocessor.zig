@@ -262,9 +262,11 @@ fn validateDotProperty(self: *Preprocessor, base: Terminal(V.IDENTIFIER), proper
     }
 }
 
-fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Variable) !?Type {
+fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Variable) !Type {
     switch (value) {
-        .quote => {},
+        .quote => {
+            return .{ .builtin = "String" };
+        },
         .non_quote_value => |non_quote_value| {
 
             // only support the builtin gen_id() function for now
@@ -330,11 +332,13 @@ fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Vari
             }
         },
     }
-
-    return null;
 }
 
-fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute), variables: []const Variable) !void {
+fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute), variables: []const Variable) ![]const Variable {
+
+    var new_variables = std.ArrayList(Variable).init(self.allocator);
+    try new_variables.appendSlice(variables);
+    
     switch (attributes) {
         .some => |inner_attributes| {
             for (inner_attributes) |attribute| {
@@ -348,7 +352,10 @@ fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute
                             .init_attr => |init_attribute| {
                                 for (init_attribute.bind_expr.sep_items) |init_as| {
                                     const ty = try self.validateValue(init_as.value, variables);
-                                    _ = ty;
+                                    try new_variables.append(.{
+                                        .name = init_as.var_name,
+                                        .ty = ty,
+                                    });
                                 }
                             },
                             else => {},
@@ -359,6 +366,8 @@ fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute
         },
         .none => {},
     }
+
+    return new_variables.items;
 }
 
 fn validateRef(self: *Preprocessor, ref: Terminal(V.TEMPLATE_REF), args: Optional(html.RefArgs), variables: []const Variable, delayed: bool) !void {
@@ -372,12 +381,12 @@ fn validateRef(self: *Preprocessor, ref: Terminal(V.TEMPLATE_REF), args: Optiona
 fn validateHtml(self: *Preprocessor, inner_html: html.HTML, variables: []const Variable) !void {
     switch (inner_html) {
         .immediate_el => |immediate_el| {
-            try self.validateAttributes(immediate_el.attributes, variables);
+            _ = try self.validateAttributes(immediate_el.attributes, variables);
         },
         .delayed_el => |delayed_el| {
-            try self.validateAttributes(delayed_el.attributes, variables);
+            const updated_variables = try self.validateAttributes(delayed_el.attributes, variables);
             for (delayed_el.children) |child| {
-                try self.validateHtml(child.*, variables);
+                try self.validateHtml(child.*, updated_variables);
             }
         },
         .embedded_value => |embedded_value| {
