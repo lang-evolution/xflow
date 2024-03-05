@@ -223,7 +223,7 @@ fn validateType(self: *Preprocessor, ty: expr.Property) !void {
     }
 }
 
-fn validateDotProperty(self: *Preprocessor, base: Terminal(V.IDENTIFIER), property: Terminal(V.IDENTIFIER), outer_ty: Type) !void {
+fn validateDotProperty(self: *Preprocessor, base: Terminal(V.IDENTIFIER), property: Terminal(V.IDENTIFIER), outer_ty: Type) !Type {
     // Another validation already checks that types with length 2 have the "Item" property
     // if (ty.sep_items.len == 2 and std.mem.eql(u8, ty.sep_items[1].term_value.?, "Item")) {
 
@@ -243,27 +243,24 @@ fn validateDotProperty(self: *Preprocessor, base: Terminal(V.IDENTIFIER), proper
         .simple => |ty| {
             if (ty.sep_items.len == 2) {
                 const term_value = ty.sep_items[0].term_value.?;
-                var found_valid_property = false;
-                var valid_properties = std.ArrayList([]const u8).init(self.allocator);
+                var valid_properties = std.StringHashMap(void).init(self.allocator);
 
-                for (self.rules.items) |inner_rule| {
-                    const rule_name = inner_rule.head.name.term_value.?;
+                for (self.check_body_fields.items) |check_body_field| {
+                    const rule_name = check_body_field.rule.term_value.?;
+
                     if (std.mem.eql(u8, term_value, rule_name)) {
-                        for (inner_rule.head.attributes.sep_items) |attribute| {
-                            if (std.mem.eql(u8, attribute.term_value.?, property.term_value.?)) {
-                                found_valid_property = true;
-                            }
-                            try valid_properties.append(attribute.term_value.?);
+                        if (std.mem.eql(u8, check_body_field.field.term_value.?, property.term_value.?)) {
+                            const sep_items = try self.allocator.dupe(Terminal(V.IDENTIFIER), &.{check_body_field.ty});
+                            return .{ .simple = .{ .sep_items = @constCast(sep_items) } };
                         }
+                        try valid_properties.put(check_body_field.field.term_value.?, {});
                     }
                 }
 
-                if (!found_valid_property) {
-                    if (self.reporter) |reporter| {
-                        try reporter.preprocessorInvalidRulePropType(ty.sep_items[0], property, valid_properties.items);
-                    }
-                    return error.PreprocessorInvalidRulePropType;
+                if (self.reporter) |reporter| {
+                    try reporter.preprocessorInvalidRulePropType(ty.sep_items[0], property, (try stringHashMapToArrayList(self.allocator, valid_properties)).items);
                 }
+                return error.PreprocessorInvalidRulePropType;
             } else {
                 if (self.reporter) |reporter| {
                     try reporter.preprocessorInvalidPropType(ty.sep_items[0].term_value.?, base.location);
@@ -326,7 +323,7 @@ fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Vari
 
                     if (found_variable_ty) |inner_found_variable_ty| {
                         if (items.len == 2) {
-                            try self.validateDotProperty(items[0], items[1], inner_found_variable_ty);
+                            return try self.validateDotProperty(items[0], items[1], inner_found_variable_ty);
                         }
                         return inner_found_variable_ty;
                     } else {
@@ -346,8 +343,8 @@ fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Vari
     }
 }
 
-fn terminalToValue(terminal: Terminal(V.IDENTIFIER)) expr.Value {
-    const sep_items: []const Terminal(V.IDENTIFIER) = &.{terminal};
+fn terminalToValue(allocator: std.mem.Allocator, terminal: Terminal(V.IDENTIFIER)) !expr.Value {
+    const sep_items: []const Terminal(V.IDENTIFIER) = try allocator.dupe(Terminal(V.IDENTIFIER), &.{terminal});
     const property: expr.Property = .{ .sep_items = @constCast(sep_items) };
     return .{ .non_quote_value = .{ .property = property, .call_w_braces = .none } };
 }
@@ -359,6 +356,47 @@ fn stringHashMapToArrayList(allocator: std.mem.Allocator, hash_map: std.StringHa
         try array_list.append(item.*);
     }
     return array_list;
+}
+
+fn calcValueLocation(value: expr.Value) Location {
+    switch (value) {
+        .quote => |quote| {
+            return quote.location;
+        },
+        .non_quote_value => |non_quote_value| {
+            const start = non_quote_value.property.sep_items[0].location;
+            var end = non_quote_value.property.sep_items[non_quote_value.property.sep_items.len - 1].location;
+
+            switch (non_quote_value.call_w_braces) {
+                .some => |call_w_braces| {
+                    end = call_w_braces._1.location;
+                },
+                .none => {},
+            }
+
+            return Location.range(start, end);
+        },
+    }
+}
+
+pub fn typeToString(allocator: std.mem.Allocator, ty: Type) ![]const u8 {
+    switch(ty) {
+        .builtin => |builtin| {
+            return builtin;
+        },
+        .simple => |simple| {
+            if (simple.sep_items.len == 1) {
+                return simple.sep_items[0].term_value.?;
+            } else if (simple.sep_items.len == 1) {
+                return try std.mem.concat(allocator, u8, &.{ simple.sep_items[0].term_value.?, ".", simple.sep_items[1].term_value.? });
+            }
+        },
+        .query => |query| {
+            return try std.mem.concat(allocator, u8, &.{ query.rule_name, ".Query" });
+        },
+    }
+
+    unreachable;
 }
 
 fn validateQuery(self: *Preprocessor, query: expr.Query, variables: []const Variable) !QueryType {
@@ -378,31 +416,54 @@ fn validateQuery(self: *Preprocessor, query: expr.Query, variables: []const Vari
                 for (bind_val.query_vals.sep_items) |query_val| {
                     const field_name = query_val.name;
                     var field_ty: ?Type = null;
+                    var field_ty_location: ?Location = null;
 
                     switch (query_val.op_value) {
                         .some => |op_value| {
                             field_ty = try self.validateValue(op_value.value, variables);
+                            field_ty_location = calcValueLocation(op_value.value);
                         },
                         .none => {
-                            field_ty = try self.validateValue(terminalToValue(field_name), variables);
+                            field_ty = try self.validateValue(try terminalToValue(self.allocator, field_name), variables);
+                            field_ty_location = field_name.location;
                         },
                     }
 
-                    var attribute_ty: ?Terminal(V.IDENTIFIER) = null;
+                    var actual_attribute_type: ?[]const u8 = null;
+
+                    var attribute_type_matches = false;
                     var valid_attributes = std.StringHashMap(void).init(self.allocator);
                     for (self.check_body_fields.items) |check_body_field| {
                         if (std.mem.eql(u8, check_body_field.rule.term_value.?, inner_valid_head_clause)) {
-                            
                             try valid_attributes.put(check_body_field.field.term_value.?, {});
-                            
+
                             if (std.mem.eql(u8, check_body_field.field.term_value.?, field_name.term_value.?)) {
-                                attribute_ty = check_body_field.ty;
+                                actual_attribute_type = check_body_field.ty.term_value.?;
+
+                                switch (field_ty.?) {
+                                    .simple => |simple| {
+                                        if (simple.sep_items.len == 1 and
+                                            std.mem.eql(u8, check_body_field.ty.term_value.?, simple.sep_items[0].term_value.?))
+                                        {
+                                            attribute_type_matches = true;
+                                        }
+                                    },
+                                    .builtin => |builtin| {
+                                        if (std.mem.eql(u8, check_body_field.ty.term_value.?, builtin)) {
+                                            attribute_type_matches = true;
+                                        }
+                                    },
+                                    else => {},
+                                }
                             }
                         }
                     }
 
-                    if (attribute_ty) |inner_attribute_ty| {
-                        _ = inner_attribute_ty;
+                    if (actual_attribute_type) |inner_actual_attribute_type| {
+                        if (self.reporter) |reporter| {
+                            try reporter.preprocessorWrongQueryPropType(try typeToString(self.allocator, field_ty.?), inner_actual_attribute_type, field_ty_location.?);
+                        }
+                        return error.PreprocessorWrongQueryPropType;
                     } else {
                         if (self.reporter) |reporter| {
                             try reporter.preprocessorNonExistantQueryProp(query.head_clause_name, field_name, (try stringHashMapToArrayList(self.allocator, valid_attributes)).items);

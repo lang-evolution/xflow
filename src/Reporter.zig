@@ -165,6 +165,10 @@ pub fn preprocessorNonExistantQueryProp(self: *Reporter, rule_head: Terminal(V.I
     try self.reportAtLocation(try allocPrint(self.allocator, "rule head '{s}' does not have attribute '{s}' - attribute must be one of: {s}", .{rule_head.term_value.?, query_head.term_value.?, valid_attribute_names_combined}), query_head.location);
 }
 
+pub fn preprocessorWrongQueryPropType(self: *Reporter, wrong_type: []const u8, correct_type: []const u8, location: Location) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "value has type '{s}' but it should have type '{s}'", .{wrong_type, correct_type}), location);
+}
+
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;
