@@ -68,7 +68,7 @@ pub const InitExpr = Separated(V.COMMA, InitAs);
 pub const SaveStruct = struct {
     name: Terminal(V.IDENTIFIER),
     _0: Terminal(V.LEFT_BRACE),
-    call: *const Values,
+    params: *const Values,
     _1: Terminal(V.RIGHT_BRACE),
 };
 

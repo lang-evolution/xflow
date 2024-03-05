@@ -577,29 +577,77 @@ fn validateDeleteExpr(self: *Preprocessor, delete_expr: expr.DeleteExpr, variabl
     }
 }
 
-fn validateSaveAsVarName(self: *Preprocessor, var_name: Terminal(V.IDENTIFIER)) !void {
-    var found_body_clause = false;
+fn validateBodyClause(self: *Preprocessor, var_name: Terminal(V.IDENTIFIER)) !CheckBodyField {
+    var found_body_clause_ty: ?CheckBodyField = null;
     var valid_body_clauses = std.StringHashMap(void).init(self.allocator);
     for (self.check_body_fields.items) |check_body_field| {
         if (std.mem.eql(u8, var_name.term_value.?, check_body_field.clause_name.term_value.?)) {
-            found_body_clause = true;
+            found_body_clause_ty = check_body_field;
         }
         try valid_body_clauses.put(check_body_field.clause_name.term_value.?, {});
     }
-    if (!found_body_clause) {
+    if (found_body_clause_ty) |ty| {
+        return ty;
+    } else {
         if (self.reporter) |reporter| {
             try reporter.preprocessorInvalidBodyClause(var_name, try stringHashMapToSlice(self.allocator, valid_body_clauses));
         }
         return error.PreprocessorInvalidBodyClause;
     }
 }
+fn validateSaveStruct(self: *Preprocessor, save_struct_expr: expr.SaveStruct, variables: []const Variable) !void {
+    const check_body_field = try self.validateBodyClause(save_struct_expr.name);
+
+    if (check_body_field.attribute_len != save_struct_expr.params.sep_items.len) {
+        if (self.reporter) |reporter| {
+            try reporter.preprocessorClauseLenMismatch(save_struct_expr.name, check_body_field.attribute_len, save_struct_expr.params.sep_items.len);
+        }
+        return error.PreprocessorInvalidBodyClause;
+    } else {
+        for (save_struct_expr.params.sep_items, 0..) |value, value_index| {
+            var type_is_valid = false;
+            var actual_type_str: ?[]const u8 = null;
+
+            const ty = try self.validateValue(value, variables);
+            const ty_to_str = try typeToString(self.allocator, ty);
+
+            for (self.check_body_fields.items) |inner_check_body_field| {
+                if (std.mem.eql(u8, save_struct_expr.name.term_value.?, inner_check_body_field.clause_name.term_value.?) and
+                    value_index == inner_check_body_field.index)
+                {
+                    const other_ty = .{ .builtin = inner_check_body_field.ty.term_value.? };
+                    const other_ty_to_str = try typeToString(self.allocator, other_ty);
+                    actual_type_str = other_ty_to_str;
+
+                    if (std.mem.eql(u8, ty_to_str, other_ty_to_str)) {
+                        type_is_valid = true;
+                    }
+                }
+            }
+
+            if (!type_is_valid) {
+                if (self.reporter) |reporter| {
+                    try reporter.preprocessorWrongQueryPropType(ty_to_str, actual_type_str.?, calcValueLocation(value));
+                }
+                return error.PreprocessorWrongQueryPropType;
+            }
+        }
+    }
+}
 
 fn validateSaveExpr(self: *Preprocessor, save_expr: expr.SaveExpr, variables: []const Variable) !void {
+    var updated_variables = std.ArrayList(Variable).init(self.allocator);
+    try updated_variables.appendSlice(variables);
+    try updated_variables.append(.{
+        .name = .{ .term_value = "_value" },
+        .ty = .{ .builtin = "String" },
+    });
+
     for (save_expr.ptr.sep_items) |inner_save_expr| {
         switch (inner_save_expr) {
             .ident => |ident| {
                 var matching_ty: ?Type = null;
-                for (variables) |variable| {
+                for (updated_variables.items) |variable| {
                     if (std.mem.eql(u8, ident.ident.term_value.?, variable.name.term_value.?)) {
                         matching_ty = variable.ty;
                     }
@@ -624,14 +672,14 @@ fn validateSaveExpr(self: *Preprocessor, save_expr: expr.SaveExpr, variables: []
                     return error.PreprocessorUndeclaredSingleVar;
                 }
 
-                try self.validateSaveAsVarName(ident.var_name);
+                _ = try self.validateBodyClause(ident.var_name);
             },
             .query => |query| {
-                _ = try self.validateQuery(query.query, variables);
-                try self.validateSaveAsVarName(query.var_name);
+                _ = try self.validateQuery(query.query, updated_variables.items);
+                _ = try self.validateBodyClause(query.var_name);
             },
             .str => |str| {
-                _ = str;
+                try self.validateSaveStruct(str, updated_variables.items);
             },
         }
     }

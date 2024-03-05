@@ -191,6 +191,10 @@ pub fn preprocessorInvalidBodyClause(self: *Reporter, var_name: Terminal(V.IDENT
     try self.reportAtLocation(try allocPrint(self.allocator, "invalid body clause '{s}' - body clause must be one of: {s}", .{ var_name.term_value.?, valid_clause_names_combined }), var_name.location);
 }
 
+pub fn preprocessorClauseLenMismatch(self: *Reporter, clause: Terminal(V.IDENTIFIER), expected_len: usize, actual_len: usize) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "clause '{s}' needs {} params, but was given {}", .{ clause.term_value.?, expected_len, actual_len }), clause.location);
+}
+
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;
