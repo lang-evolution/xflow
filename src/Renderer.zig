@@ -164,7 +164,10 @@ fn pushValue(self: *Renderer, render_context: *RenderContext, parent_id: u32, va
     }
 }
 
-fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *RenderContext, parent_id: u32, var_context: usize) !void {
+fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *RenderContext, parent_id: u32, old_var_context: usize) !void {
+
+    var var_context = old_var_context;
+    
     switch (inner_html) {
         .immediate_el => |immediate_el| {
             const element_name = immediate_el.name.term_value.?;
@@ -189,6 +192,16 @@ fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *RenderCon
                                 },
                                 .for_attr => |inner_for_attribute| {
                                     for_attribute = inner_for_attribute.bind_expr;
+                                },
+                                .init_attr => |init_attribute| {
+                                    for (init_attribute.bind_expr.sep_items) |init_as| {
+                                        const value = try Eval.evaluateValue(render_context, var_context, init_as.value);
+                                        const new_var = .{
+                                            .name = init_as.var_name.term_value.?,
+                                            .value = value,
+                                        };
+                                        var_context = render_context.addVariablesToContext(&.{new_var}, var_context);
+                                    }
                                 },
                                 else => {},
                             }
