@@ -54,9 +54,8 @@ pub const DeriveResult = union(enum) {
     failure: LOC(DeriveFailure),
 };
 
-pub fn addFact(self: *Derive, fact: Term) void {
-    self.facts[self.facts_used] = fact;
-    self.facts_used += 1;
+pub fn addFact(self: *Derive, fact: Term) !void {
+    try self.facts.append(fact);
 }
 
 pub fn fieldValueType(value: BuiltinValue) []const u8 {

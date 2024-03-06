@@ -250,7 +250,7 @@ pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) !Rendere
 
     return .{
         .xflow_file = xflow_file,
-        .render_payload = try payload.initPayload(RenderPayload),
+        .render_payload = try payload.initPayload(allocator, RenderPayload),
         .payload_buffer = payload_buffer,
     };
 }

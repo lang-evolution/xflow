@@ -98,7 +98,7 @@ const ContextManager = struct {
 fn onOpenWebSocket(context: ?*Context, handle: WebSockets.WsHandle) void {
     if (context) |inner_context| {
         const render_result = GlobalContextManager.renderer.render("Home", inner_context) catch |err| {
-            std.log.warn("Render Error: ", .{err});
+            std.log.warn("Render Error: {}", .{err});
             return;
         };
         WebSocketHandler.write(handle, render_result, false) catch {};
@@ -156,7 +156,7 @@ pub fn serve(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, preproc
     });
     listener.listen() catch |err| {
         std.debug.print("Server error: {}", .{err});
-        std.os.exit(1);
+        // std.os.exit(1);
     };
     std.log.info("Listening on 0.0.0.0:{}", .{port});
 

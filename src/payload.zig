@@ -2,9 +2,13 @@ const std = @import("std");
 const testing = std.testing;
 const Type = std.builtin.Type;
 
-pub fn initPayload(comptime T: type) !T {
-    // _ = payload;
-    return error.Couldnotinit;
+pub fn initPayload(allocator: std.mem.Allocator, comptime T: type) !T {
+    var payload: T = undefined;
+    const fields = @typeInfo(T).Struct.fields;
+    inline for (fields) |field| {
+        @field(payload, field.name) = try field.type.alloc(allocator);
+    }
+    return payload;
 }
 
 pub fn payloadBufferSize(comptime T: anytype) usize {

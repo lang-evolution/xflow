@@ -85,7 +85,7 @@ pub fn addFactsFromItems(render_context: *RenderContext, clause: Terminal(V.IDEN
                 const evaluated_value = try evaluateValue(render_context, var_context, value_expr);
                 for (render_context.preprocessor.check_body_fields.items) |check_body_field| {
                     if (check_body_field.index == value_index and clause_hash.hash_out == check_body_field.clause_hash.hash_out) {
-                        render_context.derive.addFact(.{ .rule = check_body_field.rule_hash, .field = check_body_field.field_hash, .value = evaluated_value });
+                        try render_context.derive.addFact(.{ .rule = check_body_field.rule_hash, .field = check_body_field.field_hash, .value = evaluated_value });
                     }
                 }
             }
