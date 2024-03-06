@@ -205,6 +205,17 @@ pub fn preprocessorTemplateMissingChildrenArg(self: *Reporter, template_ref: Ter
     try self.reportAtLocation(try allocPrint(self.allocator, "or convert this template call to immediate closing in the format '<.{s} ... />'", .{template_ref.term_value.?}), template_ref.location);
 }
 
+pub fn preprocessorDelayedTemplateArgLenMismatch(self: *Reporter, template_call: Terminal(V.TEMPLATE_REF), expected_len: usize, actual_len: usize, template_args_location: Location, template_call_args_location: Location) !void {
+    const template_name = template_call.term_value.?;
+    try self.reportAtLocation(try allocPrint(self.allocator, "template call '{s}' needs {} params, but was given {}\n(note: for elements in the format '<.{s} ..>..<.{s}/>' the template definition has additional implicit first 'children: HTML' arg)", .{ template_name, expected_len, actual_len, template_name, template_name }), template_call_args_location);
+    try self.reportAtLocation(try allocPrint(self.allocator, "template '{s}' args are defined here", .{template_name}), template_args_location);
+}
+
+pub fn preprocessorImmediateTemplateArgLenMismatch(self: *Reporter, template_call: Terminal(V.TEMPLATE_REF), expected_len: usize, actual_len: usize, template_args_location: Location, template_call_args_location: Location) !void {
+    const template_name = template_call.term_value.?;
+    try self.reportAtLocation(try allocPrint(self.allocator, "template call '{s}' needs {} params, but was given {}", .{ template_name, expected_len, actual_len }), template_call_args_location);
+    try self.reportAtLocation(try allocPrint(self.allocator, "template '{s}' args are defined here", .{template_name}), template_args_location);
+}
 
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {

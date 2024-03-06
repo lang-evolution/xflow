@@ -733,7 +733,7 @@ fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute
     return new_variables.items;
 }
 
-fn validateRef(self: *Preprocessor, ref: Terminal(V.TEMPLATE_REF), args: Optional(html.RefArgs), variables: []const Variable, delayed: bool) !void {
+fn validateRef(self: *Preprocessor, ref: Terminal(V.TEMPLATE_REF), args: Optional(html.RefArgs), variables: []const Variable, delayed: bool, template_call_args_location: Location) !void {
     var valid_template_names = std.ArrayList([]const u8).init(self.allocator);
     var matching_template: ?template.Template = null;
 
@@ -745,22 +745,56 @@ fn validateRef(self: *Preprocessor, ref: Terminal(V.TEMPLATE_REF), args: Optiona
     }
 
     if (matching_template) |inner_matching_template| {
+        const template_args_location = Location.range(inner_matching_template._1.location, inner_matching_template._2.location);
+        
         if (delayed) {
             if (optToOpt(template.TemplateArgs, inner_matching_template.args)) |inner_args| {
                 if (inner_args.sep_items.len < 1 or inner_args.sep_items[0].ty.sep_items.len != 1 or
                     !std.mem.eql(u8, inner_args.sep_items[0].ty.sep_items[0].term_value.?, "HTML"))
                 {
                     if (self.reporter) |reporter| {
-                        try reporter.preprocessorTemplateMissingChildrenArg(ref, Location.range(inner_matching_template._1.location, inner_matching_template._2.location));
+                        try reporter.preprocessorTemplateMissingChildrenArg(ref, template_args_location);
                     }
                     return error.PreprocessorTemplateMissingChildrenArg;
                 }
             } else {
                 if (self.reporter) |reporter| {
-                    try reporter.preprocessorTemplateMissingChildrenArg(ref, Location.range(inner_matching_template._1.location, inner_matching_template._2.location));
+                    try reporter.preprocessorTemplateMissingChildrenArg(ref, template_args_location);
                 }
                 return error.PreprocessorTemplateMissingChildrenArg;
             }
+        }
+
+        var template_args = std.ArrayList(template.TemplateArg).init(self.allocator);
+        var call_args = std.ArrayList(expr.Value).init(self.allocator);
+
+        if (optToOpt(template.TemplateArgs, inner_matching_template.args)) |inner_template_args| {
+            for (inner_template_args.sep_items, 0..) |template_arg, template_arg_index| {
+                // Skip the 'children: HTML' arg since it's added later
+                if (!delayed or template_arg_index != 0) {
+                    try template_args.append(template_arg);
+                }
+            }
+        }
+
+        if (optToOpt(html.RefArgs, args)) |inner_args| {
+            try call_args.appendSlice(inner_args.sep_items);
+        }
+
+        if (template_args.items.len != call_args.items.len) {
+            if (delayed) {
+                if (self.reporter) |reporter| {
+                    try reporter.preprocessorDelayedTemplateArgLenMismatch(ref, template_args.items.len, call_args.items.len, template_args_location, template_call_args_location);
+                }
+                return error.PreprocessorDelayedTemplateArgLenMismatch;
+            } else {
+                if (self.reporter) |reporter| {
+                    try reporter.preprocessorImmediateTemplateArgLenMismatch(ref, template_args.items.len, call_args.items.len, template_args_location, template_call_args_location);
+                }
+                return error.PreprocessorImmediateTemplateArgLenMismatch;
+            }
+        } else {
+            // loop over args
         }
     } else {
         if (self.reporter) |reporter| {
@@ -769,7 +803,6 @@ fn validateRef(self: *Preprocessor, ref: Terminal(V.TEMPLATE_REF), args: Optiona
         return error.PreprocessorUndeclaredTemplateName;
     }
 
-    _ = args;
     _ = variables;
 }
 
@@ -789,10 +822,12 @@ fn validateHtml(self: *Preprocessor, inner_html: html.HTML, variables: []const V
         },
         .quoted_text => {},
         .immediate_ref => |immediate_ref| {
-            try self.validateRef(immediate_ref.ref, immediate_ref.args, variables, false);
+            const template_call_args_location = Location.range(immediate_ref._1.location, immediate_ref._2.location);
+            try self.validateRef(immediate_ref.ref, immediate_ref.args, variables, false, template_call_args_location);
         },
         .delayed_ref => |delayed_ref| {
-            try self.validateRef(delayed_ref.B_match_open, delayed_ref.args, variables, true);
+            const template_call_args_location = Location.range(delayed_ref._1.location, delayed_ref._2.location);
+            try self.validateRef(delayed_ref.B_match_open, delayed_ref.args, variables, true, template_call_args_location);
             for (delayed_ref.children) |child| {
                 try self.validateHtml(child.*, variables);
             }

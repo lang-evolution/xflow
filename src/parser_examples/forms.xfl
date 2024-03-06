@@ -11,11 +11,7 @@ CommentForm(session, post_id, id, body) :-
 
 AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 
-```Post2()
-<div></div>
-```
-
-```Post(children: String, post: AllPosts.Item)
+```Post(children: HTML, post: AllPosts.Item)
 <div>
     <div .init=['asdf' as something]>
         <div>[something]</div>
@@ -30,6 +26,10 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
         </div>
     </div>
 </div>
+```
+
+```Post2(asdf: String)
+<div></div>
 ```
 
 // Comment
@@ -59,9 +59,11 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
     </form>
 
     <div .for=[post in AllPosts{}]>
-        <.Post2(post)>
+        <.Post(post)>
             "stuff"
-        </.Post2>
+        </.Post>
+
+        <.Post2()/>
     </div>
 </div>
 ```
