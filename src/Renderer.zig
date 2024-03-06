@@ -8,6 +8,7 @@ const expr = @import("./Syntax/expr.zig");
 const Parser = @import("./Parser.zig");
 const RenderContext = @import("./RenderContext.zig");
 const Eval = @import("./Eval.zig");
+const optToOpt = Parser.optToOpt;
 
 const max_diffs = 1024 * 32;
 const max_attributes = max_diffs * 32;
@@ -155,7 +156,31 @@ fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *RenderCon
             const element_name = delayed_el.B_match_open.term_value.?;
             self.pushElement(parent_id, element_name, render_context);
             self.renderAttributes(delayed_el.attributes, render_context.current_element, render_context, var_context);
+
+            var for_attribute: ?expr.ForExpr = null;
+            var bind_attribute: ?expr.BindExpr = null;
+
+            if (optToOpt(delayed_el.attributes)) |attributes| {
+                for (attributes) |attribute| {
+                    switch (attribute) {
+                        .keyword => |keyword| {
+                            switch (keyword) {
+                                .bind_attr => |inner_bind_attribute| {
+                                    bind_attribute = inner_bind_attribute.bind_expr;
+                                },
+                                .for_attr => |inner_for_attribute| {
+                                    for_attribute = inner_for_attribute.bind_expr;
+                                },
+                                else => {},
+                            }
+                        },
+                        else => {},
+                    }
+                }
+            }
+
             const new_parent_id = render_context.current_element;
+
             for (delayed_el.children) |child| {
                 try self.renderHtml(child.*, render_context, new_parent_id, var_context);
             }

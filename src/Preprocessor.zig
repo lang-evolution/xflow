@@ -761,6 +761,13 @@ fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute
         return error.PreprocessorDuplicateAttribute;
     }
 
+    if (for_attributes.items.len > 0 and bind_attributes.items.len > 0) {
+        if (self.reporter) |reporter| {
+            try reporter.preprocessorBindAndFor(for_attributes.items[0], bind_attributes.items[0]);
+        }
+        return error.PreprocessorBindAndFor;
+    }
+
     return new_variables.items;
 }
 

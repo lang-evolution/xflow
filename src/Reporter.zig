@@ -213,6 +213,11 @@ pub fn preprocessorDuplicateAttribute(self: *Reporter, attr_name: []const u8, lo
     try self.reportAtLocation(try allocPrint(self.allocator, "duplicate conflicting '.{s}' attribute", .{attr_name}), location);
 }
 
+pub fn preprocessorBindAndFor(self: *Reporter, for_location: Location, bind_location: Location) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "conflicting '.for' attribute", .{}), for_location);
+    try self.reportAtLocation(try allocPrint(self.allocator, "conflicting '.bind' attribute", .{}), bind_location);
+}
+
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;
