@@ -45,7 +45,7 @@ pub const BuiltinValue = union(BuiltinValueType) {
 };
 
 pub const Hash = struct {
-    hash_out: u64,
+    hash_out: u32,
 };
 
 pub const BodyClause = struct {
@@ -99,7 +99,7 @@ pub fn hash(src: []const u8) Hash {
     const key = [_]u8{0} ** 16;
     var sip_hash = std.hash.SipHash64(4, 8).init(&key);
     sip_hash.update(src);
-    const hash_out: u64 = sip_hash.finalInt();
+    const hash_out: u32 = @truncate(sip_hash.finalInt());
     return Hash{
         .hash_out = hash_out,
         // .original = src,
