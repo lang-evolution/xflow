@@ -145,6 +145,25 @@ fn pushElement(self: *Renderer, parent_id: u32, element_name: []const u8, render
     self.render_payload.diffs.used_items += 1;
 }
 
+fn pushValue(self: *Renderer, render_context: *RenderContext, parent_id: u32, var_context: usize, value: expr.Value) !void {
+    switch (try Eval.evaluateValue(render_context, var_context, value)) {
+        .html => return error.HtmlValuesNotSupportedYet,
+        .string => |str| {
+            self.pushFreeText(parent_id, str);
+        },
+        .id => |id| {
+            var buffer: [256]u8 = undefined;
+            const str = try std.fmt.bufPrint(&buffer, "{}", .{id});
+            self.pushFreeText(parent_id, str);
+        },
+        .session => |session| {
+            var buffer: [256]u8 = undefined;
+            const str = try std.fmt.bufPrint(&buffer, "{}", .{session});
+            self.pushFreeText(parent_id, str);
+        },
+    }
+}
+
 fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *RenderContext, parent_id: u32, var_context: usize) !void {
     switch (inner_html) {
         .immediate_el => |immediate_el| {
@@ -178,33 +197,21 @@ fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *RenderCon
                     }
                 }
             }
-
             const new_parent_id = render_context.current_element;
 
-            for (delayed_el.children) |child| {
-                try self.renderHtml(child.*, render_context, new_parent_id, var_context);
+            if (bind_attribute) |inner_bind_attribute| {
+                try self.pushValue(render_context, new_parent_id, var_context, inner_bind_attribute);
+            } else {
+                for (delayed_el.children) |child| {
+                    try self.renderHtml(child.*, render_context, new_parent_id, var_context);
+                }
             }
         },
         .quoted_text => |quoted_text| {
             self.pushFreeText(parent_id, quoted_text.term_value.?);
         },
         .embedded_value => |embedded_value| {
-            switch (try Eval.evaluateValue(render_context, var_context, embedded_value.value)) {
-                .html => return error.HtmlValuesNotSupportedYet,
-                .string => |str| {
-                    self.pushFreeText(parent_id, str);
-                },
-                .id => |id| {
-                    var buffer: [256]u8 = undefined;
-                    const str = try std.fmt.bufPrint(&buffer, "{}", .{id});
-                    self.pushFreeText(parent_id, str);
-                },
-                .session => |session| {
-                    var buffer: [256]u8 = undefined;
-                    const str = try std.fmt.bufPrint(&buffer, "{}", .{session});
-                    self.pushFreeText(parent_id, str);
-                },
-            }
+            try self.pushValue(render_context, parent_id, var_context, embedded_value.value);
         },
         else => {},
     }
@@ -234,7 +241,7 @@ pub fn render(self: *Renderer, template_name: []const u8, context: *Server.Conte
 
     if (template) |inner_template| {
         self.renderHtml(inner_template.html, &context.render_context, 0, 0) catch |err| {
-            std.debug.print("rending html failed: {}", .{err});
+            std.debug.print("rendering html failed: {}", .{err});
         };
         return payload.serialize(RenderPayload, self.render_payload, self.payload_buffer);
     } else {

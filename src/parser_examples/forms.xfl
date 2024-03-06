@@ -39,6 +39,7 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
     <form .save=[PostForm{ session } as Post] .init=[gen_id() as post_id]>
         <div>"Post Id: "</div>
         <div>["asdf"]</div>
+        <div .bind=[session]></div>
         <input type="hidden" .save=[PostId(session,  post_id)] />
         <input placeholder="Name" .save=[PostName(session, _value)] />
         <input placeholder="Body" .save=[PostBody(session, _value)] />
@@ -48,7 +49,7 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
             <button type="submit">"New Comment"</button>
         </form>
 
-        <div .for=[comment_form in CommentForm{ session, post_id }] .bind=['']>
+        <div .for=[comment_form in CommentForm{ session, post_id }]>
             <form .save=[comment_form as Comment]>
                 <input placeholder="Body" .save=[CommentBody(session, post_id, _value)] />
             </form>
