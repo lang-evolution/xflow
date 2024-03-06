@@ -1,6 +1,7 @@
 const std = @import("std");
 const testing = std.testing;
 const Type = std.builtin.Type;
+const DoubleSlice = @import("./double_slice.zig").DoubleSlice;
 
 pub fn initPayload(allocator: std.mem.Allocator, comptime T: type) !T {
     var payload: T = undefined;
@@ -125,41 +126,22 @@ test "Serialize" {
     };
 
     const Payload = struct {
-        diffs: struct {
-            buffer: []align(1) Diff,
-            used_items: u32,
-        },
-        others: struct {
-            buffer: []align(1) Other,
-            used_items: u32,
-        },
+        diffs: DoubleSlice(Diff, 100),
+        others: DoubleSlice(Other, 100),
     };
 
-    const diffs_buffer = try alloc.alloc(Diff, 100);
-    @memset(diffs_buffer, .{});
+    var payload = try initPayload(alloc, Payload);
 
-    const others_buffer = try alloc.alloc(Other, 100);
-    @memset(others_buffer, .{});
-
-    diffs_buffer[2].x = 3000;
-    others_buffer[9].z = 9001;
+    payload.diffs.buffer[2].x = 3000;
+    payload.others.buffer[9].z = 9001;
+    payload.diffs.used = 3;
+    payload.others.used = 10;
 
     const payload_buffer = try alloc.alloc(u8, 10000);
-
-    const payload: Payload = .{
-        .diffs = .{
-            .buffer = diffs_buffer,
-            .used_items = 3,
-        },
-        .others = .{
-            .buffer = others_buffer,
-            .used_items = 10,
-        },
-    };
 
     const serialize_result = serialize(Payload, payload, payload_buffer);
     const deserialized = deserialize(Payload, serialize_result);
 
-    try testing.expectEqual(deserialized.diffs.buffer[2].x, 3000);
-    try testing.expectEqual(deserialized.others.buffer[9].z, 9001);
+    try testing.expectEqual(3000, deserialized.diffs.buffer[2].x);
+    try testing.expectEqual(9001, deserialized.others.buffer[9].z);
 }

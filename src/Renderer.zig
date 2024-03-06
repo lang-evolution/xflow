@@ -260,17 +260,19 @@ test "RenderPayload to bytes and back" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    const render_payload = try payload.initPayload();
-    render_payload.diffs[0].parent_id = 399;
-    render_payload.attributes[3].parent_id = 28;
+    var render_payload = try payload.initPayload(alloc, RenderPayload);
+    render_payload.diffs.buffer[0].parent_id = 399;
+    render_payload.attributes.buffer[3].parent_id = 28;
+    render_payload.diffs.used = 2;
+    render_payload.attributes.used = 4;
 
-    const payload_buffer = alloc.alloc(u8, payload_buffer_size) catch unreachable;
+    const payload_buffer = try alloc.alloc(u8, payload_buffer_size);
     const bytes = payload.serialize(RenderPayload, render_payload, payload_buffer);
     const deserialized_payload = payload.deserialize(RenderPayload, bytes);
 
-    try testing.expectEqual(deserialized_payload.diffs.used_items, 2);
-    try testing.expectEqual(deserialized_payload.attributes.used_items, 4);
+    try testing.expectEqual(2, deserialized_payload.diffs.used);
+    try testing.expectEqual(4, deserialized_payload.attributes.used);
 
-    try testing.expectEqual(deserialized_payload.diffs.buffer[0].parent_id, 399);
-    try testing.expectEqual(deserialized_payload.attributes.buffer[3].parent_id, 28);
+    try testing.expectEqual(399, deserialized_payload.diffs.buffer[0].parent_id);
+    try testing.expectEqual(28, deserialized_payload.attributes.buffer[3].parent_id);
 }
