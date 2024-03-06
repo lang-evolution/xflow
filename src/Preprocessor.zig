@@ -30,6 +30,20 @@ templates: std.ArrayList(template.Template),
 // by storing all names as hashes to we can super-efficiently compare u64's
 // instead of strings
 
+pub const ValueType = enum {
+    session,
+    id,
+    string,
+    html,
+};
+
+pub const Value = union(ValueType) {
+    session: u64,
+    id: u64,
+    string: []const u8,
+    html: u64,
+};
+
 pub const Hash = struct {
     hash_out: u64,
 };
@@ -52,20 +66,34 @@ pub const HashedRule = struct {
 };
 
 pub const Type = union(enum) {
-    simple: expr.Property,
-    builtin: []const u8,
-    query: QueryType,
+    item: TypeVariant,
+    builtin: ValueType,
 };
 
-pub const QueryType = struct {
-    rule_name: []const u8,
-    def_location: Location,
+pub const TypeVariant = struct {
+    name: []const u8,
+    location: Location,
 };
 
 const Variable = struct {
     name: Terminal(V.IDENTIFIER),
     ty: Type,
 };
+
+pub fn compareTypes(ty0: Type, ty1: Type) bool {
+    if (@intFromEnum(ty0) != @intFromEnum(ty1)) {
+        return false;
+    } else {
+        switch (ty0) {
+            .builtin => |builtin| {
+                return builtin == ty1.builtin;
+            },
+            .item => |item| {
+                return std.mem.eql(u8, item.name, ty1.item.name);
+            },
+        }
+    }
+}
 
 pub fn hash(src: []const u8) Hash {
     const key = [_]u8{0} ** 16;
@@ -188,10 +216,19 @@ fn initCheckBodyField(allocator: std.mem.Allocator, rules: std.ArrayList(Syntax.
 
 // A type can be either String, Id, Session, HTML or <RuleHeadName>.Item
 
-fn validateType(self: *Preprocessor, ty: expr.Property) !void {
+fn validateType(self: *Preprocessor, ty: expr.Property) !Type {
     if (ty.sep_items.len == 1) {
         const term_value = ty.sep_items[0].term_value.?;
-        if (!isValidClauseType(term_value) and !std.mem.eql(u8, term_value, "HTML")) {
+
+        if (std.mem.eql(u8, term_value, "String")) {
+            return .{ .builtin = .string };
+        } else if (std.mem.eql(u8, term_value, "Session")) {
+            return .{ .builtin = .session };
+        } else if (std.mem.eql(u8, term_value, "Id")) {
+            return .{ .builtin = .id };
+        } else if (std.mem.eql(u8, term_value, "HTML")) {
+            return .{ .builtin = .html };
+        } else {
             if (self.reporter) |reporter| {
                 try reporter.preprocessorInvalidType(ty.sep_items[0].location);
             }
@@ -199,6 +236,7 @@ fn validateType(self: *Preprocessor, ty: expr.Property) !void {
         }
     } else if (ty.sep_items.len == 2 and std.mem.eql(u8, ty.sep_items[1].term_value.?, "Item")) {
         const term_value = ty.sep_items[0].term_value.?;
+        const term_location = ty.sep_items[0].location;
         var found_valid_rule = false;
         var valid_rules = std.ArrayList([]const u8).init(self.allocator);
 
@@ -212,10 +250,14 @@ fn validateType(self: *Preprocessor, ty: expr.Property) !void {
 
         if (!found_valid_rule) {
             if (self.reporter) |reporter| {
-                try reporter.preprocessorInvalidItemType(ty.sep_items[0].location, valid_rules.items);
+                try reporter.preprocessorInvalidItemType(term_location, valid_rules.items);
             }
             return error.PreprocessorInvalidItemType;
         }
+
+        return .{
+            .item = .{ .name = term_value, .location = term_location },
+        };
     } else {
         if (self.reporter) |reporter| {
             try reporter.preprocessorInvalidType(Location.range(ty.sep_items[0].location, ty.sep_items[ty.sep_items.len - 1].location));
@@ -229,23 +271,23 @@ fn validateDotProperty(self: *Preprocessor, base: Terminal(V.IDENTIFIER), proper
     // if (ty.sep_items.len == 2 and std.mem.eql(u8, ty.sep_items[1].term_value.?, "Item")) {
 
     switch (outer_ty) {
-        .builtin => |ty_name| {
+        .builtin => {
             if (self.reporter) |reporter| {
-                try reporter.preprocessorInvalidPropType(ty_name, base.location);
+                try reporter.preprocessorInvalidPropType(try typeToString(self.allocator, outer_ty), base.location);
             }
             return error.PreprocessorInvalidPropType;
         },
-        .query => |query| {
+        .item => |item| {
             var valid_ty_exists = false;
             var valid_attribute_names = std.StringHashMap(void).init(self.allocator);
             for (self.check_body_fields.items) |check_body_field| {
-                if (std.mem.eql(u8, query.rule_name, check_body_field.rule.term_value.?)) {
+                if (std.mem.eql(u8, item.name, check_body_field.rule.term_value.?)) {
                     valid_ty_exists = true;
                     try valid_attribute_names.put(check_body_field.field.term_value.?, {});
 
                     if (std.mem.eql(u8, property.term_value.?, check_body_field.field.term_value.?)) {
                         const sep_items = try self.allocator.dupe(Terminal(V.IDENTIFIER), &.{check_body_field.ty});
-                        return .{ .simple = .{ .sep_items = sep_items } };
+                        return try self.validateType(.{ .sep_items = sep_items });
                     }
                 }
             }
@@ -265,41 +307,13 @@ fn validateDotProperty(self: *Preprocessor, base: Terminal(V.IDENTIFIER), proper
             // }
             // return error.PreprocessorInvalidQueryPropType;
         },
-        .simple => |ty| {
-            if (ty.sep_items.len == 2) {
-                const term_value = ty.sep_items[0].term_value.?;
-                var valid_properties = std.StringHashMap(void).init(self.allocator);
-
-                for (self.check_body_fields.items) |check_body_field| {
-                    const rule_name = check_body_field.rule.term_value.?;
-
-                    if (std.mem.eql(u8, term_value, rule_name)) {
-                        if (std.mem.eql(u8, check_body_field.field.term_value.?, property.term_value.?)) {
-                            const sep_items = try self.allocator.dupe(Terminal(V.IDENTIFIER), &.{check_body_field.ty});
-                            return .{ .simple = .{ .sep_items = @constCast(sep_items) } };
-                        }
-                        try valid_properties.put(check_body_field.field.term_value.?, {});
-                    }
-                }
-
-                if (self.reporter) |reporter| {
-                    try reporter.preprocessorInvalidRulePropType(ty.sep_items[0], property, try stringHashMapToSlice(self.allocator, valid_properties));
-                }
-                return error.PreprocessorInvalidRulePropType;
-            } else {
-                if (self.reporter) |reporter| {
-                    try reporter.preprocessorInvalidPropType(ty.sep_items[0].term_value.?, base.location);
-                }
-                return error.PreprocessorInvalidPropType;
-            }
-        },
     }
 }
 
 fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Variable) !Type {
     switch (value) {
         .quote => {
-            return .{ .builtin = "String" };
+            return .{ .builtin = .string };
         },
         .non_quote_value => |non_quote_value| {
 
@@ -334,7 +348,7 @@ fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Vari
                 }
                 return error.PreprocessorUnsupportedFunction;
             } else if (is_function) {
-                return .{ .builtin = "Id" };
+                return .{ .builtin = .id };
             } else {
                 if (items.len == 1 or items.len == 2) {
                     const item = items[0];
@@ -407,24 +421,22 @@ fn calcValueLocation(value: expr.Value) Location {
 pub fn typeToString(allocator: std.mem.Allocator, ty: Type) ![]const u8 {
     switch (ty) {
         .builtin => |builtin| {
-            return builtin;
+            return switch (builtin) {
+                .html => "HTML",
+                .id => "Id",
+                .session => "Session",
+                .string => "String",
+            };
         },
-        .simple => |simple| {
-            if (simple.sep_items.len == 1) {
-                return simple.sep_items[0].term_value.?;
-            } else if (simple.sep_items.len == 2) {
-                return try std.mem.concat(allocator, u8, &.{ simple.sep_items[0].term_value.?, ".", simple.sep_items[1].term_value.? });
-            }
-        },
-        .query => |query| {
-            return try std.mem.concat(allocator, u8, &.{ query.rule_name, ".Query" });
+        .item => |item| {
+            return try std.mem.concat(allocator, u8, &.{ item.name, ".Item" });
         },
     }
 
     unreachable;
 }
 
-fn validateQuery(self: *Preprocessor, query: expr.Query, variables: []const Variable) !QueryType {
+fn validateQuery(self: *Preprocessor, query: expr.Query, variables: []const Variable) !Type {
     var valid_head_clause: ?[]const u8 = null;
     var valid_rule_head_names = std.ArrayList([]const u8).init(self.allocator);
     for (self.rules.items) |inner_rule| {
@@ -474,15 +486,8 @@ fn validateQuery(self: *Preprocessor, query: expr.Query, variables: []const Vari
                         if (std.mem.eql(u8, check_body_field.rule.term_value.?, inner_valid_head_clause)) {
                             if (std.mem.eql(u8, check_body_field.field.term_value.?, field_name.term_value.?)) {
                                 switch (field_ty.?) {
-                                    .simple => |simple| {
-                                        if (simple.sep_items.len == 1 and
-                                            std.mem.eql(u8, check_body_field.ty.term_value.?, simple.sep_items[0].term_value.?))
-                                        {
-                                            attribute_type_matches = true;
-                                        }
-                                    },
-                                    .builtin => |builtin| {
-                                        if (std.mem.eql(u8, check_body_field.ty.term_value.?, builtin)) {
+                                    .builtin => {
+                                        if (std.mem.eql(u8, check_body_field.ty.term_value.?, try typeToString(self.allocator, field_ty.?))) {
                                             attribute_type_matches = true;
                                         }
                                     },
@@ -509,10 +514,10 @@ fn validateQuery(self: *Preprocessor, query: expr.Query, variables: []const Vari
             }
         }
 
-        return .{
-            .rule_name = inner_valid_head_clause,
-            .def_location = query.head_clause_name.location,
-        };
+        return .{ .item = .{
+            .name = inner_valid_head_clause,
+            .location = query.head_clause_name.location,
+        } };
     } else {
         if (self.reporter) |reporter| {
             try reporter.preprocessorInvalidQueryName(query.head_clause_name, valid_rule_head_names.items);
@@ -544,7 +549,7 @@ fn validateDeleteExpr(self: *Preprocessor, delete_expr: expr.DeleteExpr, variabl
 
                         if (matching_variable_type) |inner_matching_variable_type| {
                             switch (inner_matching_variable_type) {
-                                .query => {
+                                .item => {
                                     // Nothing to do
                                 },
                                 else => {
@@ -616,11 +621,12 @@ fn validateSaveStruct(self: *Preprocessor, save_struct_expr: expr.SaveStruct, va
                 if (std.mem.eql(u8, save_struct_expr.name.term_value.?, inner_check_body_field.clause_name.term_value.?) and
                     value_index == inner_check_body_field.index)
                 {
-                    const other_ty = .{ .builtin = inner_check_body_field.ty.term_value.? };
+                    const sep_items = try self.allocator.dupe(Terminal(V.IDENTIFIER), &.{inner_check_body_field.ty});
+                    const other_ty = try self.validateType(.{ .sep_items = sep_items });
                     const other_ty_to_str = try typeToString(self.allocator, other_ty);
                     actual_type_str = other_ty_to_str;
 
-                    if (std.mem.eql(u8, ty_to_str, other_ty_to_str)) {
+                    if (compareTypes(ty, other_ty)) {
                         type_is_valid = true;
                     }
                 }
@@ -641,7 +647,7 @@ fn validateSaveExpr(self: *Preprocessor, save_expr: expr.SaveExpr, variables: []
     try updated_variables.appendSlice(variables);
     try updated_variables.append(.{
         .name = .{ .term_value = "_value" },
-        .ty = .{ .builtin = "String" },
+        .ty = .{ .builtin = .string },
     });
 
     for (save_expr.ptr.sep_items) |inner_save_expr| {
@@ -656,7 +662,7 @@ fn validateSaveExpr(self: *Preprocessor, save_expr: expr.SaveExpr, variables: []
 
                 if (matching_ty) |inner_matching_ty| {
                     switch (inner_matching_ty) {
-                        .query => {
+                        .item => {
                             // Nothing to do
                         },
                         else => {
@@ -710,10 +716,10 @@ fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute
                                 }
                             },
                             .for_attr => |for_attribute| {
-                                const query_type = try self.validateQuery(for_attribute.bind_expr.query_expr, new_variables.items);
+                                const item_type = try self.validateQuery(for_attribute.bind_expr.query_expr, new_variables.items);
                                 try new_variables.append(.{
                                     .name = for_attribute.bind_expr.loop_var,
-                                    .ty = .{ .query = query_type },
+                                    .ty = item_type,
                                 });
                             },
                             .delete_attr => |delete_attribute| {
@@ -746,7 +752,7 @@ fn validateRef(self: *Preprocessor, ref: Terminal(V.TEMPLATE_REF), args: Optiona
 
     if (matching_template) |inner_matching_template| {
         const template_args_location = Location.range(inner_matching_template._1.location, inner_matching_template._2.location);
-        
+
         if (delayed) {
             if (optToOpt(template.TemplateArgs, inner_matching_template.args)) |inner_args| {
                 if (inner_args.sep_items.len < 1 or inner_args.sep_items[0].ty.sep_items.len != 1 or
@@ -797,10 +803,10 @@ fn validateRef(self: *Preprocessor, ref: Terminal(V.TEMPLATE_REF), args: Optiona
             for (template_args.items, call_args.items) |template_arg, call_arg| {
                 const call_arg_ty = try self.validateValue(call_arg, variables);
                 const call_arg_ty_str = try typeToString(self.allocator, call_arg_ty);
-                const template_arg_ty = .{ .simple = template_arg.ty };
+                const template_arg_ty = try self.validateType(template_arg.ty);
                 const template_arg_ty_str = try typeToString(self.allocator, template_arg_ty);
 
-                if (!std.mem.eql(u8, call_arg_ty_str, template_arg_ty_str)) {
+                if (!compareTypes(call_arg_ty, template_arg_ty)) {
                     if (self.reporter) |reporter| {
                         try reporter.preprocessorWrongQueryPropType(call_arg_ty_str, template_arg_ty_str, calcValueLocation(call_arg));
                     }
@@ -862,10 +868,9 @@ fn validateTemplates(self: *Preprocessor) !void {
             .name = .{
                 .variant = V.IDENTIFIER,
                 .term_value = "session",
-                .location = Location.zero,
             },
             .ty = .{
-                .builtin = "Session",
+                .builtin = .session,
             },
         });
 
@@ -881,9 +886,8 @@ fn validateTemplates(self: *Preprocessor) !void {
                         }
                     }
 
-                    try self.validateType(arg.ty);
-
-                    try variables.append(.{ .name = arg.name, .ty = .{ .simple = arg.ty } });
+                    const ty = try self.validateType(arg.ty);
+                    try variables.append(.{ .name = arg.name, .ty = ty });
                 }
             },
             .none => {},

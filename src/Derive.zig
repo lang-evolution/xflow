@@ -15,6 +15,7 @@ const Hash = Preprocessor.Hash;
 const BodyClause = Preprocessor.BodyClause;
 const BodyField = Preprocessor.BodyField;
 const hash = Preprocessor.hash;
+const Value = Preprocessor.Value;
 
 const Derive = @This();
 
@@ -36,12 +37,6 @@ scanned_bindings_used: usize = 0,
 const Binding = struct {
     matched: bool = false,
     value: Value = undefined,
-};
-
-pub const Value = union(enum) {
-    session: u64,
-    id: u64,
-    string: []const u8,
 };
 
 pub const Term = struct {

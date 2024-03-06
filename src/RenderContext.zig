@@ -22,7 +22,7 @@ variable_contexts_used: usize = 0,
 const Variable = struct {
     context: usize = 0,
     name: []const u8,
-    value: Derive.Value,
+    value: Preprocessor.Value,
 };
 
 const RenderContext = @This();
