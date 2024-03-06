@@ -5,12 +5,12 @@ const Derive = @import("./Derive.zig");
 const Eval = @import("./Eval.zig");
 const Reporter = @import("./Reporter.zig");
 const Preprocessor = @import("./Preprocessor.zig");
+const BuiltinValue = Preprocessor.BuiltinValue;
 
 const max_saves = 1024;
 const max_variables = 1024;
 
 derive: *Derive,
-reporter: *Reporter,
 preprocessor: *Preprocessor,
 current_element: u32 = 0,
 saves: []expr.SaveExpr,
@@ -22,7 +22,7 @@ variable_contexts_used: usize = 0,
 const Variable = struct {
     context: usize = 0,
     name: []const u8,
-    value: Preprocessor.Value,
+    value: BuiltinValue,
 };
 
 const RenderContext = @This();
@@ -75,12 +75,11 @@ pub fn onUsed(self: *RenderContext) void {
     _ = self.addVariablesToContext(&.{.{ .name = "session", .value = .{ .session = std.crypto.random.int(u64) } }}, 0);
 }
 
-pub fn init(allocator: std.mem.Allocator, derive: *Derive, preprocessor: *Preprocessor, reporter: *Reporter) !RenderContext {
+pub fn init(allocator: std.mem.Allocator, derive: *Derive, preprocessor: *Preprocessor) !RenderContext {
     return .{
         .derive = derive,
         .saves = try allocator.alloc(expr.SaveExpr, max_saves),
         .variables = try allocator.alloc(Variable, max_variables),
         .preprocessor = preprocessor,
-        .reporter = reporter,
     };
 }

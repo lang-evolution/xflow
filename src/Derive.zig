@@ -15,7 +15,7 @@ const Hash = Preprocessor.Hash;
 const BodyClause = Preprocessor.BodyClause;
 const BodyField = Preprocessor.BodyField;
 const hash = Preprocessor.hash;
-const Value = Preprocessor.Value;
+const BuiltinValue = Preprocessor.BuiltinValue;
 
 const Derive = @This();
 
@@ -36,13 +36,13 @@ scanned_bindings_used: usize = 0,
 
 const Binding = struct {
     matched: bool = false,
-    value: Value = undefined,
+    value: BuiltinValue = undefined,
 };
 
 pub const Term = struct {
     field: Hash,
     rule: Hash,
-    value: Value,
+    value: BuiltinValue,
 };
 
 pub const DeriveFailure = union(enum) {
@@ -62,7 +62,7 @@ pub fn addFact(self: *Derive, fact: Term) void {
     self.facts_used += 1;
 }
 
-pub fn fieldValueType(value: Value) []const u8 {
+pub fn fieldValueType(value: BuiltinValue) []const u8 {
     return switch (value) {
         .session => "Session",
         .id => "Id",

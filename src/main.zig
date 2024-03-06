@@ -29,7 +29,7 @@ pub fn main() !void {
         std.os.exit(1);
     };
 
-    Server.serve(alloc, xflow_file, preprocessor, reporter) catch {
+    Server.serve(alloc, xflow_file, preprocessor) catch {
         std.os.exit(1);
     };
 }

@@ -69,14 +69,6 @@ pub fn parseOpenCloseMismatch(self: *Reporter, opening_tag_name: []const u8, ope
     try self.reportAtLocation(try allocPrint(self.allocator, "{s} - mismatching closing tag", .{closing_tag_name}), closing_tag_location);
 }
 
-pub fn evalClauseMismatch(self: *Reporter, clause: Terminal(V.IDENTIFIER), expected_len: usize, actual_len: usize) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "clause '{s}' needs {} params, but was given {}", .{ clause.term_value.?, expected_len, actual_len }), clause.location);
-}
-
-pub fn evalClauseMissing(self: *Reporter, clause: Terminal(V.IDENTIFIER)) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "clause '{s}' is not used in the body of any rule", .{clause.term_value.?}), clause.location);
-}
-
 pub fn preprocessorInvalidClauseType(self: *Reporter, ty: Terminal(V.IDENTIFIER), valid_types: []const u8) !void {
     try self.reportAtLocation(try allocPrint(self.allocator, "type '{s}' is not valid - only {s} are valid types", .{ ty.term_value.?, valid_types }), ty.location);
 }

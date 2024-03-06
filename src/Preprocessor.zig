@@ -30,14 +30,14 @@ templates: std.ArrayList(template.Template),
 // by storing all names as hashes to we can super-efficiently compare u64's
 // instead of strings
 
-pub const ValueType = enum {
+pub const BuiltinValueType = enum {
     session,
     id,
     string,
     html,
 };
 
-pub const Value = union(ValueType) {
+pub const BuiltinValue = union(BuiltinValueType) {
     session: u64,
     id: u64,
     string: []const u8,
@@ -67,7 +67,7 @@ pub const HashedRule = struct {
 
 pub const Type = union(enum) {
     item: TypeVariant,
-    builtin: ValueType,
+    builtin: BuiltinValueType,
 };
 
 pub const TypeVariant = struct {

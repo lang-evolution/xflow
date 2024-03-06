@@ -38,14 +38,14 @@ const ContextManager = struct {
 
     const ContextManger = @This();
 
-    pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, preprocessor: *Preprocessor, reporter: *Reporter) !ContextManager {
+    pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, preprocessor: *Preprocessor) !ContextManager {
         const contexts = try allocator.alloc(Context, max_connections);
         const derive = try allocator.create(Derive);
         derive.* = try Derive.init(allocator, preprocessor);
         
         for (contexts) |*context| {
             context.* = .{
-                .render_context = try RenderContext.init(allocator, derive, preprocessor, reporter),
+                .render_context = try RenderContext.init(allocator, derive, preprocessor),
             };
         }
         return .{
@@ -140,8 +140,8 @@ fn handleRequest(request: zap.Request) void {
     request.sendFile("./zig-out/bin/xflow-front.wasm") catch return;
 }
 
-pub fn serve(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, preprocessor: *Preprocessor, reporter: *Reporter) !void {
-    GlobalContextManager = try ContextManager.init(allocator, xflow_file, preprocessor, reporter);
+pub fn serve(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, preprocessor: *Preprocessor) !void {
+    GlobalContextManager = try ContextManager.init(allocator, xflow_file, preprocessor);
 
     var listener = zap.HttpListener.init(.{
         .port = port,
