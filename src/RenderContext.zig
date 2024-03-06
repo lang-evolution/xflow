@@ -22,6 +22,7 @@ variable_contexts_used: usize = 0,
 const Variable = struct {
     context: usize = 0,
     name: []const u8,
+    property: ?[]const u8 = null,
     value: BuiltinValue,
 };
 

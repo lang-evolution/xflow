@@ -176,9 +176,12 @@ pub fn initBodyClauses(allocator: std.mem.Allocator, rules: std.ArrayList(rule.R
 
 const CheckBodyField = struct {
     rule: Terminal(V.IDENTIFIER),
+    rule_hash: Hash,
     clause_name: Terminal(V.IDENTIFIER),
+    clause_hash: Hash,
     primary_key: ?Terminal(V.AT),
     field: Terminal(V.IDENTIFIER),
+    field_hash: Hash,
     ty: Terminal(V.IDENTIFIER),
     index: usize,
     attribute_len: usize,
@@ -200,9 +203,12 @@ fn initCheckBodyField(allocator: std.mem.Allocator, rules: std.ArrayList(Syntax.
 
                 try check_body_fields.append(.{
                     .rule = inner_rule.head.name,
+                    .rule_hash = hash(inner_rule.head.name.term_value.?),
                     .clause_name = body_item.name,
+                    .clause_hash = hash(body_item.name.term_value.?),
                     .primary_key = primary_key,
                     .field = attribute.name,
+                    .field_hash = hash(attribute.name.term_value.?),
                     .ty = attribute.ty,
                     .index = attribute_index,
                     .attribute_len = body_item.attributes.sep_items.len,
@@ -450,7 +456,7 @@ fn validateQuery(self: *Preprocessor, query: expr.Query, variables: []const Vari
     if (valid_head_clause) |inner_valid_head_clause| {
         const bind_val = query.bind_vals;
 
-        if (optToOpt(expr.QueryVals, bind_val.query_vals)) |query_vals| {
+        if (optToOpt(bind_val.query_vals)) |query_vals| {
             for (query_vals.sep_items) |query_val| {
                 const field_name = query_val.name;
                 var field_ty: ?Type = null;
@@ -754,7 +760,7 @@ fn validateRef(self: *Preprocessor, ref: Terminal(V.TEMPLATE_REF), args: Optiona
         const template_args_location = Location.range(inner_matching_template._1.location, inner_matching_template._2.location);
 
         if (delayed) {
-            if (optToOpt(template.TemplateArgs, inner_matching_template.args)) |inner_args| {
+            if (optToOpt(inner_matching_template.args)) |inner_args| {
                 if (inner_args.sep_items.len < 1 or inner_args.sep_items[0].ty.sep_items.len != 1 or
                     !std.mem.eql(u8, inner_args.sep_items[0].ty.sep_items[0].term_value.?, "HTML"))
                 {
@@ -774,7 +780,7 @@ fn validateRef(self: *Preprocessor, ref: Terminal(V.TEMPLATE_REF), args: Optiona
         var template_args = std.ArrayList(template.TemplateArg).init(self.allocator);
         var call_args = std.ArrayList(expr.Value).init(self.allocator);
 
-        if (optToOpt(template.TemplateArgs, inner_matching_template.args)) |inner_template_args| {
+        if (optToOpt(inner_matching_template.args)) |inner_template_args| {
             for (inner_template_args.sep_items, 0..) |template_arg, template_arg_index| {
                 // Skip the 'children: HTML' arg since it's added later
                 if (!delayed or template_arg_index != 0) {
@@ -783,7 +789,7 @@ fn validateRef(self: *Preprocessor, ref: Terminal(V.TEMPLATE_REF), args: Optiona
             }
         }
 
-        if (optToOpt(html.RefArgs, args)) |inner_args| {
+        if (optToOpt(args)) |inner_args| {
             try call_args.appendSlice(inner_args.sep_items);
         }
 

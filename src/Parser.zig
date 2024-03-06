@@ -63,7 +63,11 @@ pub fn Optional(T: anytype) type {
     };
 }
 
-pub fn optToOpt(comptime T: type, opt: Optional(T)) ?T {
+fn optionalType(T: type) type {
+    return @typeInfo(T).Union.fields[0].type;
+}
+
+pub fn optToOpt(opt: anytype) ?optionalType(@TypeOf(opt)) {
     switch (opt) {
         .some => |some| {
             return some;
