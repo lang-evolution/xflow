@@ -13,32 +13,15 @@ const Preprocessor = @import("./Preprocessor.zig");
 const BuiltinString = Preprocessor.BuiltinString;
 const copyIntoBuiltinString = Preprocessor.copyIntoBuiltinString;
 const emptyBuiltinString = Preprocessor.emptyBuiltinString;
-const double_slice = @import("./double_slice.zig");
-const DoubleSlice = double_slice.DoubleSlice;
+const DoubleSlice = @import("./double_slice.zig").DoubleSlice;
 
-const DiffsDoubleSlice = DoubleSlice(Element, 1024 * 32);
-
-const max_attributes = 1024;
-const max_free_texts = 1024;
-const max_save_actions = 1024;
-
-pub const payload_buffer_size = @sizeOf(payload.PayloadHeader(RenderPayload)) + @sizeOf(Element) * DiffsDoubleSlice.max_used() +
-    @sizeOf(ElementAttribute) * max_attributes + @sizeOf(FreeText) * max_free_texts;
+pub const payload_buffer_size = payload.payloadBufferSize(RenderPayload);
 
 pub const RenderPayload = struct {
-    diffs: DiffsDoubleSlice,
-    attributes: struct {
-        buffer: []align(1) ElementAttribute,
-        used_items: u32,
-    },
-    free_texts: struct {
-        buffer: []align(1) FreeText,
-        used_items: u32,
-    },
-    save_actions: struct {
-        buffer: []align(1) SaveAction,
-        used_items: u32,
-    },
+    diffs: DoubleSlice(Element, 1024 * 32),
+    attributes: DoubleSlice(ElementAttribute, 1024),
+    free_texts: DoubleSlice(FreeText, 1024),
+    save_actions: DoubleSlice(SaveAction, 1024),
 };
 
 xflow_file: Syntax.XFlowFile,
@@ -75,29 +58,27 @@ pub const SavePayload = struct {
     render_context_save_index: u32 = 0,
 };
 
-fn addSave(self: *Renderer, var_context: usize, save_expr: expr.SaveExpr, parent_id: u32, render_context: *RenderContext) void {
-    render_context.saves[render_context.saves_used] = .{ .expr = save_expr, .var_context = var_context };
+fn addSave(self: *Renderer, var_context: usize, save_expr: expr.SaveExpr, parent_id: u32, render_context: *RenderContext) !void {
+    const saves_used = render_context.saves.used;
+    const save = try render_context.saves.create();
+    save.* = .{ .expr = save_expr, .var_context = var_context };
 
-    self.render_payload.save_actions.buffer[self.render_payload.save_actions.used_items] = .{
+    const save_action = try self.render_payload.save_actions.create();
+    save_action.* = .{
         .parent_id = parent_id,
-        .render_context_save_index = @intCast(render_context.saves_used),
+        .render_context_save_index = @intCast(saves_used),
     };
-    self.render_payload.save_actions.used_items += 1;
-
-    render_context.saves_used += 1;
 }
 
-fn pushAttribute(self: *Renderer, parent_id: u32, name: []const u8, value: []const u8) void {
-    const new_attribute = &self.render_payload.attributes.buffer[self.render_payload.attributes.used_items];
+fn pushAttribute(self: *Renderer, parent_id: u32, name: []const u8, value: []const u8) !void {
+    const new_attribute = try self.render_payload.attributes.create();
     new_attribute.parent_id = parent_id;
 
     std.mem.copyForwards(u8, &new_attribute.name, name);
     std.mem.copyForwards(u8, &new_attribute.value, value);
-
-    self.render_payload.attributes.used_items += 1;
 }
 
-fn renderAttributes(self: *Renderer, attribute_option: Parser.Optional([]html.Attribute), parent_id: u32, render_context: *RenderContext, var_context: usize) void {
+fn renderAttributes(self: *Renderer, attribute_option: Parser.Optional([]html.Attribute), parent_id: u32, render_context: *RenderContext, var_context: usize) !void {
     switch (attribute_option) {
         .some => |attributes| {
             for (attributes) |attribute| {
@@ -112,12 +93,12 @@ fn renderAttributes(self: *Renderer, attribute_option: Parser.Optional([]html.At
                             else => {},
                         }
 
-                        self.pushAttribute(parent_id, name, value);
+                        try self.pushAttribute(parent_id, name, value);
                     },
                     .keyword => |keyword| {
                         switch (keyword) {
                             .save_attr => |save_attr| {
-                                self.addSave(var_context, save_attr.bind_expr, parent_id, render_context);
+                                try self.addSave(var_context, save_attr.bind_expr, parent_id, render_context);
                             },
                             else => {},
                         }
@@ -129,57 +110,53 @@ fn renderAttributes(self: *Renderer, attribute_option: Parser.Optional([]html.At
     }
 }
 
-fn pushFreeText(self: *Renderer, parent_id: u32, builtin_string: BuiltinString) void {
-    const new_free_text = &self.render_payload.free_texts.buffer[self.render_payload.free_texts.used_items];
+fn pushFreeText(self: *Renderer, parent_id: u32, builtin_string: BuiltinString) !void {
+    var new_free_text = try self.render_payload.free_texts.create();
     new_free_text.parent_id = parent_id;
     new_free_text.value = builtin_string;
-
-    self.render_payload.free_texts.used_items += 1;
 }
 
-fn pushElement(self: *Renderer, parent_id: u32, element_name: []const u8, render_context: *RenderContext) void {
+fn pushElement(self: *Renderer, parent_id: u32, element_name: []const u8, render_context: *RenderContext) !void {
     render_context.current_element += 1;
 
-    const diff = &self.render_payload.diffs.buffer[self.render_payload.diffs.used_items];
+    var diff = try self.render_payload.diffs.create();
     diff.parent_id = parent_id;
     diff.id = render_context.current_element;
     std.mem.copyForwards(u8, &diff.element_name, element_name);
-    self.render_payload.diffs.used_items += 1;
 }
 
 fn pushValue(self: *Renderer, render_context: *RenderContext, parent_id: u32, var_context: usize, value: expr.Value) !void {
     switch (try Eval.evaluateValue(render_context, var_context, value)) {
         .html => return error.HtmlValuesNotSupportedYet,
         .string => |str| {
-            self.pushFreeText(parent_id, str);
+            try self.pushFreeText(parent_id, str);
         },
         .id => |id| {
             var buffer: BuiltinString = undefined;
             _ = try std.fmt.bufPrint(&buffer, "{}", .{id});
-            self.pushFreeText(parent_id, buffer);
+            try self.pushFreeText(parent_id, buffer);
         },
         .session => |session| {
             var buffer: BuiltinString = undefined;
             _ = try std.fmt.bufPrint(&buffer, "{}", .{session});
-            self.pushFreeText(parent_id, buffer);
+            try self.pushFreeText(parent_id, buffer);
         },
     }
 }
 
 fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *RenderContext, parent_id: u32, old_var_context: usize) !void {
-
     var var_context = old_var_context;
-    
+
     switch (inner_html) {
         .immediate_el => |immediate_el| {
             const element_name = immediate_el.name.term_value.?;
-            self.pushElement(parent_id, element_name, render_context);
-            self.renderAttributes(immediate_el.attributes, render_context.current_element, render_context, var_context);
+            try self.pushElement(parent_id, element_name, render_context);
+            try self.renderAttributes(immediate_el.attributes, render_context.current_element, render_context, var_context);
         },
         .delayed_el => |delayed_el| {
             const element_name = delayed_el.B_match_open.term_value.?;
-            self.pushElement(parent_id, element_name, render_context);
-            self.renderAttributes(delayed_el.attributes, render_context.current_element, render_context, var_context);
+            try self.pushElement(parent_id, element_name, render_context);
+            try self.renderAttributes(delayed_el.attributes, render_context.current_element, render_context, var_context);
 
             var for_attribute: ?expr.ForExpr = null;
             var bind_attribute: ?expr.BindExpr = null;
@@ -202,7 +179,7 @@ fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *RenderCon
                                             .name = init_as.var_name.term_value.?,
                                             .value = value,
                                         };
-                                        var_context = render_context.addVariablesToContext(&.{new_var}, var_context);
+                                        var_context = try render_context.addVariablesToContext(&.{new_var}, var_context);
                                     }
                                 },
                                 else => {},
@@ -223,9 +200,9 @@ fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *RenderCon
             }
         },
         .quoted_text => |quoted_text| {
-            const new_builtin_string : BuiltinString  = undefined;
+            const new_builtin_string: BuiltinString = undefined;
             copyIntoBuiltinString(new_builtin_string, quoted_text.term_value.?);
-            self.pushFreeText(parent_id, new_builtin_string);
+            try self.pushFreeText(parent_id, new_builtin_string);
         },
         .embedded_value => |embedded_value| {
             try self.pushValue(render_context, parent_id, var_context, embedded_value.value);
@@ -234,13 +211,13 @@ fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *RenderCon
     }
 }
 
-pub fn render(self: *Renderer, template_name: []const u8, context: *Server.Context) []u8 {
-    self.render_payload.diffs.used_items = 0;
-    self.render_payload.attributes.used_items = 0;
-    self.render_payload.free_texts.used_items = 0;
-    self.render_payload.save_actions.used_items = 0;
+pub fn render(self: *Renderer, template_name: []const u8, context: *Server.Context) ![]u8 {
+    self.render_payload.diffs.reset();
+    self.render_payload.attributes.reset();
+    self.render_payload.free_texts.reset();
+    self.render_payload.save_actions.reset();
 
-    context.render_context.onUsed();
+    try context.render_context.onUsed();
 
     var template: ?Syntax.Template = null;
 
@@ -259,46 +236,21 @@ pub fn render(self: *Renderer, template_name: []const u8, context: *Server.Conte
     if (template) |inner_template| {
         self.renderHtml(inner_template.html, &context.render_context, 0, 0) catch |err| {
             std.debug.print("rendering html failed: {}", .{err});
+            return error.RenderingFailed;
         };
         return payload.serialize(RenderPayload, self.render_payload, self.payload_buffer);
     } else {
         std.log.warn("Invalid template name: {s}", .{template_name});
-        return &.{};
+        return error.InvalidTemplateName;
     }
 }
 
-pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) Renderer {
-    const diffs = allocator.alloc(Element, max_diffs) catch unreachable;
-    @memset(diffs, .{});
-    const attributes = allocator.alloc(ElementAttribute, max_attributes) catch unreachable;
-    @memset(attributes, .{});
-    const free_texts = allocator.alloc(FreeText, max_free_texts) catch unreachable;
-    @memset(free_texts, .{});
-    const save_actions = allocator.alloc(SaveAction, max_save_actions) catch unreachable;
-    @memset(save_actions, .{});
-
-    const payload_buffer = allocator.alloc(u8, payload_buffer_size) catch unreachable;
+pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) !Renderer {
+    const payload_buffer = try allocator.alloc(u8, payload_buffer_size);
 
     return .{
         .xflow_file = xflow_file,
-        .render_payload = .{
-            .diffs = .{
-                .buffer = diffs,
-                .used_items = 0,
-            },
-            .attributes = .{
-                .buffer = attributes,
-                .used_items = 0,
-            },
-            .free_texts = .{
-                .buffer = free_texts,
-                .used_items = 0,
-            },
-            .save_actions = .{
-                .buffer = save_actions,
-                .used_items = 0,
-            },
-        },
+        .render_payload = try payload.initPayload(RenderPayload),
         .payload_buffer = payload_buffer,
     };
 }
@@ -308,36 +260,9 @@ test "RenderPayload to bytes and back" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    const diffs = alloc.alloc(Element, max_diffs) catch unreachable;
-    @memset(diffs, .{});
-    const attributes = alloc.alloc(ElementAttribute, max_attributes) catch unreachable;
-    @memset(attributes, .{});
-    const free_texts = alloc.alloc(FreeText, max_free_texts) catch unreachable;
-    @memset(free_texts, .{});
-    const save_actions = alloc.alloc(SaveAction, max_save_actions) catch unreachable;
-    @memset(save_actions, .{});
-
-    diffs[0].parent_id = 399;
-    attributes[3].parent_id = 28;
-
-    const render_payload = .{
-        .diffs = .{
-            .buffer = diffs,
-            .used_items = 2,
-        },
-        .attributes = .{
-            .buffer = attributes,
-            .used_items = 4,
-        },
-        .free_texts = .{
-            .buffer = free_texts,
-            .used_items = 0,
-        },
-        .save_actions = .{
-            .buffer = save_actions,
-            .used_items = 0,
-        },
-    };
+    const render_payload = try payload.initPayload();
+    render_payload.diffs[0].parent_id = 399;
+    render_payload.attributes[3].parent_id = 28;
 
     const payload_buffer = alloc.alloc(u8, payload_buffer_size) catch unreachable;
     const bytes = payload.serialize(RenderPayload, render_payload, payload_buffer);

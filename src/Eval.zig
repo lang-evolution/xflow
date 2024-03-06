@@ -24,7 +24,7 @@ pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_e
         },
         .non_quote_value => |non_quote_value| {
             const prop_items = non_quote_value.property.sep_items;
-            for (render_context.variables[0..render_context.variables_used]) |variable| {
+            for (render_context.variables.sliced_buffer()) |variable| {
                 if (variable.context == var_context) {
                     var is_function = false;
 
@@ -99,7 +99,7 @@ pub fn addFactsFromSaves(render_context: *RenderContext, var_context: usize, inp
     const new_builtin_string: BuiltinString = undefined;
     copyIntoBuiltinString(new_builtin_string, input_value);
     const underscore_value = RenderContext.Variable{ .name = "_value", .value = .{ .string = new_builtin_string } };
-    const context_with_value = render_context.addVariablesToContext(&.{underscore_value}, var_context);
+    const context_with_value = try render_context.addVariablesToContext(&.{underscore_value}, var_context);
 
     for (save_expr.ptr.sep_items) |save| {
         switch (save) {

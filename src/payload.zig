@@ -2,53 +2,25 @@ const std = @import("std");
 const testing = std.testing;
 const Type = std.builtin.Type;
 
-pub fn validatePayloadStruct(comptime T: type) void {
+pub fn initPayload(comptime T: type) !T {
+    // _ = payload;
+    return error.Couldnotinit;
+}
+
+pub fn payloadBufferSize(comptime T: anytype) usize {
     comptime {
-        switch (@typeInfo(T)) {
-            .Struct => |str| {
-                for (str.fields) |field| {
-                    switch (@typeInfo(field.type)) {
-                        .Struct => |inner_struct| {
-                            if (!std.mem.eql(u8, inner_struct.fields[0].name, "buffer")) {
-                                @compileError("first field must have name 'buffer'");
-                            }
-                            if (!std.mem.eql(u8, inner_struct.fields[1].name, "used_items")) {
-                                @compileError("second field must have name 'used_items'");
-                            }
-                            switch (@typeInfo(inner_struct.fields[0].type)) {
-                                .Pointer => |pointer| {
-                                    if (pointer.size != .Slice) {
-                                        @compileError("buffer must be type slice");
-                                    }
-                                    if (pointer.alignment != 1) {
-                                        @compileError("buffer must have alignment 1");
-                                    }
-                                },
-                                else => {
-                                    @compileError("buffer must be type slice");
-                                },
-                            }
-                            if (inner_struct.fields[1].type != u32) {
-                                @compileError("used_items must have type u32");
-                            }
-                        },
-                        else => {
-                            @compileError("Fields of payload struct must be structs containing the fields 'buffer' and 'used_items'");
-                        },
-                    }
-                }
-            },
-            else => {
-                @compileError("payload struct requires a struct");
-            },
+        var size: usize = @sizeOf(PayloadHeader(T));
+
+        const fields = @typeInfo(T).Struct.fields;
+        for (fields) |field| {
+            size += field.type.size;
         }
+        return size;
     }
 }
 
 pub fn PayloadHeader(comptime T: type) type {
     comptime {
-        validatePayloadStruct(T);
-
         const str = @typeInfo(T).Struct;
         var new_fields: [str.fields.len]Type.StructField = undefined;
         for (str.fields, 0..) |field, field_index| {
@@ -70,8 +42,6 @@ pub fn PayloadHeader(comptime T: type) type {
 }
 
 pub fn serialize(comptime T: type, payload: T, payload_buffer: []u8) []u8 {
-    validatePayloadStruct(T);
-
     var byte_offset: usize = 0;
 
     var header: PayloadHeader(T) = undefined;
@@ -79,7 +49,7 @@ pub fn serialize(comptime T: type, payload: T, payload_buffer: []u8) []u8 {
     const fields = @typeInfo(T).Struct.fields;
 
     inline for (fields) |field| {
-        const field_used_items = @field(@field(payload, field.name), "used_items");
+        const field_used_items = @field(payload, field.name).used;
         @field(header, field.name) = field_used_items;
     }
 
@@ -89,9 +59,9 @@ pub fn serialize(comptime T: type, payload: T, payload_buffer: []u8) []u8 {
     byte_offset += header_bytes.len;
 
     inline for (fields) |field| {
-        const field_used_items = @field(@field(payload, field.name), "used_items");
-        const field_buffer = @field(@field(payload, field.name), "buffer");
-        const buffer_bytes = std.mem.sliceAsBytes(field_buffer[0..field_used_items]);
+        const field_used = @field(payload, field.name).used;
+        const field_buffer = @field(payload, field.name).buffer;
+        const buffer_bytes = std.mem.sliceAsBytes(field_buffer[0..field_used]);
         std.mem.copyForwards(u8, payload_buffer[byte_offset..], buffer_bytes);
         byte_offset += buffer_bytes.len;
     }
@@ -100,8 +70,6 @@ pub fn serialize(comptime T: type, payload: T, payload_buffer: []u8) []u8 {
 }
 
 pub fn deserialize(comptime T: type, payload_buffer: []u8) T {
-    validatePayloadStruct(T);
-
     var byte_offset: usize = 0;
 
     var deserialized: T = undefined;
@@ -111,17 +79,17 @@ pub fn deserialize(comptime T: type, payload_buffer: []u8) T {
 
     const fields = @typeInfo(T).Struct.fields;
     inline for (fields) |field| {
-        const used_items = @field(payload_header, field.name);
+        const used = @field(payload_header, field.name);
 
         const slice_type = @typeInfo(field.type).Struct.fields[0].type;
         const item_type = @typeInfo(slice_type).Pointer.child;
 
-        const additional_offset = @sizeOf(item_type) * used_items;
+        const additional_offset = @sizeOf(item_type) * used;
         const buffer = payload_buffer[byte_offset .. byte_offset + additional_offset];
         const deserialized_items = std.mem.bytesAsSlice(item_type, buffer);
 
-        @field(@field(deserialized, field.name), "buffer") = deserialized_items;
-        @field(@field(deserialized, field.name), "used_items") = used_items;
+        @field(deserialized, field.name).buffer = deserialized_items;
+        @field(deserialized, field.name).used = used;
 
         byte_offset += additional_offset;
     }

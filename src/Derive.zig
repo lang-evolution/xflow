@@ -16,23 +16,20 @@ const BodyClause = Preprocessor.BodyClause;
 const BodyField = Preprocessor.BodyField;
 const hash = Preprocessor.hash;
 const BuiltinValue = Preprocessor.BuiltinValue;
+const DoubleSlice = @import("./double_slice.zig").DoubleSlice;
 
 const Derive = @This();
 
-const max_bindings = 1024;
-const max_derivations = 1024 * 64;
-const max_scanned_bindings = 1024 * 64;
 // 16 thousand facts for now
-const max_facts = 1000 * 16;
+const FactsDoubleSlice = DoubleSlice(Term, 1000 * 16);
+const DerivationsDoubleSlice = DoubleSlice(Term, 1024 * 64);
+const BindingsDoubleSlice = DoubleSlice([]Binding, 1024);
+const ScannedBindingsDoubleSlice = DoubleSlice(u64, 1024 * 64);
 
-facts: []Term,
-facts_used: usize = 0,
-derivations: []Term,
-derivations_used: usize = 0,
-bindings: [][]Binding,
-bindings_used: usize = 0,
-scanned_bindings: []u64,
-scanned_bindings_used: usize = 0,
+facts: FactsDoubleSlice,
+derivations: DerivationsDoubleSlice,
+bindings: BindingsDoubleSlice,
+scanned_bindings: ScannedBindingsDoubleSlice,
 
 const Binding = struct {
     matched: bool = false,
@@ -200,9 +197,10 @@ pub fn derive(self: *Derive) DeriveResult {
 }
 
 pub fn init(allocator: std.mem.Allocator, preprocessor: *Preprocessor) !Derive {
-    const facts = allocator.alloc(Term, max_facts) catch unreachable;
-    const derivations = allocator.alloc(Term, max_derivations) catch unreachable;
-    const bindings = allocator.alloc([]Binding, max_bindings) catch unreachable;
+    const facts = try FactsDoubleSlice.alloc(allocator);
+    const derivations = try DerivationsDoubleSlice.alloc(allocator);
+    const bindings = try BindingsDoubleSlice.alloc(allocator);
+    const scanned_bindings = try ScannedBindingsDoubleSlice.alloc(allocator);
 
     const hashed_rules = preprocessor.hashed_rules;
     var max_head_attributes: usize = 0;
@@ -212,12 +210,10 @@ pub fn init(allocator: std.mem.Allocator, preprocessor: *Preprocessor) !Derive {
         }
     }
 
-    for (bindings) |*binding| {
+    for (bindings.buffer) |*binding| {
         binding.* = allocator.alloc(Binding, max_head_attributes) catch unreachable;
         @memset(binding.*, .{});
     }
-
-    const scanned_bindings = allocator.alloc(u64, max_scanned_bindings) catch unreachable;
 
     return Derive{
         .facts = facts,

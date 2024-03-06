@@ -52,7 +52,7 @@ const ContextManager = struct {
             .derive = derive,
             .allocator = allocator,
             .contexts = contexts,
-            .renderer = Renderer.init(allocator, xflow_file),
+            .renderer = try Renderer.init(allocator, xflow_file),
         };
     }
 
@@ -97,7 +97,10 @@ const ContextManager = struct {
 
 fn onOpenWebSocket(context: ?*Context, handle: WebSockets.WsHandle) void {
     if (context) |inner_context| {
-        const render_result = GlobalContextManager.renderer.render("Home", inner_context);
+        const render_result = GlobalContextManager.renderer.render("Home", inner_context) catch |err| {
+            std.log.warn("Render Error: ", .{err});
+            return;
+        };
         WebSocketHandler.write(handle, render_result, false) catch {};
     } else {
         std.log.warn("Empty context onOpenWebSocket", .{});
@@ -125,7 +128,7 @@ fn onUpgrade(request: zap.Request, target_protocol: []const u8) void {
     }
 
     var context = GlobalContextManager.newContext() catch {
-        std.log.err("Reached too many connections, dropping connection", .{});
+        std.log.err("Reached more than {} connections, dropping connection", .{max_connections});
         return;
     };
 
