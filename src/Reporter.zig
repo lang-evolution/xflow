@@ -64,9 +64,9 @@ pub fn scannerLexicalErrors(self: *Reporter, errors: std.ArrayList(LexicalError)
     }
 }
 
-pub fn parseOpenCloseMismatch(self: *Reporter, opening_tag: Terminal(V.IDENTIFIER), closing_tag: Terminal(V.IDENTIFIER)) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "{s} - opening tag", .{opening_tag.term_value.?}), opening_tag.location);
-    try self.reportAtLocation(try allocPrint(self.allocator, "{s} - mismatching closing tag", .{closing_tag.term_value.?}), closing_tag.location);
+pub fn parseOpenCloseMismatch(self: *Reporter, opening_tag_name: []const u8, opening_tag_location: Location, closing_tag_name: []const u8, closing_tag_location: Location) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "{s} - opening tag", .{opening_tag_name}), opening_tag_location);
+    try self.reportAtLocation(try allocPrint(self.allocator, "{s} - mismatching closing tag", .{closing_tag_name}), closing_tag_location);
 }
 
 pub fn evalClauseMismatch(self: *Reporter, clause: Terminal(V.IDENTIFIER), expected_len: usize, actual_len: usize) !void {

@@ -223,7 +223,8 @@ fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) 
                 var result: T = undefined;
                 var prev_failures = std.ArrayList(Failure).init(self.allocator);
 
-                var matching_field: ?Terminal(V.IDENTIFIER) = null;
+                var matching_field: ?[]const u8 = null;
+                var matching_field_location: ?Location = null;
 
                 inline for (str.fields) |field| {
                     switch (try self.parseInner(field.type)) {
@@ -232,13 +233,14 @@ fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) 
                             try prev_failures.appendSlice(success.prev_failures.items);
                             @field(result, field.name) = field_value;
                             if (comptime std.mem.eql(u8, field.name, "B_match_open")) {
-                                matching_field = field_value;
+                                matching_field = field_value.term_value.?;
+                                matching_field_location = field_value.location;
                             }
                             if (comptime std.mem.eql(u8, field.name, "B_match_close")) {
                                 if (matching_field) |matching_field_inner| {
-                                    if (!std.mem.eql(u8, matching_field_inner.term_value.?, field_value.term_value.?)) {
+                                    if (!std.mem.eql(u8, matching_field_inner, field_value.term_value.?)) {
                                         if (self.reporter) |reporter| {
-                                            try reporter.parseOpenCloseMismatch(matching_field_inner, field_value);
+                                            try reporter.parseOpenCloseMismatch(matching_field_inner, matching_field_location.?, field_value.term_value.?, field_value.location);
                                         }
                                         return error.ParserOpenCloseMismatch;
                                     }

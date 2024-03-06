@@ -759,7 +759,7 @@ fn validateHtml(self: *Preprocessor, inner_html: html.HTML, variables: []const V
             try self.validateRef(immediate_ref.ref, immediate_ref.args, variables, false);
         },
         .delayed_ref => |delayed_ref| {
-            try self.validateRef(delayed_ref.ref, delayed_ref.args, variables, true);
+            try self.validateRef(delayed_ref.B_match_open, delayed_ref.args, variables, true);
             for (delayed_ref.children) |child| {
                 try self.validateHtml(child.*, variables);
             }

@@ -79,7 +79,7 @@ pub const ImmediateRef = struct {
 
 pub const DelayedRef = struct {
     _0: Terminal(V.LESS_THAN),
-    ref: Terminal(V.TEMPLATE_REF),
+    B_match_open: Terminal(V.TEMPLATE_REF),
     _1: Terminal(V.LEFT_BRACE),
     args: Optional(RefArgs),
     _2: Terminal(V.RIGHT_BRACE),
@@ -89,7 +89,7 @@ pub const DelayedRef = struct {
 
     _4: Terminal(V.LESS_THAN),
     _5: Terminal(V.FORWARD_SLASH),
-    ref_close: Terminal(V.TEMPLATE_REF),
+    B_match_close: Terminal(V.TEMPLATE_REF),
     _6: Terminal(V.GREATER_THAN),
 };
 
