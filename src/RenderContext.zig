@@ -13,11 +13,16 @@ const max_variables = 1024;
 derive: *Derive,
 preprocessor: *Preprocessor,
 current_element: u32 = 0,
-saves: []expr.SaveExpr,
+saves: []Save,
 saves_used: usize = 0,
 variables: []Variable,
 variables_used: usize = 0,
 variable_contexts_used: usize = 0,
+
+const Save = struct {
+    var_context: usize,
+    expr: expr.SaveExpr,
+};
 
 const Variable = struct {
     context: usize = 0,
@@ -65,8 +70,8 @@ pub fn recieveSavePayload(self: *RenderContext, payload: []const u8) void {
     if (deserialized.render_context_save_index >= self.saves_used) {
         std.log.warn("Save index out of range: actual = {}, max = {}\n", .{deserialized.render_context_save_index, self.saves_used});
     } else {
-        const save_expr = self.saves[deserialized.render_context_save_index];
-        Eval.addFactsFromSaves(self, 0, input, save_expr) catch |eval_error| {
+        const save = self.saves[deserialized.render_context_save_index];
+        Eval.addFactsFromSaves(self, save.var_context, input, save.expr) catch |eval_error| {
             std.log.warn("Eval error: {}\n", .{eval_error});
         };
     }
@@ -79,7 +84,7 @@ pub fn onUsed(self: *RenderContext) void {
 pub fn init(allocator: std.mem.Allocator, derive: *Derive, preprocessor: *Preprocessor) !RenderContext {
     return .{
         .derive = derive,
-        .saves = try allocator.alloc(expr.SaveExpr, max_saves),
+        .saves = try allocator.alloc(Save, max_saves),
         .variables = try allocator.alloc(Variable, max_variables),
         .preprocessor = preprocessor,
     };

@@ -71,8 +71,8 @@ pub const SavePayload = struct {
     render_context_save_index: u32 = 0,
 };
 
-fn addSave(self: *Renderer, save_expr: expr.SaveExpr, parent_id: u32, render_context: *RenderContext) void {
-    render_context.saves[render_context.saves_used] = save_expr;
+fn addSave(self: *Renderer, var_context: usize, save_expr: expr.SaveExpr, parent_id: u32, render_context: *RenderContext) void {
+    render_context.saves[render_context.saves_used] = .{ .expr = save_expr, .var_context = var_context };
 
     self.render_payload.save_actions.buffer[self.render_payload.save_actions.used_items] = .{
         .parent_id = parent_id,
@@ -93,7 +93,7 @@ fn pushAttribute(self: *Renderer, parent_id: u32, name: []const u8, value: []con
     self.render_payload.attributes.used_items += 1;
 }
 
-fn renderAttributes(self: *Renderer, attribute_option: Parser.Optional([]html.Attribute), parent_id: u32, render_context: *RenderContext) void {
+fn renderAttributes(self: *Renderer, attribute_option: Parser.Optional([]html.Attribute), parent_id: u32, render_context: *RenderContext, var_context: usize) void {
     switch (attribute_option) {
         .some => |attributes| {
             for (attributes) |attribute| {
@@ -113,7 +113,7 @@ fn renderAttributes(self: *Renderer, attribute_option: Parser.Optional([]html.At
                     .keyword => |keyword| {
                         switch (keyword) {
                             .save_attr => |save_attr| {
-                                self.addSave(save_attr.bind_expr, parent_id, render_context);
+                                self.addSave(var_context, save_attr.bind_expr, parent_id, render_context);
                             },
                             else => {},
                         }
@@ -144,37 +144,34 @@ fn pushElement(self: *Renderer, parent_id: u32, element_name: []const u8, render
     self.render_payload.diffs.used_items += 1;
 }
 
-fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *RenderContext, parent_id: u32) !void {
+fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *RenderContext, parent_id: u32, var_context: usize) !void {
     switch (inner_html) {
         .immediate_el => |immediate_el| {
             const element_name = immediate_el.name.term_value.?;
             self.pushElement(parent_id, element_name, render_context);
-            self.renderAttributes(immediate_el.attributes, render_context.current_element, render_context);
+            self.renderAttributes(immediate_el.attributes, render_context.current_element, render_context, var_context);
         },
         .delayed_el => |delayed_el| {
             const element_name = delayed_el.B_match_open.term_value.?;
             self.pushElement(parent_id, element_name, render_context);
-            self.renderAttributes(delayed_el.attributes, render_context.current_element, render_context);
+            self.renderAttributes(delayed_el.attributes, render_context.current_element, render_context, var_context);
             const new_parent_id = render_context.current_element;
             for (delayed_el.children) |child| {
-                try self.renderHtml(child.*, render_context, new_parent_id);
+                try self.renderHtml(child.*, render_context, new_parent_id, var_context);
             }
         },
         .quoted_text => |quoted_text| {
             self.pushFreeText(parent_id, quoted_text.term_value.?);
         },
         .embedded_value => |embedded_value| {
-            // TODO fix this
-            const var_context = 0;
-
             switch (try Eval.evaluateValue(render_context, var_context, embedded_value.value)) {
                 .html => return error.HtmlValuesNotSupportedYet,
+                .string => |str| {
+                    self.pushFreeText(parent_id, str);
+                },
                 .id => |id| {
                     var buffer: [256]u8 = undefined;
                     const str = try std.fmt.bufPrint(&buffer, "{}", .{id});
-                    self.pushFreeText(parent_id, str);
-                },
-                .string => |str| {
                     self.pushFreeText(parent_id, str);
                 },
                 .session => |session| {
@@ -211,7 +208,7 @@ pub fn render(self: *Renderer, template_name: []const u8, context: *Server.Conte
     }
 
     if (template) |inner_template| {
-        self.renderHtml(inner_template.html, &context.render_context, 0) catch |err| {
+        self.renderHtml(inner_template.html, &context.render_context, 0, 0) catch |err| {
             std.debug.print("rending html failed: {}", .{err});
         };
         return payload.serialize(RenderPayload, self.render_payload, self.payload_buffer);
