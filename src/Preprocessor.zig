@@ -11,6 +11,7 @@ const template = @import("./Syntax/template.zig");
 const V = Token.Variant;
 const Terminal = Parser.Terminal;
 const Optional = Parser.Optional;
+const optToOpt = Parser.optToOpt;
 
 const Preprocessor = @This();
 
@@ -437,7 +438,7 @@ fn validateQuery(self: *Preprocessor, query: expr.Query, variables: []const Vari
     if (valid_head_clause) |inner_valid_head_clause| {
         const bind_val = query.bind_vals;
 
-        if (Parser.optToOpt(expr.QueryVals, bind_val.query_vals)) |query_vals| {
+        if (optToOpt(expr.QueryVals, bind_val.query_vals)) |query_vals| {
             for (query_vals.sep_items) |query_val| {
                 const field_name = query_val.name;
                 var field_ty: ?Type = null;
@@ -733,7 +734,6 @@ fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute
 }
 
 fn validateRef(self: *Preprocessor, ref: Terminal(V.TEMPLATE_REF), args: Optional(html.RefArgs), variables: []const Variable, delayed: bool) !void {
-
     var valid_template_names = std.ArrayList([]const u8).init(self.allocator);
     var matching_template: ?template.Template = null;
 
@@ -745,16 +745,31 @@ fn validateRef(self: *Preprocessor, ref: Terminal(V.TEMPLATE_REF), args: Optiona
     }
 
     if (matching_template) |inner_matching_template| {
-        _ = inner_matching_template;
+        if (delayed) {
+            if (optToOpt(template.TemplateArgs, inner_matching_template.args)) |inner_args| {
+                if (inner_args.sep_items.len < 1 or inner_args.sep_items[0].ty.sep_items.len != 1 or
+                    !std.mem.eql(u8, inner_args.sep_items[0].ty.sep_items[0].term_value.?, "HTML"))
+                {
+                    if (self.reporter) |reporter| {
+                        try reporter.preprocessorTemplateMissingChildrenArg(ref, Location.range(inner_matching_template._1.location, inner_matching_template._2.location));
+                    }
+                    return error.PreprocessorTemplateMissingChildrenArg;
+                }
+            } else {
+                if (self.reporter) |reporter| {
+                    try reporter.preprocessorTemplateMissingChildrenArg(ref, Location.range(inner_matching_template._1.location, inner_matching_template._2.location));
+                }
+                return error.PreprocessorTemplateMissingChildrenArg;
+            }
+        }
     } else {
         if (self.reporter) |reporter| {
             try reporter.preprocessorUndeclaredTemplateName(ref, valid_template_names.items);
         }
         return error.PreprocessorUndeclaredTemplateName;
     }
-    
+
     _ = args;
-    _ = delayed;
     _ = variables;
 }
 

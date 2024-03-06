@@ -200,6 +200,12 @@ pub fn preprocessorUndeclaredTemplateName(self: *Reporter, template_ref: Termina
     try self.reportAtLocation(try allocPrint(self.allocator, "template '{s}' is not declared - template must be one of: {s}", .{ template_ref.term_value.?, valid_template_names_combined }), template_ref.location);
 }
 
+pub fn preprocessorTemplateMissingChildrenArg(self: *Reporter, template_ref: Terminal(V.TEMPLATE_REF), template_args_location: Location) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "template missing 'children: HTML' as its first arg", .{}), template_args_location);
+    try self.reportAtLocation(try allocPrint(self.allocator, "or convert this template call to immediate closing in the format '<.{s} ... />'", .{template_ref.term_value.?}), template_ref.location);
+}
+
+
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;
