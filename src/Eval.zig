@@ -11,12 +11,16 @@ const V = Token.Variant;
 const Preprocessor = @import("./Preprocessor.zig");
 const Chameleon = @import("chameleon").Chameleon;
 const BuiltinValue = Preprocessor.BuiltinValue;
+const BuiltinString = Preprocessor.BuiltinString;
+const copyIntoBuiltinString = Preprocessor.copyIntoBuiltinString;
 const optToOpt = Parser.optToOpt;
 
 pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_expr: expr.Value) !BuiltinValue {
     switch (value_expr) {
         .quote => |quote| {
-            return .{ .string = quote.term_value.? };
+            const new_builtin_string: BuiltinString = undefined;
+            Preprocessor.copyIntoBuiltinString(new_builtin_string, quote.term_value.?);
+            return .{ .string = new_builtin_string };
         },
         .non_quote_value => |non_quote_value| {
             const prop_items = non_quote_value.property.sep_items;
@@ -92,11 +96,11 @@ pub fn addFactsFromItems(render_context: *RenderContext, clause: Terminal(V.IDEN
 }
 
 pub fn addFactsFromSaves(render_context: *RenderContext, var_context: usize, input_value: []const u8, save_expr: expr.SaveExpr) !void {
-    const underscore_value = .{ .name = "_value", .value = .{ .string = input_value } };
+    const new_builtin_string: BuiltinString = undefined;
+    copyIntoBuiltinString(new_builtin_string, input_value);
+    const underscore_value = RenderContext.Variable{ .name = "_value", .value = .{ .string = new_builtin_string } };
     const context_with_value = render_context.addVariablesToContext(&.{underscore_value}, var_context);
 
-    // _ = save_expr;
-    // try pretty.print(std.heap.page_allocator, save_expr, .{});
     for (save_expr.ptr.sep_items) |save| {
         switch (save) {
             .ident => |ident| {

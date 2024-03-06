@@ -8,12 +8,14 @@ const Parser = @import("./Parser.zig");
 const Token = @import("./Token.zig");
 const Location = @import("./Location.zig");
 const template = @import("./Syntax/template.zig");
+const Renderer = @import("./Renderer.zig");
 const V = Token.Variant;
 const Terminal = Parser.Terminal;
 const Optional = Parser.Optional;
 const optToOpt = Parser.optToOpt;
 
 const Preprocessor = @This();
+pub const builtin_string_len = 1024;
 
 allocator: std.mem.Allocator,
 
@@ -37,10 +39,12 @@ pub const BuiltinValueType = enum {
     html,
 };
 
+pub const BuiltinString = [builtin_string_len]u8;
+
 pub const BuiltinValue = union(BuiltinValueType) {
     session: u64,
     id: u64,
-    string: []const u8,
+    string: BuiltinString,
     html: u64,
 };
 
@@ -79,6 +83,22 @@ const Variable = struct {
     name: Terminal(V.IDENTIFIER),
     ty: Type,
 };
+
+pub fn copyIntoBuiltinString(buffer: [builtin_string_len]u8, str: []const u8) void {
+    const slice =  @constCast(@as([]const u8, @ptrCast(&buffer)));
+    std.mem.copyForwards(u8, slice, str[0..@min(builtin_string_len, str.len)]);
+    slice[builtin_string_len - 1] = 0;
+}
+
+pub fn builtinStringToSlice(buffer: [builtin_string_len]u8) []const u8 {
+   return std.mem.sliceTo(@as([]const u8, @ptrCast(&buffer)), 0); 
+}
+
+pub fn emptyBuiltinString() BuiltinString {
+    var new_builtin_string: BuiltinString = undefined;
+    new_builtin_string[0] = 0;
+    return new_builtin_string;
+}
 
 pub fn compareTypes(ty0: Type, ty1: Type) bool {
     if (@intFromEnum(ty0) != @intFromEnum(ty1)) {

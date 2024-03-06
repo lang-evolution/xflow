@@ -9,15 +9,19 @@ const Parser = @import("./Parser.zig");
 const RenderContext = @import("./RenderContext.zig");
 const Eval = @import("./Eval.zig");
 const optToOpt = Parser.optToOpt;
+const Preprocessor = @import("./Preprocessor.zig");
+const BuiltinString = Preprocessor.BuiltinString;
+const copyIntoBuiltinString = Preprocessor.copyIntoBuiltinString;
+const emptyBuiltinString = Preprocessor.emptyBuiltinString;
 
 const max_diffs = 1024 * 32;
-const max_attributes = max_diffs * 32;
-const max_free_texts = max_diffs * 32;
-const max_save_actions = 1024 * 32;
-pub const save_input_buffer_size = 1024;
+const max_attributes = 1024;
+const max_free_texts = 1024;
+const max_save_actions = 1024;
 
 pub const payload_buffer_size = @sizeOf(payload.PayloadHeader(RenderPayload)) + @sizeOf(Element) * max_diffs +
     @sizeOf(ElementAttribute) * max_attributes + @sizeOf(FreeText) * max_free_texts;
+
 
 pub const RenderPayload = struct {
     diffs: struct {
@@ -59,7 +63,7 @@ pub const Element = struct {
 
 pub const FreeText = struct {
     parent_id: u32 = 0,
-    value: [32]u8 = [_]u8{0} ** 32,
+    value: BuiltinString = emptyBuiltinString(),
 };
 
 pub const SaveAction = struct {
@@ -68,7 +72,7 @@ pub const SaveAction = struct {
 };
 
 pub const SavePayload = struct {
-    input: [save_input_buffer_size]u8 = [_]u8{0} ** save_input_buffer_size,
+    input: BuiltinString = emptyBuiltinString(),
     render_context_save_index: u32 = 0,
 };
 
@@ -126,11 +130,10 @@ fn renderAttributes(self: *Renderer, attribute_option: Parser.Optional([]html.At
     }
 }
 
-fn pushFreeText(self: *Renderer, parent_id: u32, value: []const u8) void {
+fn pushFreeText(self: *Renderer, parent_id: u32, builtin_string: BuiltinString) void {
     const new_free_text = &self.render_payload.free_texts.buffer[self.render_payload.free_texts.used_items];
     new_free_text.parent_id = parent_id;
-
-    std.mem.copyForwards(u8, &new_free_text.value, value);
+    new_free_text.value = builtin_string;
 
     self.render_payload.free_texts.used_items += 1;
 }
@@ -152,14 +155,14 @@ fn pushValue(self: *Renderer, render_context: *RenderContext, parent_id: u32, va
             self.pushFreeText(parent_id, str);
         },
         .id => |id| {
-            var buffer: [256]u8 = undefined;
-            const str = try std.fmt.bufPrint(&buffer, "{}", .{id});
-            self.pushFreeText(parent_id, str);
+            var buffer: BuiltinString = undefined;
+            _ = try std.fmt.bufPrint(&buffer, "{}", .{id});
+            self.pushFreeText(parent_id, buffer);
         },
         .session => |session| {
-            var buffer: [256]u8 = undefined;
-            const str = try std.fmt.bufPrint(&buffer, "{}", .{session});
-            self.pushFreeText(parent_id, str);
+            var buffer: BuiltinString = undefined;
+            _ = try std.fmt.bufPrint(&buffer, "{}", .{session});
+            self.pushFreeText(parent_id, buffer);
         },
     }
 }
@@ -221,7 +224,9 @@ fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *RenderCon
             }
         },
         .quoted_text => |quoted_text| {
-            self.pushFreeText(parent_id, quoted_text.term_value.?);
+            const new_builtin_string : BuiltinString  = undefined;
+            copyIntoBuiltinString(new_builtin_string, quoted_text.term_value.?);
+            self.pushFreeText(parent_id, new_builtin_string);
         },
         .embedded_value => |embedded_value| {
             try self.pushValue(render_context, parent_id, var_context, embedded_value.value);

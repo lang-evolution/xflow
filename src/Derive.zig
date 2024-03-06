@@ -22,8 +22,8 @@ const Derive = @This();
 const max_bindings = 1024;
 const max_derivations = 1024 * 64;
 const max_scanned_bindings = 1024 * 64;
-// 16 million facts for now
-const max_facts = 1000 * 1000 * 16;
+// 16 thousand facts for now
+const max_facts = 1000 * 16;
 
 facts: []Term,
 facts_used: usize = 0,

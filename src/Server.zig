@@ -15,7 +15,7 @@ const Server = @This();
 
 const port = 8000;
 const max_body_size = 100 * 1024 * 1024;
-const max_connections = 1024 * 32;
+const max_connections = 1024 * 4;
 
 var server: Server = undefined;
 

@@ -6,6 +6,7 @@ const Eval = @import("./Eval.zig");
 const Reporter = @import("./Reporter.zig");
 const Preprocessor = @import("./Preprocessor.zig");
 const BuiltinValue = Preprocessor.BuiltinValue;
+const BuiltinString = Preprocessor.BuiltinString;
 
 const max_saves = 1024;
 const max_variables = 1024;
@@ -19,12 +20,12 @@ variables: []Variable,
 variables_used: usize = 0,
 variable_contexts_used: usize = 0,
 
-const Save = struct {
+pub const Save = struct {
     var_context: usize,
     expr: expr.SaveExpr,
 };
 
-const Variable = struct {
+pub const Variable = struct {
     context: usize = 0,
     name: []const u8,
     property: ?[]const u8 = null,

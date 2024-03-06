@@ -1,6 +1,7 @@
 const std = @import("std");
 const Renderer = @import("./Renderer.zig");
 const payload = @import("./payload.zig");
+const Preprocessor = @import("./Preprocessor.zig");
 
 // 128 Megabytes
 // const memory_size = 1024 * 1024 * 128;
@@ -56,14 +57,14 @@ export fn render() void {
     }
 }
 
-var save_input_buffer: [Renderer.save_input_buffer_size]u8 = undefined;
+var save_input_buffer: [Preprocessor.builtin_string_len]u8 = undefined;
 
 export fn saveInputBufferStart() usize {
     return @intFromPtr(&save_input_buffer[0]);
 }
 
 export fn saveInputBufferSize() usize {
-    return Renderer.save_input_buffer_size;
+    return Preprocessor.builtin_string_len;
 }
 
 export fn saveInputRecieved(render_context_save_index: usize) void {
