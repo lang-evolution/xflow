@@ -733,8 +733,26 @@ fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute
 }
 
 fn validateRef(self: *Preprocessor, ref: Terminal(V.TEMPLATE_REF), args: Optional(html.RefArgs), variables: []const Variable, delayed: bool) !void {
-    _ = self;
-    _ = ref;
+
+    var valid_template_names = std.ArrayList([]const u8).init(self.allocator);
+    var matching_template: ?template.Template = null;
+
+    for (self.templates.items) |inner_template| {
+        if (std.mem.eql(u8, ref.term_value.?, inner_template.name.term_value.?)) {
+            matching_template = inner_template;
+        }
+        try valid_template_names.append(inner_template.name.term_value.?);
+    }
+
+    if (matching_template) |inner_matching_template| {
+        _ = inner_matching_template;
+    } else {
+        if (self.reporter) |reporter| {
+            try reporter.preprocessorUndeclaredTemplateName(ref, valid_template_names.items);
+        }
+        return error.PreprocessorUndeclaredTemplateName;
+    }
+    
     _ = args;
     _ = delayed;
     _ = variables;

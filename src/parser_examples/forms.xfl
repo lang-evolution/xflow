@@ -58,7 +58,7 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
     <div .for=[post in AllPosts{}]>
         <.Post(post)>
             "stuff"
-        </.Pos>
+        </.Post>
     </div>
 </div>
 ```

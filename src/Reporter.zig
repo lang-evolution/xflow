@@ -195,6 +195,11 @@ pub fn preprocessorClauseLenMismatch(self: *Reporter, clause: Terminal(V.IDENTIF
     try self.reportAtLocation(try allocPrint(self.allocator, "clause '{s}' needs {} params, but was given {}", .{ clause.term_value.?, expected_len, actual_len }), clause.location);
 }
 
+pub fn preprocessorUndeclaredTemplateName(self: *Reporter, template_ref: Terminal(V.TEMPLATE_REF), valid_template_names: []const []const u8) !void {
+    const valid_template_names_combined = try std.mem.join(self.allocator, ", ", valid_template_names);
+    try self.reportAtLocation(try allocPrint(self.allocator, "template '{s}' is not declared - template must be one of: {s}", .{ template_ref.term_value.?, valid_template_names_combined }), template_ref.location);
+}
+
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;
