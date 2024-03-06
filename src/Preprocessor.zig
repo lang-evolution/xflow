@@ -412,7 +412,7 @@ pub fn typeToString(allocator: std.mem.Allocator, ty: Type) ![]const u8 {
         .simple => |simple| {
             if (simple.sep_items.len == 1) {
                 return simple.sep_items[0].term_value.?;
-            } else if (simple.sep_items.len == 1) {
+            } else if (simple.sep_items.len == 2) {
                 return try std.mem.concat(allocator, u8, &.{ simple.sep_items[0].term_value.?, ".", simple.sep_items[1].term_value.? });
             }
         },
@@ -794,7 +794,19 @@ fn validateRef(self: *Preprocessor, ref: Terminal(V.TEMPLATE_REF), args: Optiona
                 return error.PreprocessorImmediateTemplateArgLenMismatch;
             }
         } else {
-            // loop over args
+            for (template_args.items, call_args.items) |template_arg, call_arg| {
+                const call_arg_ty = try self.validateValue(call_arg, variables);
+                const call_arg_ty_str = try typeToString(self.allocator, call_arg_ty);
+                const template_arg_ty = .{ .simple = template_arg.ty };
+                const template_arg_ty_str = try typeToString(self.allocator, template_arg_ty);
+
+                if (!std.mem.eql(u8, call_arg_ty_str, template_arg_ty_str)) {
+                    if (self.reporter) |reporter| {
+                        try reporter.preprocessorWrongQueryPropType(call_arg_ty_str, template_arg_ty_str, calcValueLocation(call_arg));
+                    }
+                    return error.PreprocessorWrongQueryPropType;
+                }
+            }
         }
     } else {
         if (self.reporter) |reporter| {
@@ -802,8 +814,6 @@ fn validateRef(self: *Preprocessor, ref: Terminal(V.TEMPLATE_REF), args: Optiona
         }
         return error.PreprocessorUndeclaredTemplateName;
     }
-
-    _ = variables;
 }
 
 fn validateHtml(self: *Preprocessor, inner_html: html.HTML, variables: []const Variable) !void {

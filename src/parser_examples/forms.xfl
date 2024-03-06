@@ -63,7 +63,7 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
             "stuff"
         </.Post>
 
-        <.Post2()/>
+        <.Post2('asdf')/>
     </div>
 </div>
 ```
