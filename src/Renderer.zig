@@ -13,21 +13,20 @@ const Preprocessor = @import("./Preprocessor.zig");
 const BuiltinString = Preprocessor.BuiltinString;
 const copyIntoBuiltinString = Preprocessor.copyIntoBuiltinString;
 const emptyBuiltinString = Preprocessor.emptyBuiltinString;
+const double_slice = @import("./double_slice.zig");
+const DoubleSlice = double_slice.DoubleSlice;
 
-const max_diffs = 1024 * 32;
+const DiffsDoubleSlice = DoubleSlice(Element, 1024 * 32);
+
 const max_attributes = 1024;
 const max_free_texts = 1024;
 const max_save_actions = 1024;
 
-pub const payload_buffer_size = @sizeOf(payload.PayloadHeader(RenderPayload)) + @sizeOf(Element) * max_diffs +
+pub const payload_buffer_size = @sizeOf(payload.PayloadHeader(RenderPayload)) + @sizeOf(Element) * DiffsDoubleSlice.max_used() +
     @sizeOf(ElementAttribute) * max_attributes + @sizeOf(FreeText) * max_free_texts;
 
-
 pub const RenderPayload = struct {
-    diffs: struct {
-        buffer: []align(1) Element,
-        used_items: u32,
-    },
+    diffs: DiffsDoubleSlice,
     attributes: struct {
         buffer: []align(1) ElementAttribute,
         used_items: u32,

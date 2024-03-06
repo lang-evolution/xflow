@@ -36,18 +36,16 @@ pub fn Terminal(comptime variant: V) type {
         variant: V = variant,
         term_value: ?[]const u8 = null,
         location: Location = Location.zero,
-        __findme_is_terminal: void = {},
+
+        pub const terminal_variant = variant;
     };
 }
 
 pub fn getTerminalVariant(comptime T: type) ?V {
     switch (@typeInfo(T)) {
-        .Struct => |str| {
-            for (str.fields) |field| {
-                if (std.mem.eql(u8, field.name, "__findme_is_terminal")) {
-                    const terminal: T = .{};
-                    return terminal.variant;
-                }
+        .Struct => {
+            if (@hasDecl(T, "terminal_variant")) {
+                return T.terminal_variant;
             }
         },
         else => {},
@@ -78,21 +76,19 @@ pub fn optToOpt(opt: anytype) ?optionalType(@TypeOf(opt)) {
     }
 }
 
-pub fn Separated(comptime sep: V, comptime T: type) type {
+pub fn Separated(comptime outer_sep: V, comptime T: type) type {
     return struct {
-        sep_items: []T = &.{},
-        __findme_sep: V = sep,
+        sep_items: []T,
+
+        pub const separated_separator = outer_sep;
     };
 }
 
 pub fn getSeparator(comptime T: type) ?V {
     switch (@typeInfo(T)) {
-        .Struct => |str| {
-            for (str.fields) |field| {
-                if (std.mem.eql(u8, field.name, "__findme_sep")) {
-                    const separated: T = .{};
-                    return separated.__findme_sep;
-                }
+        .Struct => {
+            if (@hasDecl(T, "separated_separator")) {
+                return T.separated_separator;
             }
         },
         else => {},
