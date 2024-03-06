@@ -150,7 +150,7 @@ test "SaveExpr" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    const rule_src = "asdf.B() as some, PostBody(session, _value), PostForm{ session, asdf: g } as Post";
+    const rule_src = "asdf(''), PostBody(session, _value), PostForm{ session, asdf: g } as Post";
     const reporter = try Reporter.init(alloc, rule_src);
 
     const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
