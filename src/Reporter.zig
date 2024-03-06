@@ -209,6 +209,10 @@ pub fn preprocessorImmediateTemplateArgLenMismatch(self: *Reporter, template_cal
     try self.reportAtLocation(try allocPrint(self.allocator, "template '{s}' args are defined here", .{template_name}), template_args_location);
 }
 
+pub fn preprocessorDuplicateAttribute(self: *Reporter, attr_name: []const u8, location: Location) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "duplicate conflicting '.{s}' attribute", .{attr_name}), location);
+}
+
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;

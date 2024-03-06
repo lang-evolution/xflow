@@ -702,6 +702,9 @@ fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute
     var new_variables = std.ArrayList(Variable).init(self.allocator);
     try new_variables.appendSlice(variables);
 
+    var bind_attributes = std.ArrayList(Location).init(self.allocator);
+    var for_attributes = std.ArrayList(Location).init(self.allocator);
+
     switch (attributes) {
         .some => |inner_attributes| {
             for (inner_attributes) |attribute| {
@@ -711,6 +714,7 @@ fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute
                         switch (keyword_attribute) {
                             .bind_attr => |bind_attribute| {
                                 _ = try self.validateValue(bind_attribute.bind_expr, new_variables.items);
+                                try bind_attributes.append(bind_attribute._0.location);
                             },
                             .init_attr => |init_attribute| {
                                 for (init_attribute.bind_expr.sep_items) |init_as| {
@@ -727,6 +731,7 @@ fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute
                                     .name = for_attribute.bind_expr.loop_var,
                                     .ty = item_type,
                                 });
+                                try for_attributes.append(for_attribute._0.location);
                             },
                             .delete_attr => |delete_attribute| {
                                 try self.validateDeleteExpr(delete_attribute.bind_expr, new_variables.items);
@@ -740,6 +745,20 @@ fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute
             }
         },
         .none => {},
+    }
+
+    if (bind_attributes.items.len > 1) {
+        if (self.reporter) |reporter| {
+            try reporter.preprocessorDuplicateAttribute("bind", bind_attributes.items[1]);
+        }
+        return error.PreprocessorDuplicateAttribute;
+    }
+
+    if (for_attributes.items.len > 1) {
+        if (self.reporter) |reporter| {
+            try reporter.preprocessorDuplicateAttribute("for", for_attributes.items[1]);
+        }
+        return error.PreprocessorDuplicateAttribute;
     }
 
     return new_variables.items;
