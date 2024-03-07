@@ -28,7 +28,7 @@ pub fn DoubleSlice(comptime T: type, inner_max_used: usize) type {
 
         pub fn append(self: *@This(), item: T) !void {
             if (self.used == max_used) {
-                std.debug.print("DoubleSlice of '{s}' is out of memory", .{@typeName(T)});
+                std.debug.print("DoubleSlice of '{s}' is over its memory limit of {} items\n", .{@typeName(T), max_used});
                 return error.DoubleSliceOutOfMemory;
             } else {
                 self.buffer[self.used] = item;
@@ -38,7 +38,7 @@ pub fn DoubleSlice(comptime T: type, inner_max_used: usize) type {
 
         pub fn create(self: *@This()) !*align(1) T {
             if (self.used == max_used) {
-                std.debug.print("DoubleSlice of '{s}' is out of memory", .{@typeName(T)});
+                std.debug.print("DoubleSlice of '{s}' is over its memory limit of {} items\n", .{@typeName(T), max_used});
                 return error.DoubleSliceOutOfMemory;
             } else {
                 switch(@typeInfo(T)) {
