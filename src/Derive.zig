@@ -126,10 +126,20 @@ fn match(self: *Derive, outer_bindings: []Binding, rule_name: Hash, fields: []Ha
     }
 }
 
-pub fn derive(self: *Derive) ![]align(1) Term {
+pub fn deriveWithExistingBindings(self: *Derive, hashed_rule: Preprocessor.HashedRule, existing_bindings: []Binding) ![]align(1) Term {
     self.derivations.reset();
 
+    try self.match(existing_bindings, hashed_rule.head_name_hash, hashed_rule.head_attribute_hashes, hashed_rule.body_clause_hashes);
+
+    return self.derivations.sliced_buffer();
+}
+
+pub fn derive(self: *Derive) ![]align(1) Term {
+    self.derivations.reset();
+    self.bindings.reset();
+
     for (self.preprocessor.hashed_rules.items) |hashed_rule| {
+        std.debug.print("hashed rule: {s}\n", .{hashed_rule.head_name_hash.original});
         const bindings = try self.bindings.create();
         for (0..hashed_rule.head_attribute_hashes.len) |binding_index| {
             bindings.*[binding_index] = .{
@@ -231,10 +241,12 @@ test "Deriving Mismatched Fields" {
     const preprocessor = try Preprocessor.init(alloc, xflow_file, reporter);
 
     var eval = try init(alloc, preprocessor);
-    try eval.addFact(.{ .body_clause = hash("Asdf"), .field = hash("session"), .value = .{ .session = 200 } });
-    try eval.addFact(.{ .body_clause = hash("Asdf"), .field = hash("asdf"), .value = .{ .id = 11 } });
-    try eval.addFact(.{ .body_clause = hash("Other"), .field = hash("session"), .value = .{ .session = 100 } });
-    try eval.addFact(.{ .body_clause = hash("Other"), .field = hash("other"), .value = .{ .id = 33 } });
+    try eval.addFact(.{ .body_clause = hash("PostId"), .field = hash("session"), .value = .{ .session = 200 } });
+    try eval.addFact(.{ .body_clause = hash("PostId"), .field = hash("id"), .value = .{ .id = 1 } });
+    try eval.addFact(.{ .body_clause = hash("PostName"), .field = hash("session"), .value = .{ .session = 100 } });
+    try eval.addFact(.{ .body_clause = hash("PostName"), .field = hash("name"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("Post1") } });
+    try eval.addFact(.{ .body_clause = hash("PostBody"), .field = hash("session"), .value = .{ .session = 100 } });
+    try eval.addFact(.{ .body_clause = hash("PostBody"), .field = hash("body"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("some interesting info") } });
 
     const actual_derived = try eval.derive();
     try testing.expectEqual(0, actual_derived.len);

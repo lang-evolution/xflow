@@ -6,6 +6,8 @@ hook global WinSetOption filetype=(xflow) %{
     require-module html
     require-module prolog
 
+    set buffer comment_line '//'
+
     hook window ModeChange pop:insert:.* -group "xflow-trim-indent"  html-trim-indent
     hook window InsertChar '>' -group "xflow-indent" html-indent-on-greater-than
     hook window InsertChar \n -group "xflow-indent" html-indent-on-new-line

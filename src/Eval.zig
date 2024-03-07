@@ -64,25 +64,69 @@ pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_e
     }
 }
 
-pub fn loadQueryToVarContexts(render_context: *RenderContext, for_expr: expr.ForExpr) !void {
+pub fn loadQueryToVarContexts(render_context: *RenderContext, var_context: usize, for_expr: expr.ForExpr) !void {
     render_context.query_render_contexts.reset();
-    const derived_terms = try render_context.derive.derive();
 
-    // const hash = Preprocessor.hash;
-
-    // try render_context.derive.addFact(.{ .rule = hash("PostId"), .field = hash("session"), .value = .{ .session = 100 } });
-    // try render_context.derive.addFact(.{ .rule = hash("PostId"), .field = hash("id"), .value = .{ .id = 1 } });
-    // try render_context.derive.addFact(.{ .rule = hash("PostName"), .field = hash("session"), .value = .{ .session = 100 } });
-    // try render_context.derive.addFact(.{ .rule = hash("PostName"), .field = hash("name"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("Post1") } });
-    // try render_context.derive.addFact(.{ .rule = hash("PostBody"), .field = hash("session"), .value = .{ .session = 100 } });
-    // try render_context.derive.addFact(.{ .rule = hash("PostBody"), .field = hash("body"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("some interesting info") } });
-    
-
-        std.debug.print("terms: {}\n", .{derived_terms.len});
-    for (derived_terms) |term| {
-        std.debug.print("term: {}\n", .{term});
+    const hashed_rule_name = Preprocessor.hash(for_expr.query_expr.head_clause_name.term_value.?);
+    var binding_count: usize = 0;
+    for (render_context.preprocessor.check_body_fields.items) |check_body_field| {
+        if (check_body_field.rule_hash.hash_out == hashed_rule_name.hash_out) {
+            binding_count = check_body_field.attribute_len;
+        }
     }
-    _ = for_expr;
+
+    const bindings = try render_context.derive.bindings.create();
+    for (0..binding_count) |binding_index| {
+        bindings.*[binding_index] = .{
+            .matched = false,
+            .value = undefined,
+        };
+    }
+
+    if (optToOpt(for_expr.query_expr.query_vals)) |query_vals| {
+        for (query_vals.sep_items) |query_val| {
+            const field_name = query_val.name.term_value.?;
+            var value: ?BuiltinValue = null;
+            if (optToOpt(query_val.op_value)) |op_value| {
+                value = try evaluateValue(render_context, var_context, op_value.value);
+            } else {
+                const property_sep_items: []const Terminal(V.IDENTIFIER) = &.{query_val.name};
+                const value_expr = expr.Value{ .non_quote_value = .{ .property = .{ .sep_items = @constCast(property_sep_items) }, .call_w_braces = .none } };
+                value = try evaluateValue(render_context, var_context, value_expr);
+            }
+
+            for (render_context.preprocessor.check_body_fields.items) |check_body_field| {
+                if (check_body_field.rule_hash.hash_out == hashed_rule_name.hash_out and
+                    std.mem.eql(u8, field_name, check_body_field.field.term_value.?))
+                {
+                    // std.debug.print("binding {s} - value {}\n", .{field_name, value.?});
+                    bindings.*[check_body_field.index] = .{
+                        .matched = true,
+                        .value = value.?,
+                    };
+                }
+            }
+        }
+    }
+
+    var hashed_rule: ?Preprocessor.HashedRule = null;
+    for (render_context.preprocessor.hashed_rules.items) |inner_hashed_rule| {
+        if (inner_hashed_rule.head_name_hash.hash_out == hashed_rule_name.hash_out) {
+            hashed_rule = inner_hashed_rule;
+            break;
+        }
+    }
+
+    const derived_terms = try render_context.derive.deriveWithExistingBindings(hashed_rule.?, bindings.*);
+    // const derived_terms = try render_context.derive.derive();
+
+    // add the derive terms to contexts
+    for (derived_terms) |term| {
+        _ = term;
+        std.debug.print("found term\n", .{});
+        
+        // std.debug.print("term: {}\n", .{term});
+    }
 }
 
 pub fn addFactsFromItems(render_context: *RenderContext, clause: Terminal(V.IDENTIFIER), var_context: usize, values_expr: expr.Values) !void {
@@ -104,7 +148,7 @@ pub fn addFactsFromItems(render_context: *RenderContext, clause: Terminal(V.IDEN
                 const evaluated_value = try evaluateValue(render_context, var_context, value_expr);
                 for (render_context.preprocessor.check_body_fields.items) |check_body_field| {
                     if (check_body_field.index == value_index and clause_hash.hash_out == check_body_field.clause_hash.hash_out) {
-                        try render_context.derive.addFact(.{ .body_clause = check_body_field.rule_hash, .field = check_body_field.field_hash, .value = evaluated_value });
+                        try render_context.derive.addFact(.{ .body_clause = check_body_field.clause_hash, .field = check_body_field.field_hash, .value = evaluated_value });
                     }
                 }
             }
@@ -134,6 +178,4 @@ pub fn addFactsFromSaves(render_context: *RenderContext, var_context: usize, inp
             },
         }
     }
-
-    // render_context.derive.addFact( // TODO
 }

@@ -50,7 +50,7 @@ pub const BuiltinValue = union(BuiltinValueType) {
 
 pub const Hash = struct {
     hash_out: u32,
-    orig: []const u8,
+    original: []const u8,
 };
 
 pub const BodyClause = struct {
@@ -129,7 +129,7 @@ pub fn hash(src: []const u8) Hash {
     const hash_out: u32 = @truncate(sip_hash.finalInt());
     return Hash{
         .hash_out = hash_out,
-        .orig = src,
+        .original = src,
     };
 }
 
@@ -481,9 +481,7 @@ fn validateQuery(self: *Preprocessor, query: expr.Query, variables: []const Vari
     }
 
     if (valid_head_clause) |inner_valid_head_clause| {
-        const bind_val = query.bind_vals;
-
-        if (optToOpt(bind_val.query_vals)) |query_vals| {
+        if (optToOpt(query.query_vals)) |query_vals| {
             for (query_vals.sep_items) |query_val| {
                 const field_name = query_val.name;
                 var field_ty: ?Type = null;

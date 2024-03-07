@@ -165,7 +165,7 @@ fn renderElement(self: *Renderer, element_name: []const u8, render_context: *Ren
     }
 
     if (for_attribute) |inner_for_attribute| {
-        try Eval.loadQueryToVarContexts(render_context, inner_for_attribute);
+        try Eval.loadQueryToVarContexts(render_context, var_context, inner_for_attribute);
         for (render_context.query_render_contexts.sliced_buffer()) |inner_var_context| {
             _ = inner_var_context;
         }

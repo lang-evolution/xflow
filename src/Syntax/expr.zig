@@ -40,11 +40,9 @@ pub const QueryVals = Separated(V.COMMA, QueryVal);
 
 pub const Query = struct {
     head_clause_name: Terminal(V.IDENTIFIER),
-    bind_vals: struct {
-        _0: Terminal(V.LEFT_CURLY_BRACE),
-        query_vals: Optional(QueryVals),
-        _1: Terminal(V.RIGHT_CURLY_BRACE),
-    },
+    _0: Terminal(V.LEFT_CURLY_BRACE),
+    query_vals: Optional(QueryVals),
+    _1: Terminal(V.RIGHT_CURLY_BRACE),
 };
 
 pub const ForExpr = struct {

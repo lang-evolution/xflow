@@ -12,11 +12,6 @@ CommentForm(session, post_id, id, body) :-
 AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 
 
-Test0(session, asdf, other) :-
-    Asdf(@session: Session, asdf: Id),
-    Other(@session: Session, other: Id).
-
-
 ```Post(children: HTML, post: AllPosts.Item)
 <div>
     <div .init=['asdf' as something]>
@@ -47,23 +42,25 @@ Test0(session, asdf, other) :-
         <div>"Post Id: "</div>
         <div>[post_id]</div>
         <div .bind=[session]/>
-        <input type="hidden" .save=[PostId(session,  post_id)] />
+        // <input type="hidden" .save=[PostId(session,  post_id)] />
+        <input placeholder="Id" .save=[PostId(session, post_id)] />
         <input placeholder="Name" .save=[PostName(session, _value)] />
         <input placeholder="Body" .save=[PostBody(session, _value)] />
-        <input placeholder="PureValues" .save=[PostId(session, post_id)] />
+
+        <div .for=[post_form in PostForm{ body: 'asdf' }] />
         
         <form .save=[CommentId(session, post_id, gen_id()), CommentBody(session, post_id, '')]>
             <button type="submit">"New Comment"</button>
         </form>
 
-        <div .for=[comment_form in CommentForm{ session, post_id }]>
-            <form .save=[comment_form as Comment]>
-                <input placeholder="Body" .save=[CommentBody(session, post_id, _value)] />
-            </form>
-            <form .delete=[comment_form]>
-                <button type="submit">"Remove"</button>
-            </form>
-        </div>
+        // <div .for=[comment_form in CommentForm{ session, post_id }]>
+        //     <form .save=[comment_form as Comment]>
+        //         <input placeholder="Body" .save=[CommentBody(session, post_id, _value)] />
+        //     </form>
+        //     <form .delete=[comment_form]>
+        //         <button type="submit">"Remove"</button>
+        //     </form>
+        // </div>
 
         <button type="submit">"Create Post"</button>
     </form>
