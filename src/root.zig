@@ -6,6 +6,7 @@ pub const Syntax = @import("./Syntax.zig");
 pub const Eval = @import("./Eval.zig");
 pub const Renderer = @import("./Renderer.zig");
 pub const payload = @import("./payload.zig");
+pub const Derive = @import("./Derive.zig");
 
 test {
     testing.refAllDecls(@This());

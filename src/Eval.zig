@@ -64,6 +64,14 @@ pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_e
     }
 }
 
+pub fn loadQueryToVarContexts(render_context: *RenderContext, for_expr: expr.ForExpr) !void {
+    render_context.query_render_contexts.reset();
+    const derived_terms = try render_context.derive.derive();
+    _ = derived_terms;
+    
+    _ = for_expr;
+}
+
 pub fn addFactsFromItems(render_context: *RenderContext, clause: Terminal(V.IDENTIFIER), var_context: usize, values_expr: expr.Values) !void {
     const clause_hash = Preprocessor.hash(clause.term_value.?);
 

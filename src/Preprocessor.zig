@@ -85,7 +85,7 @@ const Variable = struct {
 };
 
 pub fn copyIntoBuiltinString(str: []const u8) BuiltinString {
-    var buffer: [builtin_string_len]u8 = undefined;
+    var buffer: [builtin_string_len]u8 = [_]u8{0} ** builtin_string_len;
     for (0..builtin_string_len) |index| {
         if (index == str.len) {
             buffer[index] = 0;

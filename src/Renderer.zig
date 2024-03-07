@@ -116,9 +116,7 @@ fn pushValue(self: *Renderer, render_context: *RenderContext, parent_id: u32, va
 fn renderElement(self: *Renderer, element_name: []const u8, render_context: *RenderContext, parent_id: u32, old_var_context: usize, outer_attributes: Optional([]html.Attribute), children: []*const html.HTML) !void {
     var var_context = old_var_context;
 
-    try self.pushElement(parent_id, element_name, render_context);
-
-    const new_parent_id = render_context.current_element;
+    const new_parent_id = render_context.current_element + 1;
 
     var for_attribute: ?expr.ForExpr = null;
     var bind_attribute: ?expr.BindExpr = null;
@@ -166,11 +164,20 @@ fn renderElement(self: *Renderer, element_name: []const u8, render_context: *Ren
         }
     }
 
-    if (bind_attribute) |inner_bind_attribute| {
-        try self.pushValue(render_context, new_parent_id, var_context, inner_bind_attribute);
+    if (for_attribute) |inner_for_attribute| {
+        try Eval.loadQueryToVarContexts(render_context, inner_for_attribute);
+        for (render_context.query_render_contexts.sliced_buffer()) |inner_var_context| {
+            _ = inner_var_context;
+        }
     } else {
-        for (children) |child| {
-            try self.renderHtml(child.*, render_context, new_parent_id, var_context);
+        try self.pushElement(parent_id, element_name, render_context);
+
+        if (bind_attribute) |inner_bind_attribute| {
+            try self.pushValue(render_context, new_parent_id, var_context, inner_bind_attribute);
+        } else {
+            for (children) |child| {
+                try self.renderHtml(child.*, render_context, new_parent_id, var_context);
+            }
         }
     }
 }

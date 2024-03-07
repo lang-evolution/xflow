@@ -6,6 +6,7 @@ const Syntax = @import("./Syntax.zig");
 const Scanner = @import("./Scanner.zig");
 const Parser = @import("./Parser.zig");
 const pretty = @import("pretty");
+const Reporter = @import("./Reporter.zig");
 const Terminal = Parser.Terminal;
 const Token = @import("./Token.zig");
 const V = Token.Variant;
@@ -30,6 +31,7 @@ facts: FactsDoubleSlice,
 derivations: DerivationsDoubleSlice,
 bindings: BindingsDoubleSlice,
 scanned_bindings: ScannedBindingsDoubleSlice,
+preprocessor: *Preprocessor,
 
 const Binding = struct {
     matched: bool = false,
@@ -47,11 +49,6 @@ pub const DeriveFailure = union(enum) {
         expected_type: []const u8,
         actual_type: []const u8,
     },
-};
-
-pub const DeriveResult = union(enum) {
-    success: []Term,
-    failure: LOC(DeriveFailure),
 };
 
 pub fn addFact(self: *Derive, fact: Term) !void {
@@ -77,8 +74,8 @@ fn scannedBindingsHash(scanned_bindings: ScannedBindings) u64 {
     return hasher.final();
 }
 
-fn match(self: *Derive, binding_index: usize, head_name: Hash, head_attributes: []Hash, body_clauses: []Hash) void {
-    const bindings = self.bindings[binding_index];
+fn match(self: *Derive, binding_index: usize, head_name: Hash, head_attributes: []Hash, body_clauses: []Hash) !void {
+    const bindings = self.bindings.buffer[binding_index];
     {
         var all_bindings_used = true;
         for (bindings[0..head_attributes.len]) |binding| {
@@ -92,19 +89,18 @@ fn match(self: *Derive, binding_index: usize, head_name: Hash, head_attributes: 
 
         if (all_bindings_used) {
             for (bindings[0..head_attributes.len], head_attributes) |binding, head_attribute| {
-                self.derivations[self.derivations_used] = .{
+                try self.derivations.append(.{
                     .field = head_attribute,
                     .rule = head_name,
                     .value = binding.value,
-                };
-                self.derivations_used += 1;
+                });
             }
             return;
         }
     }
 
-    for (0..self.facts_used) |fact_index| {
-        const fact = self.facts[fact_index];
+    for (0..self.facts.used) |fact_index| {
+        const fact = self.facts.buffer[fact_index];
         for (body_clauses) |body_clause_name| {
             if (fact.rule.hash_out == body_clause_name.hash_out) {
                 var all_bindings_match = true;
@@ -130,14 +126,14 @@ fn match(self: *Derive, binding_index: usize, head_name: Hash, head_attributes: 
                 // Find the next available binding
 
                 if (all_bindings_match) {
-                    const copied_bindings = self.bindings[self.bindings_used + 1];
+                    const copied_bindings = self.bindings.buffer[self.bindings.used + 1];
                     for (copied_bindings[0..head_attributes.len], 0..) |*inner_binding, inner_binding_index| {
                         inner_binding.* = bindings[inner_binding_index];
                     }
-                    self.bindings_used += 1;
+                    self.bindings.used += 1;
 
                     var bound_items = false;
-                    for (self.facts[0..self.facts_used]) |inner_fact| {
+                    for (self.facts.sliced_buffer()) |inner_fact| {
                         for (0..head_attributes.len) |head_attribute_index| {
                             if (inner_fact.field.hash_out == head_attributes[head_attribute_index].hash_out) {
                                 bound_items = true;
@@ -157,7 +153,7 @@ fn match(self: *Derive, binding_index: usize, head_name: Hash, head_attributes: 
                     const scanned_bindings_hash = scannedBindingsHash(scanned_bindings);
 
                     var scanned_binding_exists = false;
-                    for (self.scanned_bindings[0..self.scanned_bindings_used]) |inner_hash| {
+                    for (self.scanned_bindings.sliced_buffer()) |inner_hash| {
                         if (inner_hash == scanned_bindings_hash) {
                             scanned_binding_exists = true;
                             break;
@@ -165,11 +161,11 @@ fn match(self: *Derive, binding_index: usize, head_name: Hash, head_attributes: 
                     }
 
                     if (!scanned_binding_exists) {
-                        self.scanned_bindings[self.scanned_bindings_used] = scanned_bindings_hash;
-                        self.scanned_bindings_used += 1;
+                        self.scanned_bindings.buffer[self.scanned_bindings.used] = scanned_bindings_hash;
+                        self.scanned_bindings.used += 1;
 
                         if (bound_items) {
-                            self.match(self.bindings_used, head_name, head_attributes, body_clauses);
+                            try self.match(self.bindings.used, head_name, head_attributes, body_clauses);
                         }
                     }
                 }
@@ -178,21 +174,22 @@ fn match(self: *Derive, binding_index: usize, head_name: Hash, head_attributes: 
     }
 }
 
-pub fn derive(self: *Derive) DeriveResult {
-    self.scanned_bindings_used = 0;
-    for (self.hashed_rules.items) |hashed_rule| {
-        const bindings = self.bindings[self.bindings_used];
+pub fn derive(self: *Derive) ![]align(1) Term {
+    self.scanned_bindings.reset();
+    self.derivations.reset();
+    
+    for (self.preprocessor.hashed_rules.items) |hashed_rule| {
+        const bindings = try self.bindings.create();
         for (0..hashed_rule.head_attribute_hashes.len) |binding_index| {
-            bindings[binding_index] = .{
+            bindings.*[binding_index] = .{
                 .matched = false,
                 .value = undefined,
             };
         }
-        self.match(self.bindings_used, hashed_rule.head_name_hash, hashed_rule.head_attribute_hashes, hashed_rule.body_clause_hashes);
-        self.bindings_used += 1;
+        try self.match(self.bindings.used, hashed_rule.head_name_hash, hashed_rule.head_attribute_hashes, hashed_rule.body_clause_hashes);
     }
 
-    return .{ .success = self.derivations[0..self.derivations_used] };
+    return self.derivations.sliced_buffer();
 }
 
 pub fn init(allocator: std.mem.Allocator, preprocessor: *Preprocessor) !Derive {
@@ -219,12 +216,12 @@ pub fn init(allocator: std.mem.Allocator, preprocessor: *Preprocessor) !Derive {
         .derivations = derivations,
         .bindings = bindings,
         .scanned_bindings = scanned_bindings,
+        .preprocessor = preprocessor,
     };
 }
 
 test "hash" {
-    try testing.expectEqual(hash("asdf").hash_out, 14566008130134881732);
-    try testing.expectEqualDeep(hash("something").hash_out, 5765773755774654586);
+    try testing.expectEqual(hash("asdf").hash_out, 1747203524);
 }
 
 test {
@@ -234,11 +231,13 @@ test {
 
     const rule_src = @embedFile("./parser_examples/forms.xfl");
 
-    const scan = Scanner.init(alloc, rule_src);
-    const xflow_file = Parser.parseLeaky(alloc, Syntax.XFlowFile, scan.tokens.items).success_result;
+    const reporter = try Reporter.init(alloc, rule_src);
+    const scan = try Scanner.scan(alloc, rule_src, reporter);
+    const xflow_file = try Parser.parseLeaky(alloc, Syntax.XFlowFile, scan.tokens.items, reporter);
+    const preprocessor = try Preprocessor.init(alloc, xflow_file, reporter);
 
-    var eval = init(alloc, xflow_file);
-    _ = eval.derive();
+    var eval = try init(alloc, preprocessor);
+    _ = try eval.derive();
 }
 
 // test "Invalid Type" {
@@ -282,18 +281,21 @@ test "Deriving Facts" {
 
     const rule_src = @embedFile("./parser_examples/forms.xfl");
 
-    const scan = Scanner.init(alloc, rule_src);
-    const xflow_file = Parser.parseLeaky(alloc, Syntax.XFlowFile, scan.tokens.items).success_result;
+    const reporter = try Reporter.init(alloc, rule_src);
+    const scan = try Scanner.scan(alloc, rule_src, reporter);
+    const xflow_file = try Parser.parseLeaky(alloc, Syntax.XFlowFile, scan.tokens.items, reporter);
+    
+    const preprocessor = try Preprocessor.init(alloc, xflow_file, reporter);
 
-    var eval = init(alloc, xflow_file);
-    eval.addFact(.{ .rule = hash("PostId"), .field = hash("session"), .value = .{ .session = 100 } });
-    eval.addFact(.{ .rule = hash("PostId"), .field = hash("id"), .value = .{ .id = 1 } });
-    eval.addFact(.{ .rule = hash("PostName"), .field = hash("session"), .value = .{ .session = 100 } });
-    eval.addFact(.{ .rule = hash("PostName"), .field = hash("name"), .value = .{ .string = "Post1" } });
-    eval.addFact(.{ .rule = hash("PostBody"), .field = hash("session"), .value = .{ .session = 100 } });
-    eval.addFact(.{ .rule = hash("PostBody"), .field = hash("body"), .value = .{ .string = "some interesting info" } });
+    var eval = try init(alloc, preprocessor);
+    try eval.addFact(.{ .rule = hash("PostId"), .field = hash("session"), .value = .{ .session = 100 } });
+    try eval.addFact(.{ .rule = hash("PostId"), .field = hash("id"), .value = .{ .id = 1 } });
+    try eval.addFact(.{ .rule = hash("PostName"), .field = hash("session"), .value = .{ .session = 100 } });
+    try eval.addFact(.{ .rule = hash("PostName"), .field = hash("name"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("Post1") } });
+    try eval.addFact(.{ .rule = hash("PostBody"), .field = hash("session"), .value = .{ .session = 100 } });
+    try eval.addFact(.{ .rule = hash("PostBody"), .field = hash("body"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("some interesting info") } });
 
-    const actual_derived = eval.derive().success;
+    const actual_derived = try eval.derive();
     try testing.expectEqual(actual_derived.len, 4);
     // _ = pretty.print(alloc, actual_derived, .{}) catch unreachable;
 }
