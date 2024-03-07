@@ -133,13 +133,13 @@ fn match(self: *Derive, binding_index: usize, head_name: Hash, head_attributes: 
                     self.bindings.used += 1;
 
                     var bound_items = false;
-                    for (self.facts.sliced_buffer()) |inner_fact| {
-                        for (0..head_attributes.len) |head_attribute_index| {
-                            if (inner_fact.field.hash_out == head_attributes[head_attribute_index].hash_out) {
+                    for (0..head_attributes.len) |head_attribute_index| {
+                        if (!bindings[head_attribute_index].matched) {
+                            if (fact.field.hash_out == head_attributes[head_attribute_index].hash_out) {
                                 bound_items = true;
                                 copied_bindings[head_attribute_index] = .{
                                     .matched = true,
-                                    .value = inner_fact.value,
+                                    .value = fact.value,
                                 };
                             }
                         }
@@ -177,7 +177,7 @@ fn match(self: *Derive, binding_index: usize, head_name: Hash, head_attributes: 
 pub fn derive(self: *Derive) ![]align(1) Term {
     self.scanned_bindings.reset();
     self.derivations.reset();
-    
+
     for (self.preprocessor.hashed_rules.items) |hashed_rule| {
         const bindings = try self.bindings.create();
         for (0..hashed_rule.head_attribute_hashes.len) |binding_index| {
@@ -284,7 +284,7 @@ test "Deriving Facts" {
     const reporter = try Reporter.init(alloc, rule_src);
     const scan = try Scanner.scan(alloc, rule_src, reporter);
     const xflow_file = try Parser.parseLeaky(alloc, Syntax.XFlowFile, scan.tokens.items, reporter);
-    
+
     const preprocessor = try Preprocessor.init(alloc, xflow_file, reporter);
 
     var eval = try init(alloc, preprocessor);
@@ -296,6 +296,32 @@ test "Deriving Facts" {
     try eval.addFact(.{ .rule = hash("PostBody"), .field = hash("body"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("some interesting info") } });
 
     const actual_derived = try eval.derive();
-    try testing.expectEqual(actual_derived.len, 4);
+    try testing.expectEqual(4, actual_derived.len);
+
     // _ = pretty.print(alloc, actual_derived, .{}) catch unreachable;
+}
+
+test "Deriving Mismatched Fields" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    const rule_src = @embedFile("./parser_examples/forms.xfl");
+
+    const reporter = try Reporter.init(alloc, rule_src);
+    const scan = try Scanner.scan(alloc, rule_src, reporter);
+    const xflow_file = try Parser.parseLeaky(alloc, Syntax.XFlowFile, scan.tokens.items, reporter);
+
+    const preprocessor = try Preprocessor.init(alloc, xflow_file, reporter);
+
+    var eval = try init(alloc, preprocessor);
+    try eval.addFact(.{ .rule = hash("Asdf"), .field = hash("session"), .value = .{ .session = 200 } });
+    try eval.addFact(.{ .rule = hash("Asdf"), .field = hash("asdf"), .value = .{ .id = 11 } });
+    try eval.addFact(.{ .rule = hash("Other"), .field = hash("session"), .value = .{ .session = 100 } });
+    try eval.addFact(.{ .rule = hash("Other"), .field = hash("other"), .value = .{ .id = 33 } });
+
+    const actual_derived = try eval.derive();
+    // try testing.expectEqual(0, actual_derived.len);
+
+    _ = pretty.print(alloc, actual_derived, .{}) catch unreachable;
 }

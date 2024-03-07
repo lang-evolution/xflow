@@ -67,8 +67,21 @@ pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_e
 pub fn loadQueryToVarContexts(render_context: *RenderContext, for_expr: expr.ForExpr) !void {
     render_context.query_render_contexts.reset();
     const derived_terms = try render_context.derive.derive();
-    _ = derived_terms;
+
+    // const hash = Preprocessor.hash;
+
+    // try render_context.derive.addFact(.{ .rule = hash("PostId"), .field = hash("session"), .value = .{ .session = 100 } });
+    // try render_context.derive.addFact(.{ .rule = hash("PostId"), .field = hash("id"), .value = .{ .id = 1 } });
+    // try render_context.derive.addFact(.{ .rule = hash("PostName"), .field = hash("session"), .value = .{ .session = 100 } });
+    // try render_context.derive.addFact(.{ .rule = hash("PostName"), .field = hash("name"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("Post1") } });
+    // try render_context.derive.addFact(.{ .rule = hash("PostBody"), .field = hash("session"), .value = .{ .session = 100 } });
+    // try render_context.derive.addFact(.{ .rule = hash("PostBody"), .field = hash("body"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("some interesting info") } });
     
+
+        std.debug.print("terms: {}\n", .{derived_terms.len});
+    for (derived_terms) |term| {
+        std.debug.print("term: {}\n", .{term});
+    }
     _ = for_expr;
 }
 

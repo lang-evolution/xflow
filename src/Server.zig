@@ -42,7 +42,7 @@ const ContextManager = struct {
         const contexts = try allocator.alloc(Context, max_connections);
         const derive = try allocator.create(Derive);
         derive.* = try Derive.init(allocator, preprocessor);
-        
+
         for (contexts) |*context| {
             context.* = .{
                 .render_context = try RenderContext.init(allocator, derive, preprocessor),
@@ -113,11 +113,16 @@ fn onCloseWebSocket(context: ?*Context, uuid: isize) void {
 }
 
 fn onWebSocketMessage(context: ?*Context, handle: WebSockets.WsHandle, message: []const u8, is_text: bool) void {
-    _ = handle;
     _ = is_text;
 
     if (context) |inner_context| {
-        inner_context.render_context.recieveSavePayload(message);        
+        inner_context.render_context.recieveSavePayload(message);
+
+        const render_result = GlobalContextManager.renderer.render("Home", inner_context) catch |err| {
+            std.log.warn("Render Error: {}", .{err});
+            return;
+        };
+        WebSocketHandler.write(handle, render_result, false) catch {};
     }
 }
 
