@@ -218,6 +218,10 @@ pub fn preprocessorBindAndFor(self: *Reporter, for_location: Location, bind_loca
     try self.reportAtLocation(try allocPrint(self.allocator, "conflicting '.bind' attribute", .{}), bind_location);
 }
 
+pub fn preprocessorBindWithChildren(self: *Reporter, bind_location: Location) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "'.bind' attribute conflicts with element's children", .{}), bind_location);
+}
+
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;

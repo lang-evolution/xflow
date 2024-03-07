@@ -18,7 +18,9 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
     </div>
     <div>[children]</div>
     <div>[post.name]</div>
-    <div .bind=[post.body]></div>
+    <div .bind=[post.body]>
+        "Discarded"
+    </div>
     <div>
         "Comments:"
         <div .for=[comment in AllComments{ post_id: post.id }]>

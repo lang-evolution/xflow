@@ -724,7 +724,7 @@ fn validateSaveExpr(self: *Preprocessor, save_expr: expr.SaveExpr, variables: []
     }
 }
 
-fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute), variables: []const Variable) ![]const Variable {
+fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute), variables: []const Variable, children: bool) ![]const Variable {
     var new_variables = std.ArrayList(Variable).init(self.allocator);
     try new_variables.appendSlice(variables);
 
@@ -739,8 +739,15 @@ fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute
                     .keyword => |keyword_attribute| {
                         switch (keyword_attribute) {
                             .bind_attr => |bind_attribute| {
-                                _ = try self.validateValue(bind_attribute.bind_expr, new_variables.items);
-                                try bind_attributes.append(bind_attribute._0.location);
+                                if (children) {
+                                    if (self.reporter) |reporter| {
+                                        try reporter.preprocessorBindWithChildren(bind_attribute._0.location);
+                                    }
+                                    return error.PreprocessorBindWithChildren;
+                                } else {
+                                    _ = try self.validateValue(bind_attribute.bind_expr, new_variables.items);
+                                    try bind_attributes.append(bind_attribute._0.location);
+                                }
                             },
                             .init_attr => |init_attribute| {
                                 for (init_attribute.bind_expr.sep_items) |init_as| {
@@ -883,10 +890,10 @@ fn validateRef(self: *Preprocessor, ref: Terminal(V.TEMPLATE_REF), args: Optiona
 fn validateHtml(self: *Preprocessor, inner_html: html.HTML, variables: []const Variable) !void {
     switch (inner_html) {
         .immediate_el => |immediate_el| {
-            _ = try self.validateAttributes(immediate_el.attributes, variables);
+            _ = try self.validateAttributes(immediate_el.attributes, variables, false);
         },
         .delayed_el => |delayed_el| {
-            const updated_variables = try self.validateAttributes(delayed_el.attributes, variables);
+            const updated_variables = try self.validateAttributes(delayed_el.attributes, variables, delayed_el.children.len > 0);
             for (delayed_el.children) |child| {
                 try self.validateHtml(child.*, updated_variables);
             }
