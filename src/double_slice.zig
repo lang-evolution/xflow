@@ -41,6 +41,12 @@ pub fn DoubleSlice(comptime T: type, inner_max_used: usize) type {
                 std.debug.print("DoubleSlice of '{s}' is out of memory", .{@typeName(T)});
                 return error.DoubleSliceOutOfMemory;
             } else {
+                switch(@typeInfo(T)) {
+                    .Struct => {
+                        self.buffer[self.used] = .{};
+                    },
+                    else => {},
+                }
                 const current_used = self.used;
                 self.used += 1;
                 return @constCast(&self.buffer[current_used]);
