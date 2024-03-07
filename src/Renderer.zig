@@ -133,12 +133,12 @@ fn pushValue(self: *Renderer, render_context: *RenderContext, parent_id: u32, va
         },
         .id => |id| {
             var buffer: BuiltinString = undefined;
-            _ = try std.fmt.bufPrint(&buffer, "{}", .{id});
+            _ = try std.fmt.bufPrint(&buffer, "{}\x00", .{id});
             try self.pushFreeText(parent_id, buffer);
         },
         .session => |session| {
             var buffer: BuiltinString = undefined;
-            _ = try std.fmt.bufPrint(&buffer, "{}", .{session});
+            _ = try std.fmt.bufPrint(&buffer, "{}\x00", .{session});
             try self.pushFreeText(parent_id, buffer);
         },
     }
@@ -200,8 +200,8 @@ fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *RenderCon
             }
         },
         .quoted_text => |quoted_text| {
-            const new_builtin_string: BuiltinString = undefined;
-            copyIntoBuiltinString(new_builtin_string, quoted_text.term_value.?);
+            const new_builtin_string: BuiltinString = copyIntoBuiltinString(quoted_text.term_value.?);
+            std.debug.print("str: {s}\n", .{new_builtin_string});
             try self.pushFreeText(parent_id, new_builtin_string);
         },
         .embedded_value => |embedded_value| {

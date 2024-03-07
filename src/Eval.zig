@@ -18,9 +18,7 @@ const optToOpt = Parser.optToOpt;
 pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_expr: expr.Value) !BuiltinValue {
     switch (value_expr) {
         .quote => |quote| {
-            const new_builtin_string: BuiltinString = undefined;
-            Preprocessor.copyIntoBuiltinString(new_builtin_string, quote.term_value.?);
-            return .{ .string = new_builtin_string };
+            return .{ .string = Preprocessor.copyIntoBuiltinString(quote.term_value.?) };
         },
         .non_quote_value => |non_quote_value| {
             const prop_items = non_quote_value.property.sep_items;
@@ -96,8 +94,7 @@ pub fn addFactsFromItems(render_context: *RenderContext, clause: Terminal(V.IDEN
 }
 
 pub fn addFactsFromSaves(render_context: *RenderContext, var_context: usize, input_value: []const u8, save_expr: expr.SaveExpr) !void {
-    const new_builtin_string: BuiltinString = undefined;
-    copyIntoBuiltinString(new_builtin_string, input_value);
+    const new_builtin_string: BuiltinString = copyIntoBuiltinString(input_value);
     const underscore_value = RenderContext.Variable{ .name = "_value", .value = .{ .string = new_builtin_string } };
     const context_with_value = try render_context.addVariablesToContext(&.{underscore_value}, var_context);
 

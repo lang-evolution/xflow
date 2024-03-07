@@ -84,14 +84,20 @@ const Variable = struct {
     ty: Type,
 };
 
-pub fn copyIntoBuiltinString(buffer: [builtin_string_len]u8, str: []const u8) void {
-    const slice =  @constCast(@as([]const u8, @ptrCast(&buffer)));
-    std.mem.copyForwards(u8, slice, str[0..@min(builtin_string_len, str.len)]);
-    slice[builtin_string_len - 1] = 0;
+pub fn copyIntoBuiltinString(str: []const u8) BuiltinString {
+    var buffer: [builtin_string_len]u8 = undefined;
+    for (0..builtin_string_len) |index| {
+        if (index == str.len) {
+            buffer[index] = 0;
+            break;
+        }
+        buffer[index] = str[index];
+    }
+    return buffer;
 }
 
 pub fn builtinStringToSlice(buffer: [builtin_string_len]u8) []const u8 {
-   return std.mem.sliceTo(@as([]const u8, @ptrCast(&buffer)), 0); 
+    return std.mem.sliceTo(@as([]const u8, @ptrCast(&buffer)), 0);
 }
 
 pub fn emptyBuiltinString() BuiltinString {
