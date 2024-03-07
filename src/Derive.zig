@@ -67,17 +67,6 @@ pub fn fieldValueType(value: BuiltinValue) []const u8 {
     };
 }
 
-pub const ScannedBindings = struct {
-    head_name: Hash,
-    bindings: []Binding,
-};
-
-fn scannedBindingsHash(scanned_bindings: ScannedBindings) u64 {
-    var hasher = std.hash.Wyhash.init(0);
-    std.hash.autoHashStrat(&hasher, scanned_bindings, .Deep);
-    return hasher.final();
-}
-
 fn match(self: *Derive, outer_bindings: []Binding, rule_name: Hash, fields: []Hash, body_clauses: []Hash) !void {
     const binding_count = fields.len;
     const bindings = outer_bindings[0..binding_count];
