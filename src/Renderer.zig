@@ -9,6 +9,7 @@ const Parser = @import("./Parser.zig");
 const RenderContext = @import("./RenderContext.zig");
 const Eval = @import("./Eval.zig");
 const optToOpt = Parser.optToOpt;
+const Optional = Parser.Optional;
 const Preprocessor = @import("./Preprocessor.zig");
 const BuiltinString = Preprocessor.BuiltinString;
 const copyIntoBuiltinString = Preprocessor.copyIntoBuiltinString;
@@ -78,38 +79,6 @@ fn pushAttribute(self: *Renderer, parent_id: u32, name: []const u8, value: []con
     std.mem.copyForwards(u8, &new_attribute.value, value);
 }
 
-fn renderAttributes(self: *Renderer, attribute_option: Parser.Optional([]html.Attribute), parent_id: u32, render_context: *RenderContext, var_context: usize) !void {
-    switch (attribute_option) {
-        .some => |attributes| {
-            for (attributes) |attribute| {
-                switch (attribute) {
-                    .basic => |basic| {
-                        const name = basic.name.term_value.?;
-                        var value: []const u8 = "";
-                        switch (basic.eq_value) {
-                            .some => |eq_value| {
-                                value = eq_value.value.term_value.?;
-                            },
-                            else => {},
-                        }
-
-                        try self.pushAttribute(parent_id, name, value);
-                    },
-                    .keyword => |keyword| {
-                        switch (keyword) {
-                            .save_attr => |save_attr| {
-                                try self.addSave(var_context, save_attr.bind_expr, parent_id, render_context);
-                            },
-                            else => {},
-                        }
-                    },
-                }
-            }
-        },
-        .none => {},
-    }
-}
-
 fn pushFreeText(self: *Renderer, parent_id: u32, builtin_string: BuiltinString) !void {
     var new_free_text = try self.render_payload.free_texts.create();
     new_free_text.parent_id = parent_id;
@@ -144,60 +113,89 @@ fn pushValue(self: *Renderer, render_context: *RenderContext, parent_id: u32, va
     }
 }
 
-fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *RenderContext, parent_id: u32, old_var_context: usize) !void {
+fn renderElement(self: *Renderer, element_name: []const u8, render_context: *RenderContext, parent_id: u32, old_var_context: usize, outer_attributes: Optional([]html.Attribute), children: []*const html.HTML) !void {
     var var_context = old_var_context;
 
+    try self.pushElement(parent_id, element_name, render_context);
+
+    const new_parent_id = render_context.current_element;
+
+    var for_attribute: ?expr.ForExpr = null;
+    var bind_attribute: ?expr.BindExpr = null;
+
+    if (optToOpt(outer_attributes)) |attributes| {
+        for (attributes) |attribute| {
+            switch (attribute) {
+                .basic => |basic| {
+                    const name = basic.name.term_value.?;
+                    var value: []const u8 = "";
+
+                    if (optToOpt(basic.eq_value)) |eq_value| {
+                        value = eq_value.value.term_value.?;
+                    }
+
+                    try self.pushAttribute(new_parent_id, name, value);
+                },
+                .keyword => |keyword| {
+                    switch (keyword) {
+                        .save_attr => |save_attr| {
+                            try self.addSave(var_context, save_attr.bind_expr, new_parent_id, render_context);
+                        },
+                        .bind_attr => |inner_bind_attribute| {
+                            bind_attribute = inner_bind_attribute.bind_expr;
+                        },
+                        .for_attr => |inner_for_attribute| {
+                            for_attribute = inner_for_attribute.bind_expr;
+                        },
+                        .init_attr => |init_attribute| {
+                            for (init_attribute.bind_expr.sep_items) |init_as| {
+                                const value = try Eval.evaluateValue(render_context, var_context, init_as.value);
+                                const new_var = .{
+                                    .name = init_as.var_name.term_value.?,
+                                    .value = value,
+                                };
+                                var_context = try render_context.addVariablesToContext(&.{new_var}, var_context);
+                            }
+                        },
+                        .delete_attr => |delete_attribute| {
+                            _ = delete_attribute;
+                        },
+                    }
+                },
+            }
+        }
+    }
+
+    if (bind_attribute) |inner_bind_attribute| {
+        try self.pushValue(render_context, new_parent_id, var_context, inner_bind_attribute);
+    } else {
+        for (children) |child| {
+            try self.renderHtml(child.*, render_context, new_parent_id, var_context);
+        }
+    }
+}
+
+const RenderHtmlErrors = error{
+    OutOfMemory,
+    NoSpaceLeft,
+    DoubleSliceOutOfMemory,
+    OnlyGenIdFunctionWithNoArgsSupported,
+    OnlyGenIdFunctionSupported,
+    VariableHasTooManyProperties,
+    VariableNotFound,
+    HtmlValuesNotSupportedYet,
+};
+
+fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *RenderContext, parent_id: u32, var_context: usize) RenderHtmlErrors!void {
     switch (inner_html) {
         .immediate_el => |immediate_el| {
             const element_name = immediate_el.name.term_value.?;
-            try self.pushElement(parent_id, element_name, render_context);
-            try self.renderAttributes(immediate_el.attributes, render_context.current_element, render_context, var_context);
+            const children: []*const html.HTML = &.{};
+            try self.renderElement(element_name, render_context, parent_id, var_context, immediate_el.attributes, children);
         },
         .delayed_el => |delayed_el| {
             const element_name = delayed_el.B_match_open.term_value.?;
-            try self.pushElement(parent_id, element_name, render_context);
-            try self.renderAttributes(delayed_el.attributes, render_context.current_element, render_context, var_context);
-
-            var for_attribute: ?expr.ForExpr = null;
-            var bind_attribute: ?expr.BindExpr = null;
-
-            if (optToOpt(delayed_el.attributes)) |attributes| {
-                for (attributes) |attribute| {
-                    switch (attribute) {
-                        .keyword => |keyword| {
-                            switch (keyword) {
-                                .bind_attr => |inner_bind_attribute| {
-                                    bind_attribute = inner_bind_attribute.bind_expr;
-                                },
-                                .for_attr => |inner_for_attribute| {
-                                    for_attribute = inner_for_attribute.bind_expr;
-                                },
-                                .init_attr => |init_attribute| {
-                                    for (init_attribute.bind_expr.sep_items) |init_as| {
-                                        const value = try Eval.evaluateValue(render_context, var_context, init_as.value);
-                                        const new_var = .{
-                                            .name = init_as.var_name.term_value.?,
-                                            .value = value,
-                                        };
-                                        var_context = try render_context.addVariablesToContext(&.{new_var}, var_context);
-                                    }
-                                },
-                                else => {},
-                            }
-                        },
-                        else => {},
-                    }
-                }
-            }
-            const new_parent_id = render_context.current_element;
-
-            if (bind_attribute) |inner_bind_attribute| {
-                try self.pushValue(render_context, new_parent_id, var_context, inner_bind_attribute);
-            } else {
-                for (delayed_el.children) |child| {
-                    try self.renderHtml(child.*, render_context, new_parent_id, var_context);
-                }
-            }
+            try self.renderElement(element_name, render_context, parent_id, var_context, delayed_el.attributes, delayed_el.children);
         },
         .quoted_text => |quoted_text| {
             const new_builtin_string: BuiltinString = copyIntoBuiltinString(quoted_text.term_value.?);

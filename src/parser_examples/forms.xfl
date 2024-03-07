@@ -19,7 +19,6 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
     <div>[children]</div>
     <div>[post.name]</div>
     <div .bind=[post.body]>
-        "Discarded"
     </div>
     <div>
         "Comments:"
@@ -41,7 +40,7 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
     <form .save=[PostForm{ session } as Post] .init=[gen_id() as post_id]>
         <div>"Post Id: "</div>
         <div>[post_id]</div>
-        <div .bind=[session]></div>
+        <div .bind=[session]/>
         <input type="hidden" .save=[PostId(session,  post_id)] />
         <input placeholder="Name" .save=[PostName(session, _value)] />
         <input placeholder="Body" .save=[PostBody(session, _value)] />
