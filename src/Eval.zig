@@ -67,10 +67,10 @@ pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_e
 pub fn loadQueryToVarContexts(render_context: *RenderContext, var_context: usize, for_expr: expr.ForExpr) !void {
     render_context.query_render_contexts.reset();
 
-    const hashed_rule_name = Preprocessor.hash(for_expr.query_expr.head_clause_name.term_value.?);
+    const rule_name = for_expr.query_expr.head_clause_name.term_value.?;
     var binding_count: usize = 0;
     for (render_context.preprocessor.check_body_fields.items) |check_body_field| {
-        if (check_body_field.rule_hash.hash_out == hashed_rule_name.hash_out) {
+        if (std.mem.eql(u8, check_body_field.rule.term_value.?, rule_name)) {
             binding_count = check_body_field.attribute_len;
         }
     }
@@ -85,7 +85,7 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, var_context: usize
 
     var hashed_rule: ?Preprocessor.HashedRule = null;
     for (render_context.preprocessor.hashed_rules.items) |inner_hashed_rule| {
-        if (inner_hashed_rule.head_name_hash.hash_out == hashed_rule_name.hash_out) {
+        if (std.mem.eql(u8, inner_hashed_rule.head_name, rule_name)) {
             hashed_rule = inner_hashed_rule;
             break;
         }
@@ -93,7 +93,7 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, var_context: usize
 
     if (optToOpt(for_expr.query_expr.query_vals)) |query_vals| {
         for (query_vals.sep_items) |query_val| {
-            const hashed_field_name = Preprocessor.hash(query_val.name.term_value.?);
+            const field_name = query_val.name.term_value.?;
             var value: ?BuiltinValue = null;
             if (optToOpt(query_val.op_value)) |op_value| {
                 value = try evaluateValue(render_context, var_context, op_value.value);
@@ -103,9 +103,9 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, var_context: usize
                 value = try evaluateValue(render_context, var_context, value_expr);
             }
 
-            for (hashed_rule.?.head_attribute_hashes, 0..) |head_attribute_hash, head_attribute_hash_index| {
-                if (head_attribute_hash.hash_out == hashed_field_name.hash_out) {
-                    bindings.*[head_attribute_hash_index] = .{
+            for (hashed_rule.?.head_attributes, 0..) |head_attribute, head_attribute_index| {
+                if (std.mem.eql(u8, head_attribute, field_name)) {
+                    bindings.*[head_attribute_index] = .{
                         .matched = true,
                         .value = value.?,
                     };
@@ -121,7 +121,7 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, var_context: usize
     for (derived_terms) |term| {
         _ = term;
         std.debug.print("found term\n", .{});
-        
+
         // std.debug.print("term: {}\n", .{term});
     }
 }

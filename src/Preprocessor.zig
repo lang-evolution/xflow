@@ -65,8 +65,11 @@ pub const BodyField = struct {
 };
 
 pub const HashedRule = struct {
+    head_name: []const u8,
     head_name_hash: Hash,
+    head_attributes: [][]const u8,
     head_attribute_hashes: []Hash,
+    body_clauses: [][]const u8,
     body_clause_hashes: []Hash,
 };
 
@@ -143,21 +146,30 @@ pub fn initHashedRules(allocator: std.mem.Allocator, rules: std.ArrayList(rule.R
         const head_name_hash = hash(name.term_value.?);
 
         var head_attribute_hashes = std.ArrayList(Hash).init(allocator);
+        var head_attributes = std.ArrayList([]const u8).init(allocator);
         for (head.attributes.sep_items) |attribute| {
-            const attribute_name_hash = hash(attribute.term_value.?);
+            const attribute_name = attribute.term_value.?;
+            const attribute_name_hash = hash(attribute_name);
             try head_attribute_hashes.append(attribute_name_hash);
+            try head_attributes.append(attribute_name);
         }
 
         var body_clause_hashes = std.ArrayList(Hash).init(allocator);
+        var body_clauses = std.ArrayList([]const u8).init(allocator);
         for (inner_rule.body.sep_items) |body_clause| {
-            const body_clause_name_hash = hash(body_clause.name.term_value.?);
+            const body_clause_name = body_clause.name.term_value.?;
+            const body_clause_name_hash = hash(body_clause_name);
             try body_clause_hashes.append(body_clause_name_hash);
+            try body_clauses.append(body_clause_name);
         }
 
         try hashed_rules.append(.{
             .head_name_hash = head_name_hash,
+            .head_name = name.term_value.?,
             .head_attribute_hashes = head_attribute_hashes.items,
+            .head_attributes = head_attributes.items,
             .body_clause_hashes = body_clause_hashes.items,
+            .body_clauses = body_clauses.items,
         });
     }
 
