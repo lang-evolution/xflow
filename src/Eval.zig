@@ -65,8 +65,6 @@ pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_e
 }
 
 pub fn loadQueryToVarContexts(render_context: *RenderContext, var_context: usize, for_expr: expr.ForExpr) !void {
-    render_context.query_render_contexts.reset();
-
     const rule_name = for_expr.query_expr.head_clause_name.term_value.?;
     var binding_count: usize = 0;
     for (render_context.preprocessor.check_body_fields.items) |check_body_field| {
@@ -119,9 +117,21 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, var_context: usize
     const derived_terms = try render_context.derive.deriveWithExistingBindings(hashed_rule.?, bindings.*);
     // const derived_terms = try render_context.derive.derive();
 
+    render_context.query_render_contexts.reset();
+
     // add the derive terms to contexts
     for (derived_terms) |term| {
-        _ = term;
+        const variable_context = render_context.variable_contexts_used;
+        try render_context.query_render_contexts.append(variable_context);
+        render_context.variable_contexts_used += 1;
+
+        try render_context.variables.append(.{
+            .context = variable_context,
+            .name = for_expr.loop_var.term_value.?,
+            .property = term.field,
+            .value = term.value,
+        });
+        
         std.debug.print("found term\n", .{});
 
         // std.debug.print("term: {}\n", .{term});
@@ -158,10 +168,6 @@ pub fn addFactsFromItems(render_context: *RenderContext, clause: Terminal(V.IDEN
             }
 
             try render_context.derive.addFacts(inner_body_clause.name, @alignCast(render_context.facts_to_add.sliced_buffer()));
-
-            
-            // _ = pretty.print(std.heap.page_allocator, render_context.derive.facts.sliced_buffer(), .{}) catch unreachable;
-            // _ = pretty.print(std.heap.page_allocator, render_context.facts_to_add.sliced_buffer(), .{}) catch unreachable;
         }
     } else {
         return error.EvalMissingClauseName;

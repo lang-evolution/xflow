@@ -48,8 +48,10 @@ pub const GroupHash = struct {
 };
 
 pub const Term = struct {
-    rule: Hash,
-    field: Hash,
+    rule_hash: Hash,
+    rule: []const u8,
+    field_hash: Hash,
+    field: []const u8,
     value: BuiltinValue,
 };
 
@@ -146,8 +148,9 @@ fn termHash(term: Term) u64 {
     return hasher.final();
 }
 
-fn match(self: *Derive, outer_bindings: []Binding, rule_name: Hash, fields: []Hash, body_clauses: []Hash) !void {
-    const binding_count = fields.len;
+fn match(self: *Derive, outer_bindings: []Binding, hashed_rule: Preprocessor.HashedRule) !void {
+
+    const binding_count = hashed_rule.head_attribute_hashes.len;
     const bindings = outer_bindings[0..binding_count];
 
     var all_bindings_used = true;
@@ -159,9 +162,11 @@ fn match(self: *Derive, outer_bindings: []Binding, rule_name: Hash, fields: []Ha
     }
 
     if (all_bindings_used) {
-        outer: for (bindings, fields) |binding, head_attribute| {
+        outer: for (bindings, hashed_rule.head_attribute_hashes, hashed_rule.head_attributes) |binding, head_attribute_hash, head_attribute| {
             const new_derivation = .{
-                .rule = rule_name,
+                .rule_hash = hashed_rule.head_name_hash,
+                .rule = hashed_rule.head_name,
+                .field_hash = head_attribute_hash,
                 .field = head_attribute,
                 .value = binding.value,
             };
@@ -187,9 +192,9 @@ fn match(self: *Derive, outer_bindings: []Binding, rule_name: Hash, fields: []Ha
         }
 
         for (self.facts.sliced_buffer()) |fact| {
-            for (body_clauses) |body_clause| {
+            for (hashed_rule.body_clause_hashes) |body_clause| {
                 if (fact.group == group_index and body_clause.hash_out == fact.body_clause.hash_out) {
-                    for (bindings, fields, 0..) |binding, field, field_index| {
+                    for (bindings, hashed_rule.head_attribute_hashes, 0..) |binding, field, field_index| {
                         if ((binding.fixed or binding.matched) and fact.field.hash_out == field.hash_out and !std.meta.eql(binding.value, fact.value)) {
                             continue :outer;
                         }
@@ -208,7 +213,7 @@ fn match(self: *Derive, outer_bindings: []Binding, rule_name: Hash, fields: []Ha
         }
 
         if (new_match) {
-            try self.match(new_bindings.*, rule_name, fields, body_clauses);
+            try self.match(new_bindings.*, hashed_rule);
         }
     }
 }
@@ -218,7 +223,7 @@ pub fn deriveWithExistingBindings(self: *Derive, hashed_rule: Preprocessor.Hashe
     self.bindings.reset();
     self.unique_derivations.reset();
 
-    try self.match(existing_bindings, hashed_rule.head_name_hash, hashed_rule.head_attribute_hashes, hashed_rule.body_clause_hashes);
+    try self.match(existing_bindings, hashed_rule);
 
     return self.derivations.sliced_buffer();
 }
@@ -236,7 +241,7 @@ pub fn derive(self: *Derive) ![]align(1) Term {
                 .value = undefined,
             };
         }
-        try self.match(self.bindings.buffer[0], hashed_rule.head_name_hash, hashed_rule.head_attribute_hashes, hashed_rule.body_clause_hashes);
+        try self.match(self.bindings.buffer[0], hashed_rule);
     }
 
     return self.derivations.sliced_buffer();

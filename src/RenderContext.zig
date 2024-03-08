@@ -11,7 +11,7 @@ const DoubleSlice = @import("./double_slice.zig").DoubleSlice;
 
 const SaveDoubleSlice = DoubleSlice(Save, 1024);
 const VariablesDoubleSlice = DoubleSlice(Variable, 1024);
-const QueryRenderContextDoubleSlice = DoubleSlice(u32, 1024);
+const QueryRenderContextDoubleSlice = DoubleSlice(usize, 1024);
 const FactsToAddDoubleSlice = DoubleSlice(Derive.FieldAndValue, 128);
 
 derive: *Derive,
