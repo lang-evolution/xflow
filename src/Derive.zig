@@ -33,6 +33,7 @@ preprocessor: *Preprocessor,
 
 const Binding = struct {
     matched: bool = false,
+    fixed: bool = false,
     value: BuiltinValue = undefined,
 };
 
@@ -59,14 +60,6 @@ pub fn addFact(self: *Derive, fact: Fact) !void {
     try self.facts.append(fact);
 }
 
-pub fn fieldValueType(value: BuiltinValue) []const u8 {
-    return switch (value) {
-        .session => "Session",
-        .id => "Id",
-        .string => "String",
-    };
-}
-
 fn match(self: *Derive, outer_bindings: []Binding, rule_name: Hash, fields: []Hash, body_clauses: []Hash) !void {
     const binding_count = fields.len;
     const bindings = outer_bindings[0..binding_count];
@@ -89,37 +82,42 @@ fn match(self: *Derive, outer_bindings: []Binding, rule_name: Hash, fields: []Ha
         }
     }
 
-    for (self.facts.sliced_buffer()) |fact| {
-        for (body_clauses) |body_clause| {
+    for (body_clauses) |body_clause| {
+        var all_bindings_match = true;
+
+        for (self.facts.sliced_buffer()) |fact| {
             if (fact.body_clause.hash_out == body_clause.hash_out) {
                 // Check that the fact's field value matches all existing bindings
                 for (bindings, fields) |binding, field| {
-                    if (binding.matched and fact.field.hash_out == field.hash_out and !std.meta.eql(binding.value, fact.value)) {
-                        return;
-                    }
-                }
-
-                // const new_binding_index = self.bindings.used;
-                const new_bindings = try self.bindings.create();
-                for (bindings, 0..) |binding, inner_binding_index| {
-                    new_bindings.*[inner_binding_index] = binding;
-                }
-
-                var new_match = false;
-                for (bindings, fields, 0..) |binding, field, field_index| {
-                    if (!binding.matched and fact.field.hash_out == field.hash_out) {
-                        new_match = true;
-                        new_bindings.*[field_index] = .{
-                            .matched = true,
-                            .value = fact.value,
-                        };
+                    if ((binding.fixed or binding.matched) and fact.field.hash_out == field.hash_out and !std.meta.eql(binding.value, fact.value)) {
+                        all_bindings_match = false;
                         break;
                     }
                 }
 
-                if (new_match) {
-                    try self.match(new_bindings.*, rule_name, fields, body_clauses);
-                    return;
+                if (all_bindings_match) {
+                    const new_bindings = try self.bindings.create();
+                    for (bindings, 0..) |binding, inner_binding_index| {
+                        new_bindings.*[inner_binding_index] = binding;
+                    }
+
+                    var new_match = false;
+                    for (bindings, fields, 0..) |binding, field, field_index| {
+                        if (!binding.matched and fact.field.hash_out == field.hash_out) {
+                            new_match = true;
+                            new_bindings.*[field_index] = .{
+                                .matched = true,
+                                .fixed = binding.fixed,
+                                .value = fact.value,
+                            };
+                            break;
+                        }
+                    }
+
+                    if (new_match) {
+                        try self.match(new_bindings.*, rule_name, fields, body_clauses);
+                        return;
+                    }
                 }
             }
         }
@@ -139,7 +137,6 @@ pub fn derive(self: *Derive) ![]align(1) Term {
     self.bindings.reset();
 
     for (self.preprocessor.hashed_rules.items) |hashed_rule| {
-        std.debug.print("hashed rule: {s}\n", .{hashed_rule.head_name_hash.original});
         const bindings = try self.bindings.create();
         for (0..hashed_rule.head_attribute_hashes.len) |binding_index| {
             bindings.*[binding_index] = .{
@@ -195,8 +192,8 @@ test {
     const xflow_file = try Parser.parseLeaky(alloc, Syntax.XFlowFile, scan.tokens.items, reporter);
     const preprocessor = try Preprocessor.init(alloc, xflow_file, reporter);
 
-    var eval = try init(alloc, preprocessor);
-    _ = try eval.derive();
+    var deriver = try init(alloc, preprocessor);
+    _ = try deriver.derive();
 }
 
 test "Deriving Facts" {
@@ -212,15 +209,16 @@ test "Deriving Facts" {
 
     const preprocessor = try Preprocessor.init(alloc, xflow_file, reporter);
 
-    var eval = try init(alloc, preprocessor);
-    try eval.addFact(.{ .body_clause = hash("PostId"), .field = hash("session"), .value = .{ .session = 100 } });
-    try eval.addFact(.{ .body_clause = hash("PostId"), .field = hash("id"), .value = .{ .id = 1 } });
-    try eval.addFact(.{ .body_clause = hash("PostName"), .field = hash("session"), .value = .{ .session = 100 } });
-    try eval.addFact(.{ .body_clause = hash("PostName"), .field = hash("name"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("Post1") } });
-    try eval.addFact(.{ .body_clause = hash("PostBody"), .field = hash("session"), .value = .{ .session = 100 } });
-    try eval.addFact(.{ .body_clause = hash("PostBody"), .field = hash("body"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("some interesting info") } });
+    var deriver = try init(alloc, preprocessor);
+    try deriver.addFact(.{ .body_clause = hash("PostId"), .field = hash("session"), .value = .{ .session = 100 } });
+    try deriver.addFact(.{ .body_clause = hash("PostId"), .field = hash("id"), .value = .{ .id = 1 } });
+    try deriver.addFact(.{ .body_clause = hash("PostId"), .field = hash("id"), .value = .{ .id = 2 } });
+    try deriver.addFact(.{ .body_clause = hash("PostName"), .field = hash("session"), .value = .{ .session = 100 } });
+    try deriver.addFact(.{ .body_clause = hash("PostName"), .field = hash("name"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("Post1") } });
+    try deriver.addFact(.{ .body_clause = hash("PostBody"), .field = hash("session"), .value = .{ .session = 100 } });
+    try deriver.addFact(.{ .body_clause = hash("PostBody"), .field = hash("body"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("some interesting info") } });
 
-    const actual_derived = try eval.derive();
+    const actual_derived = try deriver.derive();
     // _ = actual_derived;
     try testing.expectEqual(4, actual_derived.len);
 
@@ -240,15 +238,68 @@ test "Deriving Mismatched Fields" {
 
     const preprocessor = try Preprocessor.init(alloc, xflow_file, reporter);
 
-    var eval = try init(alloc, preprocessor);
-    try eval.addFact(.{ .body_clause = hash("PostId"), .field = hash("session"), .value = .{ .session = 200 } });
-    try eval.addFact(.{ .body_clause = hash("PostId"), .field = hash("id"), .value = .{ .id = 1 } });
-    try eval.addFact(.{ .body_clause = hash("PostName"), .field = hash("session"), .value = .{ .session = 100 } });
-    try eval.addFact(.{ .body_clause = hash("PostName"), .field = hash("name"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("Post1") } });
-    try eval.addFact(.{ .body_clause = hash("PostBody"), .field = hash("session"), .value = .{ .session = 100 } });
-    try eval.addFact(.{ .body_clause = hash("PostBody"), .field = hash("body"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("some interesting info") } });
+    var deriver = try init(alloc, preprocessor);
+    try deriver.addFact(.{ .body_clause = hash("PostId"), .field = hash("session"), .value = .{ .session = 200 } });
+    try deriver.addFact(.{ .body_clause = hash("PostId"), .field = hash("id"), .value = .{ .id = 1 } });
+    try deriver.addFact(.{ .body_clause = hash("PostName"), .field = hash("session"), .value = .{ .session = 100 } });
+    try deriver.addFact(.{ .body_clause = hash("PostName"), .field = hash("name"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("Post1") } });
+    try deriver.addFact(.{ .body_clause = hash("PostBody"), .field = hash("session"), .value = .{ .session = 100 } });
+    try deriver.addFact(.{ .body_clause = hash("PostBody"), .field = hash("body"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("some interesting info") } });
 
-    const actual_derived = try eval.derive();
+    const actual_derived = try deriver.derive();
+    try testing.expectEqual(0, actual_derived.len);
+
+    // _ = pretty.print(alloc, actual_derived, .{}) catch unreachable;
+}
+
+test "Deriving with Fixed Fields" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    const rule_src = @embedFile("./parser_examples/forms.xfl");
+
+    const reporter = try Reporter.init(alloc, rule_src);
+    const scan = try Scanner.scan(alloc, rule_src, reporter);
+    const xflow_file = try Parser.parseLeaky(alloc, Syntax.XFlowFile, scan.tokens.items, reporter);
+
+    const preprocessor = try Preprocessor.init(alloc, xflow_file, reporter);
+
+    var deriver = try init(alloc, preprocessor);
+    try deriver.addFact(.{ .body_clause = hash("PostId"), .field = hash("session"), .value = .{ .session = 100 } });
+    try deriver.addFact(.{ .body_clause = hash("PostId"), .field = hash("id"), .value = .{ .id = 2 } });
+    try deriver.addFact(.{ .body_clause = hash("PostName"), .field = hash("session"), .value = .{ .session = 100 } });
+    try deriver.addFact(.{ .body_clause = hash("PostName"), .field = hash("name"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("Post1") } });
+    try deriver.addFact(.{ .body_clause = hash("PostBody"), .field = hash("session"), .value = .{ .session = 100 } });
+    try deriver.addFact(.{ .body_clause = hash("PostBody"), .field = hash("body"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("some interesting info") } });
+
+    const binding_count = 4;
+
+    const bindings = try deriver.bindings.create();
+    for (0..binding_count) |binding_index| {
+        bindings.*[binding_index] = .{
+            .matched = false,
+            .fixed = false,
+            .value = undefined,
+        };
+    }
+
+    bindings.*[1] = .{
+        .matched = false,
+        .fixed = true,
+        .value = .{ .id = 1 },
+    };
+
+    var hashed_rule: ?Preprocessor.HashedRule = null;
+    for (deriver.preprocessor.hashed_rules.items) |inner_hashed_rule| {
+        if (std.mem.eql(u8, inner_hashed_rule.head_name, "PostForm")) {
+            hashed_rule = inner_hashed_rule;
+            break;
+        }
+    }
+
+    const actual_derived = try deriver.deriveWithExistingBindings(hashed_rule.?, bindings.*);
+
     try testing.expectEqual(0, actual_derived.len);
 
     // _ = pretty.print(alloc, actual_derived, .{}) catch unreachable;

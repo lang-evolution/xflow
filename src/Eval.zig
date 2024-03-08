@@ -79,6 +79,7 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, var_context: usize
     for (0..binding_count) |binding_index| {
         bindings.*[binding_index] = .{
             .matched = false,
+            .fixed = false,
             .value = undefined,
         };
     }
@@ -106,7 +107,8 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, var_context: usize
             for (hashed_rule.?.head_attributes, 0..) |head_attribute, head_attribute_index| {
                 if (std.mem.eql(u8, head_attribute, field_name)) {
                     bindings.*[head_attribute_index] = .{
-                        .matched = true,
+                        .matched = false,
+                        .fixed = true,
                         .value = value.?,
                     };
                 }
