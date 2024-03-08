@@ -208,6 +208,8 @@ fn match1(self: *Derive, outer_bindings: []Binding, rule_name: Hash, fields: []H
 
 pub fn deriveWithExistingBindings(self: *Derive, hashed_rule: Preprocessor.HashedRule, existing_bindings: []Binding) ![]align(1) Term {
     self.derivations.reset();
+    self.bindings.reset();
+    self.unique_derivations.reset();
 
     try self.match(existing_bindings, hashed_rule.head_name_hash, hashed_rule.head_attribute_hashes, hashed_rule.body_clause_hashes);
 
@@ -217,6 +219,7 @@ pub fn deriveWithExistingBindings(self: *Derive, hashed_rule: Preprocessor.Hashe
 pub fn derive(self: *Derive) ![]align(1) Term {
     self.derivations.reset();
     self.bindings.reset();
+    self.unique_derivations.reset();
 
     for (self.preprocessor.hashed_rules.items) |hashed_rule| {
         const bindings = try self.bindings.create();
