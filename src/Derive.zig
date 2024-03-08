@@ -25,12 +25,12 @@ const Derive = @This();
 const FactsDoubleSlice = DoubleSlice(Fact, 1000 * 16);
 const DerivationsDoubleSlice = DoubleSlice(Term, 1024 * 64);
 const BindingsDoubleSlice = DoubleSlice([]Binding, 1024);
-const MatchUniqueDerivationsDoubleSlice = DoubleSlice(Hash, 1024);
+const UniqueDerivationsDoubleSlice = DoubleSlice(u64, FactsDoubleSlice.max_used);
 
 facts: FactsDoubleSlice,
 derivations: DerivationsDoubleSlice,
 bindings: BindingsDoubleSlice,
-match_unique_derivations: MatchUniqueDerivationsDoubleSlice,
+unique_derivations: UniqueDerivationsDoubleSlice,
 preprocessor: *Preprocessor,
 groups_used: u32 = 0,
 
@@ -64,6 +64,12 @@ pub fn addFact(self: *Derive, fact: Fact) !void {
     try self.facts.append(fact);
 }
 
+fn termHash(term: Term) u64 {
+    var hasher = std.hash.Wyhash.init(0);
+    std.hash.autoHashStrat(&hasher, term, .Deep);
+    return hasher.final();
+}
+
 fn match(self: *Derive, outer_bindings: []Binding, rule_name: Hash, fields: []Hash, body_clauses: []Hash) !void {
     const binding_count = fields.len;
     const bindings = outer_bindings[0..binding_count];
@@ -77,12 +83,22 @@ fn match(self: *Derive, outer_bindings: []Binding, rule_name: Hash, fields: []Ha
     }
 
     if (all_bindings_used) {
-        for (bindings, fields) |binding, head_attribute| {
-            try self.derivations.append(.{
+        outer: for (bindings, fields) |binding, head_attribute| {
+            const new_derivation = .{
                 .rule = rule_name,
                 .field = head_attribute,
                 .value = binding.value,
-            });
+            };
+            const derivation_hash = termHash(new_derivation);
+            for (self.unique_derivations.sliced_buffer()) |inner_derivation_hash| {
+                if (derivation_hash == inner_derivation_hash) {
+                    continue :outer;
+                }
+            }
+
+            try self.unique_derivations.append(derivation_hash);
+            
+            try self.derivations.append(new_derivation);
         }
     }
 
@@ -220,7 +236,7 @@ pub fn init(allocator: std.mem.Allocator, preprocessor: *Preprocessor) !Derive {
     const facts = try FactsDoubleSlice.alloc(allocator);
     const derivations = try DerivationsDoubleSlice.alloc(allocator);
     const bindings = try BindingsDoubleSlice.alloc(allocator);
-    const match_unique_derivations = try MatchUniqueDerivationsDoubleSlice.alloc(allocator);
+    const unique_derivations = try UniqueDerivationsDoubleSlice.alloc(allocator);
 
     const hashed_rules = preprocessor.hashed_rules;
     var max_head_attributes: usize = 0;
@@ -238,7 +254,7 @@ pub fn init(allocator: std.mem.Allocator, preprocessor: *Preprocessor) !Derive {
     return Derive{
         .facts = facts,
         .derivations = derivations,
-        .match_unique_derivations = match_unique_derivations,
+        .unique_derivations = unique_derivations,
         .bindings = bindings,
         .preprocessor = preprocessor,
     };
