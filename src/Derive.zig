@@ -26,11 +26,13 @@ const FactsDoubleSlice = DoubleSlice(Fact, 1000 * 16);
 const DerivationsDoubleSlice = DoubleSlice(Term, 1024 * 64);
 const BindingsDoubleSlice = DoubleSlice([]Binding, 1024);
 const UniqueDerivationsDoubleSlice = DoubleSlice(u64, FactsDoubleSlice.max_used);
+const GroupHashesDoubleSlice = DoubleSlice(GroupHash, FactsDoubleSlice.max_used);
 
 facts: FactsDoubleSlice,
 derivations: DerivationsDoubleSlice,
 bindings: BindingsDoubleSlice,
 unique_derivations: UniqueDerivationsDoubleSlice,
+group_hashes: GroupHashesDoubleSlice,
 preprocessor: *Preprocessor,
 groups_used: u32 = 0,
 
@@ -38,6 +40,11 @@ const Binding = struct {
     matched: bool = false,
     fixed: bool = false,
     value: BuiltinValue = undefined,
+};
+
+pub const GroupHash = struct {
+    group_index: u32 = 0,
+    hash: u32 = 0,
 };
 
 pub const Term = struct {
@@ -65,17 +72,70 @@ pub const DeriveFailure = union(enum) {
     },
 };
 
-pub fn addFacts(self: *Derive, body_clause_hash: Hash, addable_facts: []const FieldAndValue) !void {
+pub fn addFacts(self: *Derive, body_clause_hash: Hash, field_and_values: []const FieldAndValue) !void {
     const group_index = self.groups_used;
     self.groups_used += 1;
+    var hasher = std.hash.Wyhash.init(0);
+    var primary_keys_exist = false;
 
-    for (addable_facts) |addable_fact| {
-        try self.facts.append(.{
-            .body_clause = body_clause_hash,
-            .field = addable_fact.field,
-            .value = addable_fact.value,
-            .group = group_index,
-        });
+    for (field_and_values) |field_and_value| {
+        for (self.preprocessor.body_clauses.items) |body_clause| {
+            if (body_clause.name.hash_out == body_clause_hash.hash_out) {
+                std.hash.autoHashStrat(&hasher, body_clause_hash.hash_out, .Deep);
+
+                for (body_clause.fields.items) |item| {
+                    if (item.field.hash_out == field_and_value.field.hash_out) {
+                        if (item.primary_key) {
+                            std.hash.autoHashStrat(&hasher, field_and_value.field.hash_out, .Deep);
+                            std.hash.autoHashStrat(&hasher, field_and_value.value, .Deep);
+                            primary_keys_exist = true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    var replace_group: ?u32 = null;
+
+    if (primary_keys_exist) {
+        const primary_keys_hash: u32 = @truncate(hasher.final());
+
+        for (self.group_hashes.sliced_buffer()) |*group_hash| {
+            if (group_hash.hash == primary_keys_hash) {
+                replace_group = group_hash.group_index;
+                group_hash.group_index = group_index;
+                break;
+            }
+        }
+
+        if (replace_group) |_| {} else {
+            try self.group_hashes.append(.{
+                .group_index = group_index,
+                .hash = primary_keys_hash,
+            });
+        }
+    }
+
+    if (replace_group) |inner_replace_group| {
+        for (self.facts.sliced_buffer()) |*fact| {
+            if (fact.group == inner_replace_group) {
+                for (field_and_values) |field_and_value| {
+                    if (fact.field.hash_out == field_and_value.field.hash_out) {
+                        fact.value = field_and_value.value;
+                    }
+                }
+            }
+        }
+    } else {
+        for (field_and_values) |field_and_value| {
+            try self.facts.append(.{
+                .body_clause = body_clause_hash,
+                .field = field_and_value.field,
+                .value = field_and_value.value,
+                .group = group_index,
+            });
+        }
     }
 }
 
@@ -112,7 +172,7 @@ fn match(self: *Derive, outer_bindings: []Binding, rule_name: Hash, fields: []Ha
             }
 
             try self.unique_derivations.append(derivation_hash);
-            
+
             try self.derivations.append(new_derivation);
         }
     }
@@ -186,6 +246,7 @@ pub fn init(allocator: std.mem.Allocator, preprocessor: *Preprocessor) !Derive {
     const derivations = try DerivationsDoubleSlice.alloc(allocator);
     const bindings = try BindingsDoubleSlice.alloc(allocator);
     const unique_derivations = try UniqueDerivationsDoubleSlice.alloc(allocator);
+    const group_hashes = try GroupHashesDoubleSlice.alloc(allocator);
 
     const hashed_rules = preprocessor.hashed_rules;
     var max_head_attributes: usize = 0;
@@ -204,6 +265,7 @@ pub fn init(allocator: std.mem.Allocator, preprocessor: *Preprocessor) !Derive {
         .facts = facts,
         .derivations = derivations,
         .unique_derivations = unique_derivations,
+        .group_hashes = group_hashes,
         .bindings = bindings,
         .preprocessor = preprocessor,
     };
@@ -245,35 +307,36 @@ test "Deriving Facts" {
     var deriver = try init(alloc, preprocessor);
 
     try deriver.addFacts(hash("PostId"), &.{
-       .{ .field = hash("session"), .value = .{ .session = 300 } },
-       .{ .field = hash("id"), .value = .{ .id = 3 } },
+        .{ .field = hash("session"), .value = .{ .session = 300 } },
+        .{ .field = hash("id"), .value = .{ .id = 3 } },
     });
 
     try deriver.addFacts(hash("PostId"), &.{
-       .{ .field = hash("session"), .value = .{ .session = 100 } },
-       .{ .field = hash("id"), .value = .{ .id = 1 } },
+        .{ .field = hash("session"), .value = .{ .session = 100 } },
+        .{ .field = hash("id"), .value = .{ .id = 1 } },
     });
-    
+
     try deriver.addFacts(hash("PostId"), &.{
-       .{ .field = hash("session"), .value = .{ .session = 200 } },
-       .{ .field = hash("id"), .value = .{ .id = 2 } },
+        .{ .field = hash("session"), .value = .{ .session = 200 } },
+        .{ .field = hash("id"), .value = .{ .id = 2 } },
     });
-    
+
     try deriver.addFacts(hash("PostName"), &.{
-       .{ .field = hash("session"), .value = .{ .session = 100 } },
-       .{ .field = hash("name"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("Post1") } },
+        .{ .field = hash("session"), .value = .{ .session = 100 } },
+        .{ .field = hash("name"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("Post1") } },
     });
-    
+
     try deriver.addFacts(hash("PostBody"), &.{
-       .{ .field = hash("session"), .value = .{ .session = 100 } },
-       .{ .field = hash("body"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("some interesting information") } },
+        .{ .field = hash("session"), .value = .{ .session = 100 } },
+        .{ .field = hash("body"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("some interesting information") } },
     });
 
     const actual_derived = try deriver.derive();
     // _ = actual_derived;
-    try testing.expectEqual(4, actual_derived.len);
 
-    // _ = pretty.print(alloc, actual_derived, .{}) catch unreachable;
+    // _ = pretty.print(alloc, deriver.facts.sliced_buffer(), .{}) catch unreachable;
+
+    try testing.expectEqual(4, actual_derived.len);
 }
 
 test "Deriving Mismatched Fields" {
@@ -291,18 +354,18 @@ test "Deriving Mismatched Fields" {
 
     var deriver = try init(alloc, preprocessor);
     try deriver.addFacts(hash("PostId"), &.{
-       .{ .field = hash("session"), .value = .{ .session = 200 } },
-       .{ .field = hash("id"), .value = .{ .id = 2 } },
+        .{ .field = hash("session"), .value = .{ .session = 200 } },
+        .{ .field = hash("id"), .value = .{ .id = 2 } },
     });
-    
+
     try deriver.addFacts(hash("PostName"), &.{
-       .{ .field = hash("session"), .value = .{ .session = 100 } },
-       .{ .field = hash("name"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("Post1") } },
+        .{ .field = hash("session"), .value = .{ .session = 100 } },
+        .{ .field = hash("name"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("Post1") } },
     });
-    
+
     try deriver.addFacts(hash("PostBody"), &.{
-       .{ .field = hash("session"), .value = .{ .session = 100 } },
-       .{ .field = hash("body"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("some interesting information") } },
+        .{ .field = hash("session"), .value = .{ .session = 100 } },
+        .{ .field = hash("body"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("some interesting information") } },
     });
 
     deriver.groups_used = 3;
@@ -328,18 +391,18 @@ test "Deriving with Fixed Fields" {
 
     var deriver = try init(alloc, preprocessor);
     try deriver.addFacts(hash("PostId"), &.{
-       .{ .field = hash("session"), .value = .{ .session = 100 } },
-       .{ .field = hash("id"), .value = .{ .id = 2 } },
+        .{ .field = hash("session"), .value = .{ .session = 100 } },
+        .{ .field = hash("id"), .value = .{ .id = 2 } },
     });
-    
+
     try deriver.addFacts(hash("PostName"), &.{
-       .{ .field = hash("session"), .value = .{ .session = 100 } },
-       .{ .field = hash("name"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("Post1") } },
+        .{ .field = hash("session"), .value = .{ .session = 100 } },
+        .{ .field = hash("name"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("Post1") } },
     });
-    
+
     try deriver.addFacts(hash("PostBody"), &.{
-       .{ .field = hash("session"), .value = .{ .session = 100 } },
-       .{ .field = hash("body"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("some interesting information") } },
+        .{ .field = hash("session"), .value = .{ .session = 100 } },
+        .{ .field = hash("body"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("some interesting information") } },
     });
 
     const binding_count = 4;
