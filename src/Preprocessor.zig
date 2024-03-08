@@ -1013,6 +1013,20 @@ fn validateRules(self: *Preprocessor) !void {
         }
     }
 
+    for (self.rules.items) |inner_rule| {
+        for (inner_rule.body.sep_items, 0..) |body_clause, index| {
+            for (inner_rule.body.sep_items, 0..) |inner_body_clause, inner_index| {
+                if (index != inner_index and std.mem.eql(u8, body_clause.name.term_value.?, inner_body_clause.name.term_value.?)) {
+                    if (self.reporter) |reporter| {
+                        try reporter.preprocessorDuplicateBodyClause(body_clause.name, inner_body_clause.name);
+                    }
+
+                    return error.PreprocessorDuplicateBodyClause;
+                }
+            }
+        }
+    }
+
     for (self.check_body_fields.items, 0..) |field, index| {
         for (self.check_body_fields.items, 0..) |inner_field, inner_index| {
             if (index != inner_index) {

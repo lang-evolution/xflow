@@ -222,6 +222,11 @@ pub fn preprocessorBindWithChildren(self: *Reporter, bind_location: Location) !v
     try self.reportAtLocation(try allocPrint(self.allocator, "'.bind' attribute conflicts with element's children", .{}), bind_location);
 }
 
+pub fn preprocessorDuplicateBodyClause(self: *Reporter, name0: Terminal(V.IDENTIFIER), name1: Terminal(V.IDENTIFIER)) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "duplicate body clause in the same clause", .{}), name0.location);
+    try self.reportAtLocation(try allocPrint(self.allocator, "duplicate here", .{}), name1.location);
+}
+
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;

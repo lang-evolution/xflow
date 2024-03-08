@@ -1,5 +1,6 @@
 PostForm(session, id, name, body) :-
     PostId(@session: Session, id: Id),
+    PostId(@session: Session, id: Id),
     PostName(@session: Session, name: String),
     PostBody(@session: Session, body: String). 
 
