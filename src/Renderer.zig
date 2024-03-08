@@ -167,7 +167,11 @@ fn renderElement(self: *Renderer, element_name: []const u8, render_context: *Ren
     if (for_attribute) |inner_for_attribute| {
         try Eval.loadQueryToVarContexts(render_context, var_context, inner_for_attribute);
         for (render_context.query_render_contexts.sliced_buffer()) |inner_var_context| {
-            _ = inner_var_context;
+            const loop_parent_id = render_context.current_element + 1;
+            try self.pushElement(parent_id, element_name, render_context);
+            for (children) |child| {
+                try self.renderHtml(child.*, render_context, loop_parent_id, inner_var_context);
+            }
         }
     } else {
         try self.pushElement(parent_id, element_name, render_context);

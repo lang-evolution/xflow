@@ -114,27 +114,38 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, var_context: usize
         }
     }
 
-    const derived_terms = try render_context.derive.deriveWithExistingBindings(hashed_rule.?, bindings.*);
+    const derivations = try render_context.derive.deriveWithExistingBindings(hashed_rule.?, bindings.*);
     // const derived_terms = try render_context.derive.derive();
 
     render_context.query_render_contexts.reset();
 
     // add the derive terms to contexts
-    for (derived_terms) |term| {
-        const variable_context = render_context.variable_contexts_used;
-        try render_context.query_render_contexts.append(variable_context);
-        render_context.variable_contexts_used += 1;
 
-        try render_context.variables.append(.{
-            .context = variable_context,
-            .name = for_expr.loop_var.term_value.?,
-            .property = term.field,
-            .value = term.value,
-        });
+    std.debug.print("{} - {}\n", .{derivations.len, render_context.derive.facts.used});
+
+    for (0..render_context.derive.derivation_groups_used) |derivation_group| {
         
-        std.debug.print("found term\n", .{});
+        const variable_context = render_context.variable_contexts_used;
+        var found_derivation = false;
 
-        // std.debug.print("term: {}\n", .{term});
+        for (derivations) |derivation| {
+            if (derivation.group == derivation_group) {
+                try render_context.variables.append(.{
+                    .context = variable_context,
+                    .name = for_expr.loop_var.term_value.?,
+                    .property = derivation.field,
+                    .value = derivation.value,
+                });
+                if (!found_derivation) {
+                    found_derivation = true;
+                    render_context.variable_contexts_used += 1;
+                }
+            }
+        }
+
+        if (found_derivation) {
+            try render_context.query_render_contexts.append(variable_context);
+        }
     }
 }
 

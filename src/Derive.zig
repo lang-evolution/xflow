@@ -23,7 +23,7 @@ const Derive = @This();
 
 // 16 thousand facts for now
 const FactsDoubleSlice = DoubleSlice(Fact, 1000 * 16);
-const DerivationsDoubleSlice = DoubleSlice(Term, 1024 * 64);
+const DerivationsDoubleSlice = DoubleSlice(Derivation, 1024 * 64);
 const BindingsDoubleSlice = DoubleSlice([]Binding, 1024);
 const UniqueDerivationsDoubleSlice = DoubleSlice(u64, FactsDoubleSlice.max_used);
 const GroupHashesDoubleSlice = DoubleSlice(GroupHash, FactsDoubleSlice.max_used);
@@ -34,7 +34,8 @@ bindings: BindingsDoubleSlice,
 unique_derivations: UniqueDerivationsDoubleSlice,
 group_hashes: GroupHashesDoubleSlice,
 preprocessor: *Preprocessor,
-groups_used: u32 = 0,
+fact_groups_used: u32 = 0,
+derivation_groups_used: u32 = 0,
 
 const Binding = struct {
     matched: bool = false,
@@ -47,12 +48,13 @@ pub const GroupHash = struct {
     hash: u32 = 0,
 };
 
-pub const Term = struct {
+pub const Derivation = struct {
     rule_hash: Hash,
     rule: []const u8,
     field_hash: Hash,
     field: []const u8,
     value: BuiltinValue,
+    group: u32,
 };
 
 pub const Fact = struct {
@@ -75,8 +77,8 @@ pub const DeriveFailure = union(enum) {
 };
 
 pub fn addFacts(self: *Derive, body_clause_hash: Hash, field_and_values: []const FieldAndValue) !void {
-    const group_index = self.groups_used;
-    self.groups_used += 1;
+    const group_index = self.fact_groups_used;
+    self.fact_groups_used += 1;
     var hasher = std.hash.Wyhash.init(0);
     var primary_keys_exist = false;
 
@@ -142,7 +144,7 @@ pub fn addFacts(self: *Derive, body_clause_hash: Hash, field_and_values: []const
     }
 }
 
-fn termHash(term: Term) u64 {
+fn termHash(term: Derivation) u64 {
     var hasher = std.hash.Wyhash.init(0);
     std.hash.autoHashStrat(&hasher, term, .Deep);
     return hasher.final();
@@ -162,6 +164,7 @@ fn match(self: *Derive, outer_bindings: []Binding, hashed_rule: Preprocessor.Has
     }
 
     if (all_bindings_used) {
+        self.derivation_groups_used += 1;
         outer: for (bindings, hashed_rule.head_attribute_hashes, hashed_rule.head_attributes) |binding, head_attribute_hash, head_attribute| {
             const new_derivation = .{
                 .rule_hash = hashed_rule.head_name_hash,
@@ -169,6 +172,7 @@ fn match(self: *Derive, outer_bindings: []Binding, hashed_rule: Preprocessor.Has
                 .field_hash = head_attribute_hash,
                 .field = head_attribute,
                 .value = binding.value,
+                .group = self.derivation_groups_used,
             };
             const derivation_hash = termHash(new_derivation);
             for (self.unique_derivations.sliced_buffer()) |inner_derivation_hash| {
@@ -183,7 +187,7 @@ fn match(self: *Derive, outer_bindings: []Binding, hashed_rule: Preprocessor.Has
         }
     }
 
-    outer: for (0..self.groups_used) |group_index| {
+    outer: for (0..self.fact_groups_used) |group_index| {
         var new_match = false;
 
         const new_bindings = try self.bindings.create();
@@ -218,7 +222,7 @@ fn match(self: *Derive, outer_bindings: []Binding, hashed_rule: Preprocessor.Has
     }
 }
 
-pub fn deriveWithExistingBindings(self: *Derive, hashed_rule: Preprocessor.HashedRule, existing_bindings: []Binding) ![]align(1) Term {
+pub fn deriveWithExistingBindings(self: *Derive, hashed_rule: Preprocessor.HashedRule, existing_bindings: []Binding) ![]align(1) Derivation {
     self.derivations.reset();
     self.bindings.reset();
     self.unique_derivations.reset();
@@ -228,7 +232,7 @@ pub fn deriveWithExistingBindings(self: *Derive, hashed_rule: Preprocessor.Hashe
     return self.derivations.sliced_buffer();
 }
 
-pub fn derive(self: *Derive) ![]align(1) Term {
+pub fn derive(self: *Derive) ![]align(1) Derivation {
     self.derivations.reset();
     self.bindings.reset();
     self.unique_derivations.reset();
@@ -407,7 +411,7 @@ test "Deriving Mismatched Fields" {
         .{ .field = hash("body"), .value = .{ .string = Preprocessor.copyIntoBuiltinString("some interesting information") } },
     });
 
-    deriver.groups_used = 3;
+    deriver.fact_groups_used = 3;
 
     const actual_derived = try deriver.derive();
     try testing.expectEqual(0, actual_derived.len);
