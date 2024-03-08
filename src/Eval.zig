@@ -83,9 +83,17 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, var_context: usize
         };
     }
 
+    var hashed_rule: ?Preprocessor.HashedRule = null;
+    for (render_context.preprocessor.hashed_rules.items) |inner_hashed_rule| {
+        if (inner_hashed_rule.head_name_hash.hash_out == hashed_rule_name.hash_out) {
+            hashed_rule = inner_hashed_rule;
+            break;
+        }
+    }
+
     if (optToOpt(for_expr.query_expr.query_vals)) |query_vals| {
         for (query_vals.sep_items) |query_val| {
-            const field_name = query_val.name.term_value.?;
+            const hashed_field_name = Preprocessor.hash(query_val.name.term_value.?);
             var value: ?BuiltinValue = null;
             if (optToOpt(query_val.op_value)) |op_value| {
                 value = try evaluateValue(render_context, var_context, op_value.value);
@@ -95,25 +103,14 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, var_context: usize
                 value = try evaluateValue(render_context, var_context, value_expr);
             }
 
-            for (render_context.preprocessor.check_body_fields.items) |check_body_field| {
-                if (check_body_field.rule_hash.hash_out == hashed_rule_name.hash_out and
-                    std.mem.eql(u8, field_name, check_body_field.field.term_value.?))
-                {
-                    // std.debug.print("binding {s} - value {}\n", .{field_name, value.?});
-                    bindings.*[check_body_field.index] = .{
+            for (hashed_rule.?.head_attribute_hashes, 0..) |head_attribute_hash, head_attribute_hash_index| {
+                if (head_attribute_hash.hash_out == hashed_field_name.hash_out) {
+                    bindings.*[head_attribute_hash_index] = .{
                         .matched = true,
                         .value = value.?,
                     };
                 }
             }
-        }
-    }
-
-    var hashed_rule: ?Preprocessor.HashedRule = null;
-    for (render_context.preprocessor.hashed_rules.items) |inner_hashed_rule| {
-        if (inner_hashed_rule.head_name_hash.hash_out == hashed_rule_name.hash_out) {
-            hashed_rule = inner_hashed_rule;
-            break;
         }
     }
 

@@ -50,7 +50,7 @@ pub const BuiltinValue = union(BuiltinValueType) {
 
 pub const Hash = struct {
     hash_out: u32,
-    original: []const u8,
+    // original: []const u8,
 };
 
 pub const BodyClause = struct {
@@ -129,7 +129,7 @@ pub fn hash(src: []const u8) Hash {
     const hash_out: u32 = @truncate(sip_hash.finalInt());
     return Hash{
         .hash_out = hash_out,
-        .original = src,
+        // .original = src,
     };
 }
 
