@@ -1019,7 +1019,7 @@ fn validateRules(self: *Preprocessor) !void {
                 try self.validateClauseType(field.ty);
                 try self.validateClauseType(inner_field.ty);
 
-                // for a rule, all the field names of clauses need to have same primariness and type
+                // for a rule, all the field names of clauses need to have same type
 
                 if (std.mem.eql(u8, field.rule.term_value.?, inner_field.rule.term_value.?) and
                     std.mem.eql(u8, field.field.term_value.?, inner_field.field.term_value.?))
@@ -1031,21 +1031,23 @@ fn validateRules(self: *Preprocessor) !void {
                         return error.PreprocessorFieldTypeMismatch;
                     }
 
-                    if (field.primary_key) |primary_key| {
-                        if (inner_field.primary_key) |_| {} else {
-                            if (self.reporter) |reporter| {
-                                try reporter.preprocessorNamedFieldPrimarinessMismatch(field.field, inner_field.field, primary_key);
-                            }
-                            return error.PreprocessorFieldPrimarinessMismatch;
-                        }
-                    } else {
-                        if (inner_field.primary_key) |inner_primary_key| {
-                            if (self.reporter) |reporter| {
-                                try reporter.preprocessorNamedFieldPrimarinessMismatch(field.field, field.field, inner_primary_key);
-                            }
-                            return error.PreprocessorFieldPrimarinessMismatch;
-                        }
-                    }
+                    // (Disabled) -- Fields can have different primariness
+
+                    // if (field.primary_key) |primary_key| {
+                    //     if (inner_field.primary_key) |_| {} else {
+                    //         if (self.reporter) |reporter| {
+                    //             try reporter.preprocessorNamedFieldPrimarinessMismatch(field.field, inner_field.field, primary_key);
+                    //         }
+                    //         return error.PreprocessorFieldPrimarinessMismatch;
+                    //     }
+                    // } else {
+                    //     if (inner_field.primary_key) |inner_primary_key| {
+                    //         if (self.reporter) |reporter| {
+                    //             try reporter.preprocessorNamedFieldPrimarinessMismatch(field.field, field.field, inner_primary_key);
+                    //         }
+                    //         return error.PreprocessorFieldPrimarinessMismatch;
+                    //     }
+                    // }
                 }
 
                 // for a clause, all field indexes need to have same primariness and type (and fields need to have same length)
