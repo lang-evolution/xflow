@@ -12,12 +12,14 @@ const DoubleSlice = @import("./double_slice.zig").DoubleSlice;
 const SaveDoubleSlice = DoubleSlice(Save, 1024);
 const VariablesDoubleSlice = DoubleSlice(Variable, 1024);
 const QueryRenderContextDoubleSlice = DoubleSlice(u32, 1024);
+const FactsToAddDoubleSlice = DoubleSlice(Derive.FieldAndValue, 128);
 
 derive: *Derive,
 preprocessor: *Preprocessor,
 saves: SaveDoubleSlice,
 variables: VariablesDoubleSlice,
 query_render_contexts: QueryRenderContextDoubleSlice,
+facts_to_add: FactsToAddDoubleSlice,
 current_element: u32 = 0,
 variable_contexts_used: usize = 0,
 
@@ -86,6 +88,7 @@ pub fn init(allocator: std.mem.Allocator, derive: *Derive, preprocessor: *Prepro
         .saves = try SaveDoubleSlice.alloc(allocator),
         .variables = try VariablesDoubleSlice.alloc(allocator),
         .query_render_contexts = try QueryRenderContextDoubleSlice.alloc(allocator),
+        .facts_to_add = try FactsToAddDoubleSlice.alloc(allocator),
         .preprocessor = preprocessor,
     };
 }

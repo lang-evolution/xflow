@@ -54,7 +54,7 @@ pub const Hash = struct {
 };
 
 pub const BodyClause = struct {
-    rule: Hash,
+    name: Hash,
     fields: std.ArrayList(BodyField),
 };
 
@@ -182,7 +182,7 @@ pub fn initBodyClauses(allocator: std.mem.Allocator, rules: std.ArrayList(rule.R
     for (rules.items) |inner_rule| {
         for (inner_rule.body.sep_items) |body_item| {
             var body_fields = std.ArrayList(BodyField).init(allocator);
-            const rule_hash = hash(body_item.name.term_value.?);
+            const name_hash = hash(body_item.name.term_value.?);
             for (body_item.attributes.sep_items) |attribute| {
                 var primary_key = false;
                 const field_hash = hash(attribute.name.term_value.?);
@@ -206,7 +206,7 @@ pub fn initBodyClauses(allocator: std.mem.Allocator, rules: std.ArrayList(rule.R
                 try body_fields.append(.{ .primary_key = primary_key, .field = field_hash, .ty = ty });
             }
 
-            try body_clauses.append(.{ .rule = rule_hash, .fields = body_fields });
+            try body_clauses.append(.{ .name = name_hash, .fields = body_fields });
         }
     }
 

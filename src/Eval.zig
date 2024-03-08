@@ -130,12 +130,10 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, var_context: usize
 
 pub fn addFactsFromItems(render_context: *RenderContext, clause: Terminal(V.IDENTIFIER), var_context: usize, values_expr: expr.Values) !void {
     const clause_hash = Preprocessor.hash(clause.term_value.?);
-    const new_group = render_context.derive.groups_used;
-    render_context.derive.groups_used += 1;
 
     var body_clause: ?Preprocessor.BodyClause = null;
     for (render_context.preprocessor.body_clauses.items) |inner_body_clause| {
-        if (clause_hash.hash_out == inner_body_clause.rule.hash_out) {
+        if (clause_hash.hash_out == inner_body_clause.name.hash_out) {
             body_clause = inner_body_clause;
             break;
         }
@@ -145,19 +143,21 @@ pub fn addFactsFromItems(render_context: *RenderContext, clause: Terminal(V.IDEN
         if (values_expr.sep_items.len != inner_body_clause.fields.items.len) {
             return error.EvalClauseCountMismatch;
         } else {
+            render_context.facts_to_add.reset();
+
             for (values_expr.sep_items, 0..) |value_expr, value_index| {
                 const evaluated_value = try evaluateValue(render_context, var_context, value_expr);
                 for (render_context.preprocessor.check_body_fields.items) |check_body_field| {
                     if (check_body_field.index == value_index and clause_hash.hash_out == check_body_field.clause_hash.hash_out) {
-                        try render_context.derive.addFact(.{
-                            .body_clause = check_body_field.clause_hash,
+                        try render_context.facts_to_add.append(.{
                             .field = check_body_field.field_hash,
                             .value = evaluated_value,
-                            .group = new_group,
                         });
                     }
                 }
             }
+
+            try render_context.derive.addFacts(inner_body_clause.name, @alignCast(render_context.facts_to_add.sliced_buffer()));
         }
     } else {
         return error.EvalMissingClauseName;
