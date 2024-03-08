@@ -123,6 +123,7 @@ pub fn addFacts(self: *Derive, body_clause_hash: Hash, field_and_values: []const
                 for (field_and_values) |field_and_value| {
                     if (fact.field.hash_out == field_and_value.field.hash_out) {
                         fact.value = field_and_value.value;
+                        fact.group = group_index;
                     }
                 }
             }
@@ -289,6 +290,39 @@ test {
 
     var deriver = try init(alloc, preprocessor);
     _ = try deriver.derive();
+}
+
+test "Primary Keys" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    const rule_src = @embedFile("./parser_examples/forms.xfl");
+
+    const reporter = try Reporter.init(alloc, rule_src);
+    const scan = try Scanner.scan(alloc, rule_src, reporter);
+    const xflow_file = try Parser.parseLeaky(alloc, Syntax.XFlowFile, scan.tokens.items, reporter);
+
+    const preprocessor = try Preprocessor.init(alloc, xflow_file, reporter);
+
+    var deriver = try init(alloc, preprocessor);
+
+    try deriver.addFacts(hash("PostId"), &.{
+        .{ .field = hash("session"), .value = .{ .session = 100 } },
+        .{ .field = hash("id"), .value = .{ .id = 1 } },
+    });
+
+    try deriver.addFacts(hash("PostId"), &.{
+        .{ .field = hash("session"), .value = .{ .session = 100 } },
+        .{ .field = hash("id"), .value = .{ .id = 2 } },
+    });
+
+    try deriver.addFacts(hash("PostId"), &.{
+        .{ .field = hash("session"), .value = .{ .session = 100 } },
+        .{ .field = hash("id"), .value = .{ .id = 3 } },
+    });
+
+    // _ = pretty.print(alloc, deriver.facts.sliced_buffer(), .{}) catch unreachable;
 }
 
 test "Deriving Facts" {

@@ -158,6 +158,10 @@ pub fn addFactsFromItems(render_context: *RenderContext, clause: Terminal(V.IDEN
             }
 
             try render_context.derive.addFacts(inner_body_clause.name, @alignCast(render_context.facts_to_add.sliced_buffer()));
+
+            
+            // _ = pretty.print(std.heap.page_allocator, render_context.derive.facts.sliced_buffer(), .{}) catch unreachable;
+            // _ = pretty.print(std.heap.page_allocator, render_context.facts_to_add.sliced_buffer(), .{}) catch unreachable;
         }
     } else {
         return error.EvalMissingClauseName;
