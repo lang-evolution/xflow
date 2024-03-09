@@ -37,7 +37,7 @@ preprocessor: *Preprocessor,
 fact_groups_used: u32 = 0,
 derivation_groups_used: u32 = 0,
 
-const Binding = struct {
+pub const Binding = struct {
     matched: bool = false,
     fixed: bool = false,
     value: BuiltinValue = undefined,

@@ -173,8 +173,12 @@ fn renderElement(self: *Renderer, element_name: []const u8, render_context: *Ren
                             for (init_attribute.bind_expr.sep_items) |init_as| {
                                 const value = try Eval.evaluateValue(render_context, var_context, init_as.value);
                                 const new_var = .{
-                                    .name = init_as.var_name.term_value.?,
-                                    .value = value,
+                                    .kind = .{
+                                        .builtin = .{
+                                            .name = init_as.var_name.term_value.?,
+                                            .value = value,
+                                        },
+                                    },
                                 };
                                 var_context = try render_context.addVariablesToContext(&.{new_var}, var_context);
                             }
@@ -219,6 +223,7 @@ const RenderHtmlErrors = error{
     VariableHasTooManyProperties,
     VariableNotFound,
     HtmlValuesNotSupportedYet,
+    ItemVariablesNotHandled,
 };
 
 fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *RenderContext, parent_id: u32, var_context: usize) RenderHtmlErrors!void {

@@ -35,11 +35,26 @@ pub const Delete = struct {
     expr: expr.DeleteExpr = undefined,
 };
 
-pub const Variable = struct {
+pub const ItemVariable = struct {
+    rule_name: []const u8,
+    rule_bindings: []Derive.Binding,
+};
+
+pub const BuiltinVariable = struct {
     context: usize = 0,
     name: []const u8,
     property: ?[]const u8 = null,
     value: BuiltinValue,
+};
+
+pub const VariableKind = union(enum) {
+    item: ItemVariable,
+    builtin: BuiltinVariable,
+};
+
+pub const Variable = struct {
+    context: usize = 0,
+    kind: VariableKind,
 };
 
 const RenderContext = @This();
@@ -53,8 +68,7 @@ pub fn addVariablesToContext(self: *RenderContext, variables: []const Variable, 
         if (variable.context == old_context) {
             try self.variables.append(.{
                 .context = new_context,
-                .name = variable.name,
-                .value = variable.value,
+                .kind = variable.kind,
             });
         }
     }
@@ -63,8 +77,7 @@ pub fn addVariablesToContext(self: *RenderContext, variables: []const Variable, 
     for (variables) |variable| {
         try self.variables.append(.{
             .context = new_context,
-            .name = variable.name,
-            .value = variable.value,
+            .kind = variable.kind,
         });
     }
 
@@ -88,13 +101,17 @@ pub fn recieveActionPayload(self: *RenderContext, payload: []const u8) void {
             }
         },
         .delete => {
-            std.debug.print("handle delete TODO\n",.{});
+            const delete = self.deletes.buffer[deserialized.action_index];
+            Eval.removeFactsFromDelete(self, delete.var_context, delete.expr) catch |eval_error| {
+                std.log.warn("Eval error: {}\n", .{eval_error});
+            };
         },
     }
 }
 
 pub fn onUsed(self: *RenderContext) !void {
-    _ = try self.addVariablesToContext(&.{.{ .name = "session", .value = .{ .session = std.crypto.random.int(u64) } }}, 0);
+    const variable = .{ .kind = .{ .builtin = .{ .name = "session", .value = .{ .session = std.crypto.random.int(u64) } } } };
+    _ = try self.addVariablesToContext(&.{variable}, 0);
 }
 
 pub fn init(allocator: std.mem.Allocator, derive: *Derive, preprocessor: *Preprocessor) !RenderContext {

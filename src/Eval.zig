@@ -24,37 +24,45 @@ pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_e
             const prop_items = non_quote_value.property.sep_items;
             for (render_context.variables.sliced_buffer()) |variable| {
                 if (variable.context == var_context) {
-                    var is_function = false;
+                    switch (variable.kind) {
+                        .builtin => |builtin_variable| {
+                            var is_function = false;
 
-                    if (optToOpt(non_quote_value.call_w_braces)) |call_w_braces| {
-                        is_function = true;
-                        if (optToOpt(call_w_braces.call)) |_| {
-                            return error.OnlyGenIdFunctionWithNoArgsSupported;
-                        }
-                    }
-
-                    if (is_function) {
-                        if (prop_items.len > 1 or !std.mem.eql(u8, prop_items[0].term_value.?, "gen_id")) {
-                            return error.OnlyGenIdFunctionSupported;
-                        } else {
-                            return .{ .id = std.crypto.random.int(u64) };
-                        }
-                    } else {
-                        if (std.mem.eql(u8, prop_items[0].term_value.?, variable.name)) {
-                            if (prop_items.len == 1) {
-                                if (variable.property) |_| {} else {
-                                    return variable.value;
+                            if (optToOpt(non_quote_value.call_w_braces)) |call_w_braces| {
+                                is_function = true;
+                                if (optToOpt(call_w_braces.call)) |_| {
+                                    return error.OnlyGenIdFunctionWithNoArgsSupported;
                                 }
-                            } else if (prop_items.len == 2) {
-                                if (variable.property) |variable_property| {
-                                    if (std.mem.eql(u8, prop_items[1].term_value.?, variable_property)) {
-                                        return variable.value;
-                                    }
+                            }
+
+                            if (is_function) {
+                                if (prop_items.len > 1 or !std.mem.eql(u8, prop_items[0].term_value.?, "gen_id")) {
+                                    return error.OnlyGenIdFunctionSupported;
+                                } else {
+                                    return .{ .id = std.crypto.random.int(u64) };
                                 }
                             } else {
-                                return error.VariableHasTooManyProperties;
+                                if (std.mem.eql(u8, prop_items[0].term_value.?, builtin_variable.name)) {
+                                    if (prop_items.len == 1) {
+                                        if (builtin_variable.property) |_| {} else {
+                                            return builtin_variable.value;
+                                        }
+                                    } else if (prop_items.len == 2) {
+                                        if (builtin_variable.property) |variable_property| {
+                                            if (std.mem.eql(u8, prop_items[1].term_value.?, variable_property)) {
+                                                return builtin_variable.value;
+                                            }
+                                        }
+                                    } else {
+                                        return error.VariableHasTooManyProperties;
+                                    }
+                                }
                             }
-                        }
+                        },
+                        .item => |item_variable| {
+                            _ = item_variable;
+                            return error.ItemVariablesNotHandled;
+                        },
                     }
                 }
             }
@@ -124,7 +132,6 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, var_context: usize
     // add the derive terms to contexts
 
     for (0..render_context.derive.derivation_groups_used) |derivation_group| {
-        
         const variable_context = render_context.variable_contexts_used;
         var found_derivation = false;
 
@@ -132,9 +139,13 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, var_context: usize
             if (derivation.group == derivation_group) {
                 try render_context.variables.append(.{
                     .context = variable_context,
-                    .name = for_expr.loop_var.term_value.?,
-                    .property = derivation.field,
-                    .value = derivation.value,
+                    .kind = .{
+                        .builtin = .{
+                            .name = for_expr.loop_var.term_value.?,
+                            .property = derivation.field,
+                            .value = derivation.value,
+                        },
+                    },
                 });
                 if (!found_derivation) {
                     found_derivation = true;
@@ -189,7 +200,14 @@ pub fn addFactsFromItems(render_context: *RenderContext, clause: Terminal(V.IDEN
 
 pub fn addFactsFromSaves(render_context: *RenderContext, var_context: usize, input_value: []const u8, save_expr: expr.SaveExpr) !void {
     const new_builtin_string: BuiltinString = copyIntoBuiltinString(input_value);
-    const underscore_value = RenderContext.Variable{ .name = "_value", .value = .{ .string = new_builtin_string } };
+    const underscore_value = RenderContext.Variable{
+        .kind = .{
+            .builtin = .{
+                .name = "_value",
+                .value = .{ .string = new_builtin_string },
+            },
+        },
+    };
     const context_with_value = try render_context.addVariablesToContext(&.{underscore_value}, var_context);
 
     for (save_expr.ptr.sep_items) |save| {
@@ -207,4 +225,13 @@ pub fn addFactsFromSaves(render_context: *RenderContext, var_context: usize, inp
             },
         }
     }
+}
+
+pub fn removeFactsFromDelete(render_context: *RenderContext, var_context: usize, delete_expr: expr.DeleteExpr) !void {
+
+    // pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_expr: expr.Value) !BuiltinValue {
+
+    const value = try evaluateValue(render_context, var_context, delete_expr.ptr.*);
+
+    _ = value;
 }
