@@ -243,6 +243,13 @@ pub fn removeFactsFromDelete(render_context: *RenderContext, var_context: usize,
     // pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_expr: expr.Value) !BuiltinValue {
 
     const value = try evaluateValue(render_context, var_context, delete_expr.ptr.*);
-
     _ = value;
+
+    for (0..render_context.derive.fact_groups_used) |fact_group| {
+        for (render_context.derive.facts.sliced_buffer()) |*fact| {
+            if (!fact.deleted and fact.group == fact_group) {}
+        }
+    }
+
+    // _ = value;
 }

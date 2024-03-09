@@ -61,6 +61,7 @@ pub const Fact = struct {
     body_clause: Hash,
     field: Hash,
     value: BuiltinValue,
+    deleted: bool = false,
     group: u32,
 };
 
@@ -157,7 +158,6 @@ fn derivationHash(derivation: DerivationHashes) u64 {
 }
 
 fn match(self: *Derive, outer_bindings: []Binding, hashed_rule: Preprocessor.HashedRule) !void {
-
     const binding_count = hashed_rule.head_attribute_hashes.len;
     const bindings = outer_bindings[0..binding_count];
 
@@ -177,7 +177,7 @@ fn match(self: *Derive, outer_bindings: []Binding, hashed_rule: Preprocessor.Has
                 .field_hash = head_attribute_hash,
                 .value = binding.value,
             });
-            
+
             for (self.unique_derivations.sliced_buffer()) |inner_derivation_hash| {
                 if (derivation_hash == inner_derivation_hash) {
                     continue :outer;
@@ -206,20 +206,22 @@ fn match(self: *Derive, outer_bindings: []Binding, hashed_rule: Preprocessor.Has
         }
 
         for (self.facts.sliced_buffer()) |fact| {
-            for (hashed_rule.body_clause_hashes) |body_clause| {
-                if (fact.group == group_index and body_clause.hash_out == fact.body_clause.hash_out) {
-                    for (bindings, hashed_rule.head_attribute_hashes, 0..) |binding, field, field_index| {
-                        if ((binding.fixed or binding.matched) and fact.field.hash_out == field.hash_out and !std.meta.eql(binding.value, fact.value)) {
-                            continue :outer;
-                        }
+            if (!fact.deleted) {
+                for (hashed_rule.body_clause_hashes) |body_clause| {
+                    if (fact.group == group_index and body_clause.hash_out == fact.body_clause.hash_out) {
+                        for (bindings, hashed_rule.head_attribute_hashes, 0..) |binding, field, field_index| {
+                            if ((binding.fixed or binding.matched) and fact.field.hash_out == field.hash_out and !std.meta.eql(binding.value, fact.value)) {
+                                continue :outer;
+                            }
 
-                        if (!binding.matched and fact.field.hash_out == field.hash_out) {
-                            new_match = true;
-                            new_bindings.*[field_index] = .{
-                                .matched = true,
-                                .fixed = binding.fixed,
-                                .value = fact.value,
-                            };
+                            if (!binding.matched and fact.field.hash_out == field.hash_out) {
+                                new_match = true;
+                                new_bindings.*[field_index] = .{
+                                    .matched = true,
+                                    .fixed = binding.fixed,
+                                    .value = fact.value,
+                                };
+                            }
                         }
                     }
                 }
