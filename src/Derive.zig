@@ -234,8 +234,9 @@ fn match(self: *Derive, outer_bindings: []Binding, hashed_rule: Preprocessor.Has
 
 pub fn deriveWithExistingBindings(self: *Derive, hashed_rule: Preprocessor.HashedRule, existing_bindings: []Binding) ![]align(1) Derivation {
     self.derivations.reset();
-    self.bindings.reset();
     self.unique_derivations.reset();
+
+    std.debug.print("deriving rule {s}", .{hashed_rule.head_name});
 
     try self.match(existing_bindings, hashed_rule);
 

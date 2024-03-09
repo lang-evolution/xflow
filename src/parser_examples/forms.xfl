@@ -39,30 +39,29 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 ```Home()
 <div>
     <form .save=[PostForm{ session } as Post] .init=[gen_id() as post_id]>
-        <div>"Post Id: "</div>
         <div>[post_id]</div>
-        <div .bind=[session]/>
         // <input type="hidden" .save=[PostId(session,  post_id)] />
         <input placeholder="Id" .save=[PostId(session, post_id)] />
         <input placeholder="Name" .save=[PostName(session, _value)] />
         <input placeholder="Body" .save=[PostBody(session, _value)] />
 
-        <b .for=[post_form in PostForm{ body: 'asdf' }]>
-            [post_form.name]
-        </b>
+        // <b .for=[post_form in PostForm{ body: 'asdf' }]>
+        //     [post_form.name]
+        // </b>
         
         <form .save=[CommentId(session, post_id, gen_id()), CommentBody(session, post_id, '')]>
             <button type="submit">"New Comment"</button>
         </form>
 
-        // <div .for=[comment_form in CommentForm{ session, post_id }]>
+        <div .for=[comment_form in CommentForm{}]>
+            "Comment Form Id " [comment_form.id]
         //     <form .save=[comment_form as Comment]>
         //         <input placeholder="Body" .save=[CommentBody(session, post_id, _value)] />
         //     </form>
         //     <form .delete=[comment_form]>
         //         <button type="submit">"Remove"</button>
         //     </form>
-        // </div>
+        </div>
 
         <button type="submit">"Create Post"</button>
     </form>

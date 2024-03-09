@@ -73,6 +73,8 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, var_context: usize
         }
     }
 
+    render_context.derive.bindings.reset();
+
     const bindings = try render_context.derive.bindings.create();
     for (0..binding_count) |binding_index| {
         bindings.*[binding_index] = .{
@@ -115,13 +117,11 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, var_context: usize
     }
 
     const derivations = try render_context.derive.deriveWithExistingBindings(hashed_rule.?, bindings.*);
-    // const derived_terms = try render_context.derive.derive();
+    // const derivations = try render_context.derive.derive();
 
     render_context.query_render_contexts.reset();
 
     // add the derive terms to contexts
-
-    std.debug.print("{} - {}\n", .{derivations.len, render_context.derive.facts.used});
 
     for (0..render_context.derive.derivation_groups_used) |derivation_group| {
         
@@ -179,6 +179,8 @@ pub fn addFactsFromItems(render_context: *RenderContext, clause: Terminal(V.IDEN
             }
 
             try render_context.derive.addFacts(inner_body_clause.name, @alignCast(render_context.facts_to_add.sliced_buffer()));
+
+            // _ = pretty.print(std.heap.page_allocator, try render_context.derive.derive(), .{}) catch unreachable;
         }
     } else {
         return error.EvalMissingClauseName;

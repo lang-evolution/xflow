@@ -54,6 +54,12 @@ async function init() {
                 } else {
                     const saveInputBuffer = new Uint8Array(memory.buffer, saveInputBufferStart(), saveInputBufferSize());
 
+                    parent.onsubmit = () => {
+                        const input = new TextEncoder().encodeInto('\0', saveInputBuffer);
+                        saveInputRecieved(saveIndex);
+                        return false;
+                    };
+
                     parent.onkeyup = () => {
                         if (parent.value !== undefined) {
                             const input = new TextEncoder().encodeInto(parent.value + '\0', saveInputBuffer);
