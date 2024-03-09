@@ -236,8 +236,6 @@ pub fn deriveWithExistingBindings(self: *Derive, hashed_rule: Preprocessor.Hashe
     self.derivations.reset();
     self.unique_derivations.reset();
 
-    std.debug.print("deriving rule {s}", .{hashed_rule.head_name});
-
     try self.match(existing_bindings, hashed_rule);
 
     return self.derivations.sliced_buffer();

@@ -67,9 +67,9 @@ pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_e
 pub fn loadQueryToVarContexts(render_context: *RenderContext, var_context: usize, for_expr: expr.ForExpr) !void {
     const rule_name = for_expr.query_expr.head_clause_name.term_value.?;
     var binding_count: usize = 0;
-    for (render_context.preprocessor.check_body_fields.items) |check_body_field| {
-        if (std.mem.eql(u8, check_body_field.rule.term_value.?, rule_name)) {
-            binding_count = check_body_field.attribute_len;
+    for (render_context.preprocessor.hashed_rules.items) |hashed_rule| {
+        if (std.mem.eql(u8, hashed_rule.head_name, rule_name)) {
+            binding_count = hashed_rule.head_attributes.len;
         }
     }
 
