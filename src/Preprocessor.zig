@@ -569,62 +569,62 @@ fn validateQuery(self: *Preprocessor, query: expr.Query, variables: []const Vari
     }
 }
 
-fn validateDeleteExpr(self: *Preprocessor, delete_expr: expr.DeleteExpr, variables: []const Variable) !void {
-    const location = calcValueLocation(delete_expr.ptr.*);
-    switch (delete_expr.ptr.*) {
-        .non_quote_value => |non_quote_value| {
-            switch (non_quote_value.call_w_braces) {
-                .some => {
-                    if (self.reporter) |reporter| {
-                        try reporter.preprocessorCannotDeleteFunction(location);
-                    }
-                    return error.PreprocessorCannotDeleteFunction;
-                },
-                .none => {
-                    if (non_quote_value.property.sep_items.len == 1) {
-                        const property = non_quote_value.property.sep_items[0];
-                        var matching_variable_type: ?Type = null;
-                        for (variables) |variable| {
-                            if (std.mem.eql(u8, variable.name.term_value.?, property.term_value.?)) {
-                                matching_variable_type = variable.ty;
-                            }
-                        }
+// fn validateDeleteExpr(self: *Preprocessor, delete_expr: expr.DeleteExpr, variables: []const Variable) !void {
+//     const location = calcValueLocation(delete_expr.ptr.*);
+//     switch (delete_expr.ptr.*) {
+//         .non_quote_value => |non_quote_value| {
+//             switch (non_quote_value.call_w_braces) {
+//                 .some => {
+//                     if (self.reporter) |reporter| {
+//                         try reporter.preprocessorCannotDeleteFunction(location);
+//                     }
+//                     return error.PreprocessorCannotDeleteFunction;
+//                 },
+//                 .none => {
+//                     if (non_quote_value.property.sep_items.len == 1) {
+//                         const property = non_quote_value.property.sep_items[0];
+//                         var matching_variable_type: ?Type = null;
+//                         for (variables) |variable| {
+//                             if (std.mem.eql(u8, variable.name.term_value.?, property.term_value.?)) {
+//                                 matching_variable_type = variable.ty;
+//                             }
+//                         }
 
-                        if (matching_variable_type) |inner_matching_variable_type| {
-                            switch (inner_matching_variable_type) {
-                                .item => {
-                                    // Nothing to do
-                                },
-                                else => {
-                                    if (self.reporter) |reporter| {
-                                        try reporter.preprocessorDeleteInvalidType(try typeToString(self.allocator, inner_matching_variable_type), location);
-                                    }
-                                    return error.PreprocessorDeleteInvalidType;
-                                },
-                            }
-                        } else {
-                            if (self.reporter) |reporter| {
-                                try reporter.preprocessorUndeclaredSingleVar(location);
-                            }
-                            return error.PreprocessorUndeclaredSingleVar;
-                        }
-                    } else {
-                        if (self.reporter) |reporter| {
-                            try reporter.preprocessorCannotDeleteProperty(location);
-                        }
-                        return error.PreprocessorCannotDeleteProperty;
-                    }
-                },
-            }
-        },
-        .quote => |quote| {
-            if (self.reporter) |reporter| {
-                try reporter.preprocessorCannotDeleteString(quote.location);
-            }
-            return error.PreprocessorCannotDeleteString;
-        },
-    }
-}
+//                         if (matching_variable_type) |inner_matching_variable_type| {
+//                             switch (inner_matching_variable_type) {
+//                                 .item => {
+//                                     // Nothing to do
+//                                 },
+//                                 else => {
+//                                     if (self.reporter) |reporter| {
+//                                         try reporter.preprocessorDeleteInvalidType(try typeToString(self.allocator, inner_matching_variable_type), location);
+//                                     }
+//                                     return error.PreprocessorDeleteInvalidType;
+//                                 },
+//                             }
+//                         } else {
+//                             if (self.reporter) |reporter| {
+//                                 try reporter.preprocessorUndeclaredSingleVar(location);
+//                             }
+//                             return error.PreprocessorUndeclaredSingleVar;
+//                         }
+//                     } else {
+//                         if (self.reporter) |reporter| {
+//                             try reporter.preprocessorCannotDeleteProperty(location);
+//                         }
+//                         return error.PreprocessorCannotDeleteProperty;
+//                     }
+//                 },
+//             }
+//         },
+//         .quote => |quote| {
+//             if (self.reporter) |reporter| {
+//                 try reporter.preprocessorCannotDeleteString(quote.location);
+//             }
+//             return error.PreprocessorCannotDeleteString;
+//         },
+//     }
+// }
 
 fn validateBodyClause(self: *Preprocessor, var_name: Terminal(V.IDENTIFIER)) !CheckBodyField {
     var found_body_clause_ty: ?CheckBodyField = null;
@@ -644,7 +644,7 @@ fn validateBodyClause(self: *Preprocessor, var_name: Terminal(V.IDENTIFIER)) !Ch
         return error.PreprocessorInvalidBodyClause;
     }
 }
-fn validateSaveStruct(self: *Preprocessor, save_struct_expr: expr.SaveStruct, variables: []const Variable) !void {
+fn validateSaveOrDeleteStruct(self: *Preprocessor, save_struct_expr: expr.SaveOrDeleteStruct, variables: []const Variable) !void {
     const check_body_field = try self.validateBodyClause(save_struct_expr.name);
 
     if (check_body_field.attribute_len != save_struct_expr.params.sep_items.len) {
@@ -729,7 +729,7 @@ fn validateSaveExpr(self: *Preprocessor, save_expr: expr.SaveExpr, variables: []
                 _ = try self.validateBodyClause(query.var_name);
             },
             .str => |str| {
-                try self.validateSaveStruct(str, updated_variables.items);
+                try self.validateSaveOrDeleteStruct(str, updated_variables.items);
             },
         }
     }
@@ -778,7 +778,9 @@ fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute
                                 try for_attributes.append(for_attribute._0.location);
                             },
                             .delete_attr => |delete_attribute| {
-                                try self.validateDeleteExpr(delete_attribute.bind_expr, new_variables.items);
+                                for (delete_attribute.bind_expr.ptr.*.sep_items) |save_or_delete_struct| {
+                                    try self.validateSaveOrDeleteStruct(save_or_delete_struct, new_variables.items);
+                                }
                             },
                             .save_attr => |save_attr| {
                                 try self.validateSaveExpr(save_attr.bind_expr, new_variables.items);

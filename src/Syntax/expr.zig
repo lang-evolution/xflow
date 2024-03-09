@@ -53,10 +53,6 @@ pub const ForExpr = struct {
 
 pub const BindExpr = Value;
 
-pub const DeleteExpr = struct {
-    ptr: *const Value,
-};
-
 pub const InitAs = struct {
     value: Value,
     _0: Terminal(V.KEYWORD_AS),
@@ -65,11 +61,15 @@ pub const InitAs = struct {
 
 pub const InitExpr = Separated(V.COMMA, InitAs);
 
-pub const SaveStruct = struct {
+pub const SaveOrDeleteStruct = struct {
     name: Terminal(V.IDENTIFIER),
     _0: Terminal(V.LEFT_BRACE),
     params: *const Values,
     _1: Terminal(V.RIGHT_BRACE),
+};
+
+pub const DeleteExpr = struct {
+    ptr: *const Separated(V.COMMA, SaveOrDeleteStruct),
 };
 
 pub const SaveStructOrQuery = union(enum) {
@@ -83,7 +83,7 @@ pub const SaveStructOrQuery = union(enum) {
         _0: Terminal(V.KEYWORD_AS),
         var_name: Terminal(V.IDENTIFIER),
     },
-    str: SaveStruct,
+    str: SaveOrDeleteStruct,
 };
 
 pub const SaveExpr = struct {

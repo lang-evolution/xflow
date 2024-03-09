@@ -61,7 +61,7 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
             <form .save=[comment_form as Comment]>
                 <input class="p-4 border border-zinc-400" placeholder="Body" .save=[CommentBody(session, post_id, _value)] />
             </form>
-            <form .delete=[comment_form]>
+            <form .delete=[CommentId(session, comment_form.post_id, comment_form.id), CommentBody(session, comment_form.post_id, comment_form.body)]>
                 <button class="p-4 bg-amber-300 mt-2" type="submit">"Remove"</button>
             </form>
         </div>
