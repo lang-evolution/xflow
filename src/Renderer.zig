@@ -23,6 +23,7 @@ pub const RenderPayload = struct {
     attributes: DoubleSlice(ElementAttribute, 1024),
     free_texts: DoubleSlice(FreeText, 1024),
     save_actions: DoubleSlice(SaveAction, 1024),
+    delete_actions: DoubleSlice(DeleteAction, 1024),
 };
 
 xflow_file: Syntax.XFlowFile,
@@ -54,9 +55,20 @@ pub const SaveAction = struct {
     render_context_save_index: u32 = 0,
 };
 
-pub const SavePayload = struct {
+pub const DeleteAction = struct {
+    parent_id: u32 = 0,
+    render_context_delete_index: u32 = 0,
+};
+
+pub const Action = enum {
+    save,
+    delete,
+};
+
+pub const ActionPayload = struct {
+    action: Action,
+    action_index: u32,
     input: BuiltinString = emptyBuiltinString(),
-    render_context_save_index: u32 = 0,
 };
 
 fn addSave(self: *Renderer, var_context: usize, save_expr: expr.SaveExpr, parent_id: u32, render_context: *RenderContext) !void {
@@ -68,6 +80,18 @@ fn addSave(self: *Renderer, var_context: usize, save_expr: expr.SaveExpr, parent
     save_action.* = .{
         .parent_id = parent_id,
         .render_context_save_index = @intCast(saves_used),
+    };
+}
+
+fn addDelete(self: *Renderer, var_context: usize, delete_expr: expr.DeleteExpr, parent_id: u32, render_context: *RenderContext) !void {
+    const deletes_used = render_context.deletes.used;
+    const delete = try render_context.deletes.create();
+    delete.* = .{ .expr = delete_expr, .var_context = var_context };
+
+    const delete_action = try self.render_payload.delete_actions.create();
+    delete_action.* = .{
+        .parent_id = parent_id,
+        .render_context_delete_index = deletes_used,
     };
 }
 
@@ -136,8 +160,8 @@ fn renderElement(self: *Renderer, element_name: []const u8, render_context: *Ren
                 },
                 .keyword => |keyword| {
                     switch (keyword) {
-                        .save_attr => |save_attr| {
-                            try self.addSave(var_context, save_attr.bind_expr, new_parent_id, render_context);
+                        .save_attr => |save_attribute| {
+                            try self.addSave(var_context, save_attribute.bind_expr, new_parent_id, render_context);
                         },
                         .bind_attr => |inner_bind_attribute| {
                             bind_attribute = inner_bind_attribute.bind_expr;
@@ -156,7 +180,7 @@ fn renderElement(self: *Renderer, element_name: []const u8, render_context: *Ren
                             }
                         },
                         .delete_attr => |delete_attribute| {
-                            _ = delete_attribute;
+                            try self.addDelete(var_context, delete_attribute.bind_expr, new_parent_id, render_context);
                         },
                     }
                 },
@@ -224,6 +248,7 @@ pub fn render(self: *Renderer, template_name: []const u8, context: *Server.Conte
     self.render_payload.attributes.reset();
     self.render_payload.free_texts.reset();
     self.render_payload.save_actions.reset();
+    self.render_payload.delete_actions.reset();
 
     try context.render_context.onUsed();
 

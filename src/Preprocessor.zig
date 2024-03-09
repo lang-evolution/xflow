@@ -570,8 +570,8 @@ fn validateQuery(self: *Preprocessor, query: expr.Query, variables: []const Vari
 }
 
 fn validateDeleteExpr(self: *Preprocessor, delete_expr: expr.DeleteExpr, variables: []const Variable) !void {
-    const location = calcValueLocation(delete_expr);
-    switch (delete_expr) {
+    const location = calcValueLocation(delete_expr.ptr.*);
+    switch (delete_expr.ptr.*) {
         .non_quote_value => |non_quote_value| {
             switch (non_quote_value.call_w_braces) {
                 .some => {

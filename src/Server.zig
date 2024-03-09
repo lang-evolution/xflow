@@ -116,7 +116,7 @@ fn onWebSocketMessage(context: ?*Context, handle: WebSockets.WsHandle, message: 
     _ = is_text;
 
     if (context) |inner_context| {
-        inner_context.render_context.recieveSavePayload(message);
+        inner_context.render_context.recieveActionPayload(message);
 
         const render_result = GlobalContextManager.renderer.render("Home", inner_context) catch |err| {
             std.log.warn("Render Error: {}", .{err});

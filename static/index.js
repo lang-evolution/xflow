@@ -69,7 +69,24 @@ async function init() {
                     };
                 }
             },
-            sendSavePayload(payloadPtr, payloadLen) {
+            addDeleteHandler(parentId, saveIndex) {
+                const parent = document.getElementById("xfl-" + parentId);
+
+                if (!parent) {
+                    console.error("Unable to find element with id xfl-" + parentId);
+                } else {
+                    parent.onsubmit = () => {
+                        deleteTriggered(saveIndex);
+                        return false;
+                    };
+
+                    parent.onclick = () => {
+                        deleteTriggered(saveIndex);
+                        return false;
+                    };
+                }
+            },
+            sendActionPayload(payloadPtr, payloadLen) {
                 const payload = new Uint8Array(memory.buffer, payloadPtr, payloadLen);
                 ws.send(payload);
             },
@@ -79,7 +96,7 @@ async function init() {
     const context = await WebAssembly.instantiateStreaming(fetch("/path/doesnt/matter/xflow-front.wasm"), importObject);
     wasi.start(context.instance);
 
-    const { renderBufferStart, render, saveInputBufferStart, saveInputBufferSize, saveInputRecieved, memory } = context.instance.exports;
+    const { renderBufferStart, render, saveInputBufferStart, saveInputBufferSize, saveInputRecieved, deleteTriggered, memory } = context.instance.exports;
 
     function getStr(ptr, len) {
         const arr = new Uint8Array(memory.buffer, ptr, len);

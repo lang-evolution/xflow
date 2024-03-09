@@ -53,7 +53,9 @@ pub const ForExpr = struct {
 
 pub const BindExpr = Value;
 
-pub const DeleteExpr = Value;
+pub const DeleteExpr = struct {
+    ptr: *const Value,
+};
 
 pub const InitAs = struct {
     value: Value,

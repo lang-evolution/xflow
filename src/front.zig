@@ -35,7 +35,8 @@ extern "for_zig" fn createElement(parent_id: u32, id: u32, name_ptr: usize, name
 extern "for_zig" fn setAttribute(parent_id: u32, name_ptr: usize, name_len: usize, value_ptr: usize, value_len: usize) void;
 extern "for_zig" fn appendFreeText(parent_id: u32, value_ptr: usize, value_len: usize) void;
 extern "for_zig" fn addSaveHandler(parent_id: u32, render_context_save_index: u32) void;
-extern "for_zig" fn sendSavePayload(payload_ptr: usize, payload_len: usize) void;
+extern "for_zig" fn addDeleteHandler(parent_id: u32, render_context_delete_index: u32) void;
+extern "for_zig" fn sendActionPayload(payload_ptr: usize, payload_len: usize) void;
 
 export fn render() void {
     const render_payload = payload.deserialize(Renderer.RenderPayload, &render_buffer);
@@ -55,6 +56,10 @@ export fn render() void {
     for (render_payload.save_actions.buffer) |save_action| {
         addSaveHandler(save_action.parent_id, save_action.render_context_save_index);
     }
+
+    for (render_payload.delete_actions.buffer) |delete_action| {
+        addDeleteHandler(delete_action.parent_id, delete_action.render_context_delete_index);
+    }
 }
 
 var save_input_buffer: [Preprocessor.builtin_string_len]u8 = undefined;
@@ -68,11 +73,21 @@ export fn saveInputBufferSize() usize {
 }
 
 export fn saveInputRecieved(render_context_save_index: usize) void {
-    const save_payload = Renderer.SavePayload {
+    const action_payload = Renderer.ActionPayload {
+        .action = .save,
+        .action_index = render_context_save_index,
         .input = save_input_buffer,
-        .render_context_save_index = render_context_save_index,
     };
-    const payload_bytes = std.mem.toBytes(save_payload);
-    sendSavePayload(@intFromPtr(&payload_bytes), payload_bytes.len);
-    std.debug.print("got {s}\n", .{std.mem.sliceTo(@as([]const u8, @ptrCast(&save_input_buffer)), 0)});
+    const payload_bytes = std.mem.toBytes(action_payload);
+    sendActionPayload(@intFromPtr(&payload_bytes), payload_bytes.len);
+    std.debug.print("sending save with input {s}\n", .{std.mem.sliceTo(@as([]const u8, @ptrCast(&save_input_buffer)), 0)});
+}
+
+export fn deleteTriggered(render_context_delete_index: usize) void {
+    const action_payload = Renderer.ActionPayload {
+        .action = .delete,
+        .action_index = render_context_delete_index,
+    };
+    const payload_bytes = std.mem.toBytes(action_payload);
+    sendActionPayload(@intFromPtr(&payload_bytes), payload_bytes.len);
 }
