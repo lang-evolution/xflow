@@ -84,6 +84,7 @@ const ContextManager = struct {
             }
         }
 
+        std.log.err("Reached more than {} connections, dropping connection", .{max_connections});
         return error.TooManyConnections;
     }
 
@@ -132,8 +133,8 @@ fn onUpgrade(request: zap.Request, target_protocol: []const u8) void {
         request.sendBody("invalid upgrade protocol, expected 'websocket'") catch unreachable;
     }
 
-    var context = GlobalContextManager.newContext() catch {
-        std.log.err("Reached more than {} connections, dropping connection", .{max_connections});
+    var context = GlobalContextManager.newContext() catch |err| {
+        std.log.err("Failed to initialize new context: {}", .{err});
         return;
     };
 

@@ -14,12 +14,14 @@ const DeletesDoubleSlice = DoubleSlice(Delete, 1024);
 const VariablesDoubleSlice = DoubleSlice(Variable, 1024);
 const QueryRenderContextDoubleSlice = DoubleSlice(usize, 1024);
 const FactsToAddDoubleSlice = DoubleSlice(Derive.FieldAndValue, 128);
+const ItemBindingsDoubleSlice = DoubleSlice(Derive.Binding, 1024);
 
 derive: *Derive,
 preprocessor: *Preprocessor,
 saves: SavesDoubleSlice,
 deletes: DeletesDoubleSlice,
 variables: VariablesDoubleSlice,
+item_bindings: ItemBindingsDoubleSlice,
 query_render_contexts: QueryRenderContextDoubleSlice,
 facts_to_add: FactsToAddDoubleSlice,
 current_element: u32 = 0,
@@ -35,26 +37,21 @@ pub const Delete = struct {
     expr: expr.DeleteExpr = undefined,
 };
 
-pub const ItemVariable = struct {
+pub const ItemOrBuiltinValue = union(enum) {
+    item: ItemValue,
+    builtin: BuiltinValue,
+};
+
+pub const ItemValue = struct {
     rule_name: []const u8,
     rule_bindings: []Derive.Binding,
 };
 
-pub const BuiltinVariable = struct {
+pub const Variable = struct {
     context: usize = 0,
     name: []const u8,
     property: ?[]const u8 = null,
-    value: BuiltinValue,
-};
-
-pub const VariableKind = union(enum) {
-    item: ItemVariable,
-    builtin: BuiltinVariable,
-};
-
-pub const Variable = struct {
-    context: usize = 0,
-    kind: VariableKind,
+    kind: ItemOrBuiltinValue,
 };
 
 const RenderContext = @This();
@@ -68,6 +65,8 @@ pub fn addVariablesToContext(self: *RenderContext, variables: []const Variable, 
         if (variable.context == old_context) {
             try self.variables.append(.{
                 .context = new_context,
+                .name = variable.name,
+                .property = variable.property,
                 .kind = variable.kind,
             });
         }
@@ -77,6 +76,8 @@ pub fn addVariablesToContext(self: *RenderContext, variables: []const Variable, 
     for (variables) |variable| {
         try self.variables.append(.{
             .context = new_context,
+            .name = variable.name,
+            .property = variable.property,
             .kind = variable.kind,
         });
     }
@@ -110,7 +111,7 @@ pub fn recieveActionPayload(self: *RenderContext, payload: []const u8) void {
 }
 
 pub fn onUsed(self: *RenderContext) !void {
-    const variable = .{ .kind = .{ .builtin = .{ .name = "session", .value = .{ .session = std.crypto.random.int(u64) } } } };
+    const variable = .{ .name = "session", .kind = .{ .builtin = .{ .session = std.crypto.random.int(u64) } } };
     _ = try self.addVariablesToContext(&.{variable}, 0);
 }
 
@@ -122,6 +123,7 @@ pub fn init(allocator: std.mem.Allocator, derive: *Derive, preprocessor: *Prepro
         .variables = try VariablesDoubleSlice.alloc(allocator),
         .query_render_contexts = try QueryRenderContextDoubleSlice.alloc(allocator),
         .facts_to_add = try FactsToAddDoubleSlice.alloc(allocator),
+        .item_bindings = try ItemBindingsDoubleSlice.alloc(allocator),
         .preprocessor = preprocessor,
     };
 }

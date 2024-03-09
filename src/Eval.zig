@@ -14,11 +14,12 @@ const BuiltinValue = Preprocessor.BuiltinValue;
 const BuiltinString = Preprocessor.BuiltinString;
 const copyIntoBuiltinString = Preprocessor.copyIntoBuiltinString;
 const optToOpt = Parser.optToOpt;
+const ItemOrBuiltinValue = RenderContext.ItemOrBuiltinValue;
 
-pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_expr: expr.Value) !BuiltinValue {
+pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_expr: expr.Value) !ItemOrBuiltinValue {
     switch (value_expr) {
         .quote => |quote| {
-            return .{ .string = Preprocessor.copyIntoBuiltinString(quote.term_value.?) };
+            return .{ .builtin = .{ .string = Preprocessor.copyIntoBuiltinString(quote.term_value.?) } };
         },
         .non_quote_value => |non_quote_value| {
             const prop_items = non_quote_value.property.sep_items;
@@ -39,18 +40,18 @@ pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_e
                                 if (prop_items.len > 1 or !std.mem.eql(u8, prop_items[0].term_value.?, "gen_id")) {
                                     return error.OnlyGenIdFunctionSupported;
                                 } else {
-                                    return .{ .id = std.crypto.random.int(u64) };
+                                    return .{ .builtin = .{ .id = std.crypto.random.int(u64) } };
                                 }
                             } else {
-                                if (std.mem.eql(u8, prop_items[0].term_value.?, builtin_variable.name)) {
+                                if (std.mem.eql(u8, prop_items[0].term_value.?, variable.name)) {
                                     if (prop_items.len == 1) {
-                                        if (builtin_variable.property) |_| {} else {
-                                            return builtin_variable.value;
+                                        if (variable.property) |_| {} else {
+                                            return .{ .builtin = builtin_variable };
                                         }
                                     } else if (prop_items.len == 2) {
-                                        if (builtin_variable.property) |variable_property| {
+                                        if (variable.property) |variable_property| {
                                             if (std.mem.eql(u8, prop_items[1].term_value.?, variable_property)) {
-                                                return builtin_variable.value;
+                                                return .{ .builtin = builtin_variable };
                                             }
                                         }
                                     } else {
@@ -60,8 +61,9 @@ pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_e
                             }
                         },
                         .item => |item_variable| {
-                            _ = item_variable;
-                            return error.ItemVariablesNotHandled;
+                            if (prop_items.len == 1 and std.mem.eql(u8, prop_items[0].term_value.?, variable.name)) {
+                                return .{ .item = item_variable };
+                            }
                         },
                     }
                 }
@@ -84,12 +86,15 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, var_context: usize
     render_context.derive.bindings.reset();
 
     const bindings = try render_context.derive.bindings.create();
+    const item_bindings = try render_context.item_bindings.use_multiple(@truncate(binding_count));
     for (0..binding_count) |binding_index| {
-        bindings.*[binding_index] = .{
+        const binding = .{
             .matched = false,
             .fixed = false,
             .value = undefined,
         };
+        bindings.*[binding_index] = binding;
+        item_bindings[binding_index] = binding;
     }
 
     var hashed_rule: ?Preprocessor.HashedRule = null;
@@ -105,20 +110,22 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, var_context: usize
             const field_name = query_val.name.term_value.?;
             var value: ?BuiltinValue = null;
             if (optToOpt(query_val.op_value)) |op_value| {
-                value = try evaluateValue(render_context, var_context, op_value.value);
+                value = (try evaluateValue(render_context, var_context, op_value.value)).builtin;
             } else {
                 const property_sep_items: []const Terminal(V.IDENTIFIER) = &.{query_val.name};
                 const value_expr = expr.Value{ .non_quote_value = .{ .property = .{ .sep_items = @constCast(property_sep_items) }, .call_w_braces = .none } };
-                value = try evaluateValue(render_context, var_context, value_expr);
+                value = (try evaluateValue(render_context, var_context, value_expr)).builtin;
             }
 
             for (hashed_rule.?.head_attributes, 0..) |head_attribute, head_attribute_index| {
                 if (std.mem.eql(u8, head_attribute, field_name)) {
-                    bindings.*[head_attribute_index] = .{
+                    const binding = .{
                         .matched = false,
                         .fixed = true,
                         .value = value.?,
                     };
+                    bindings.*[head_attribute_index] = binding;
+                    item_bindings[head_attribute_index] = binding;
                 }
             }
         }
@@ -139,15 +146,23 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, var_context: usize
             if (derivation.group == derivation_group) {
                 try render_context.variables.append(.{
                     .context = variable_context,
-                    .kind = .{
-                        .builtin = .{
-                            .name = for_expr.loop_var.term_value.?,
-                            .property = derivation.field,
-                            .value = derivation.value,
-                        },
-                    },
+                    .name = for_expr.loop_var.term_value.?,
+                    .property = derivation.field,
+                    .kind = .{ .builtin = derivation.value },
                 });
+
                 if (!found_derivation) {
+                    try render_context.variables.append(.{
+                        .context = variable_context,
+                        .name = for_expr.loop_var.term_value.?,
+                        .kind = .{
+                            .item = .{
+                                .rule_name = rule_name,
+                                .rule_bindings = @alignCast(item_bindings),
+                            },
+                        },
+                    });
+
                     found_derivation = true;
                     render_context.variable_contexts_used += 1;
                 }
@@ -178,7 +193,7 @@ pub fn addFactsFromItems(render_context: *RenderContext, clause: Terminal(V.IDEN
             render_context.facts_to_add.reset();
 
             for (values_expr.sep_items, 0..) |value_expr, value_index| {
-                const evaluated_value = try evaluateValue(render_context, var_context, value_expr);
+                const evaluated_value = (try evaluateValue(render_context, var_context, value_expr)).builtin;
                 for (render_context.preprocessor.check_body_fields.items) |check_body_field| {
                     if (check_body_field.index == value_index and clause_hash.hash_out == check_body_field.clause_hash.hash_out) {
                         try render_context.facts_to_add.append(.{
@@ -201,12 +216,8 @@ pub fn addFactsFromItems(render_context: *RenderContext, clause: Terminal(V.IDEN
 pub fn addFactsFromSaves(render_context: *RenderContext, var_context: usize, input_value: []const u8, save_expr: expr.SaveExpr) !void {
     const new_builtin_string: BuiltinString = copyIntoBuiltinString(input_value);
     const underscore_value = RenderContext.Variable{
-        .kind = .{
-            .builtin = .{
-                .name = "_value",
-                .value = .{ .string = new_builtin_string },
-            },
-        },
+        .name = "_value",
+        .kind = .{ .builtin = .{ .string = new_builtin_string } },
     };
     const context_with_value = try render_context.addVariablesToContext(&.{underscore_value}, var_context);
 

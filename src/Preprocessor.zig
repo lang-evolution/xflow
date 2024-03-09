@@ -442,7 +442,7 @@ fn stringHashMapToSlice(allocator: std.mem.Allocator, hash_map: std.StringHashMa
     return array_list.items;
 }
 
-fn calcValueLocation(value: expr.Value) Location {
+pub fn calcValueLocation(value: expr.Value) Location {
     switch (value) {
         .quote => |quote| {
             return quote.location;

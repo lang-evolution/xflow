@@ -119,7 +119,8 @@ fn pushElement(self: *Renderer, parent_id: u32, element_name: []const u8, render
 }
 
 fn pushValue(self: *Renderer, render_context: *RenderContext, parent_id: u32, var_context: usize, value: expr.Value) !void {
-    switch (try Eval.evaluateValue(render_context, var_context, value)) {
+    const evaluated = try Eval.evaluateValue(render_context, var_context, value);
+    switch (evaluated.builtin) {
         .html => return error.HtmlValuesNotSupportedYet,
         .string => |str| {
             try self.pushFreeText(parent_id, str);
@@ -173,12 +174,8 @@ fn renderElement(self: *Renderer, element_name: []const u8, render_context: *Ren
                             for (init_attribute.bind_expr.sep_items) |init_as| {
                                 const value = try Eval.evaluateValue(render_context, var_context, init_as.value);
                                 const new_var = .{
-                                    .kind = .{
-                                        .builtin = .{
-                                            .name = init_as.var_name.term_value.?,
-                                            .value = value,
-                                        },
-                                    },
+                                    .name = init_as.var_name.term_value.?,
+                                    .kind = value,
                                 };
                                 var_context = try render_context.addVariablesToContext(&.{new_var}, var_context);
                             }
