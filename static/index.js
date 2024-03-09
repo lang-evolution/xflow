@@ -43,7 +43,8 @@ async function init() {
                     console.error("Unable to find element with id xfl-" + parentId);
                 } else {
                     const value = getStr(valuePtr, valueLen);
-                    parent.innerHTML += value;
+                    const newText = document.createTextNode(value);
+                    parent.append(newText);
                 }
             },
             addSaveHandler(parentId, saveIndex) {
