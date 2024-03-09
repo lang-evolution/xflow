@@ -69,6 +69,12 @@ pub const FieldAndValue = struct {
     value: BuiltinValue,
 };
 
+pub const DerivationHashes = struct {
+    rule_hash: Hash,
+    field_hash: Hash,
+    value: BuiltinValue,
+};
+
 pub const DeriveFailure = union(enum) {
     invalid_type: struct {
         expected_type: []const u8,
@@ -144,9 +150,9 @@ pub fn addFacts(self: *Derive, body_clause_hash: Hash, field_and_values: []const
     }
 }
 
-fn termHash(term: Derivation) u64 {
+fn derivationHash(derivation: DerivationHashes) u64 {
     var hasher = std.hash.Wyhash.init(0);
-    std.hash.autoHashStrat(&hasher, term, .Deep);
+    std.hash.autoHashStrat(&hasher, derivation, .Deep);
     return hasher.final();
 }
 
@@ -166,15 +172,12 @@ fn match(self: *Derive, outer_bindings: []Binding, hashed_rule: Preprocessor.Has
     if (all_bindings_used) {
         self.derivation_groups_used += 1;
         outer: for (bindings, hashed_rule.head_attribute_hashes, hashed_rule.head_attributes) |binding, head_attribute_hash, head_attribute| {
-            const new_derivation = .{
+            const derivation_hash = derivationHash(.{
                 .rule_hash = hashed_rule.head_name_hash,
-                .rule = hashed_rule.head_name,
                 .field_hash = head_attribute_hash,
-                .field = head_attribute,
                 .value = binding.value,
-                .group = self.derivation_groups_used,
-            };
-            const derivation_hash = termHash(new_derivation);
+            });
+            
             for (self.unique_derivations.sliced_buffer()) |inner_derivation_hash| {
                 if (derivation_hash == inner_derivation_hash) {
                     continue :outer;
@@ -183,7 +186,14 @@ fn match(self: *Derive, outer_bindings: []Binding, hashed_rule: Preprocessor.Has
 
             try self.unique_derivations.append(derivation_hash);
 
-            try self.derivations.append(new_derivation);
+            try self.derivations.append(.{
+                .rule_hash = hashed_rule.head_name_hash,
+                .rule = hashed_rule.head_name,
+                .field_hash = head_attribute_hash,
+                .field = head_attribute,
+                .value = binding.value,
+                .group = self.derivation_groups_used,
+            });
         }
     }
 
