@@ -22,17 +22,17 @@ const DoubleSlice = @import("./double_slice.zig").DoubleSlice;
 const Derive = @This();
 
 // 16 thousand facts for now
-const FactsDoubleSlice = DoubleSlice(Fact, 1000 * 16);
-const DerivationsDoubleSlice = DoubleSlice(Derivation, 1024 * 64);
-const BindingsDoubleSlice = DoubleSlice([]Binding, 1024);
-const UniqueDerivationsDoubleSlice = DoubleSlice(u64, FactsDoubleSlice.max_used);
-const GroupHashesDoubleSlice = DoubleSlice(GroupHash, FactsDoubleSlice.max_used);
+const Facts = DoubleSlice(Fact, 1000 * 16);
+const Derivations = DoubleSlice(Derivation, 1024 * 64);
+const Bindings = DoubleSlice([]Binding, 1024);
+const UniqueDerivations = DoubleSlice(u64, Facts.max_used);
+const GroupHashes = DoubleSlice(GroupHash, Facts.max_used);
 
-facts: FactsDoubleSlice,
-derivations: DerivationsDoubleSlice,
-bindings: BindingsDoubleSlice,
-unique_derivations: UniqueDerivationsDoubleSlice,
-group_hashes: GroupHashesDoubleSlice,
+facts: Facts,
+derivations: Derivations,
+bindings: Bindings,
+unique_derivations: UniqueDerivations,
+group_hashes: GroupHashes,
 preprocessor: *Preprocessor,
 fact_groups_used: u32 = 0,
 derivation_groups_used: u32 = 0,
@@ -263,11 +263,11 @@ pub fn derive(self: *Derive) ![]align(1) Derivation {
 }
 
 pub fn init(allocator: std.mem.Allocator, preprocessor: *Preprocessor) !Derive {
-    const facts = try FactsDoubleSlice.alloc(allocator);
-    const derivations = try DerivationsDoubleSlice.alloc(allocator);
-    const bindings = try BindingsDoubleSlice.alloc(allocator);
-    const unique_derivations = try UniqueDerivationsDoubleSlice.alloc(allocator);
-    const group_hashes = try GroupHashesDoubleSlice.alloc(allocator);
+    const facts = try Facts.alloc(allocator);
+    const derivations = try Derivations.alloc(allocator);
+    const bindings = try Bindings.alloc(allocator);
+    const unique_derivations = try UniqueDerivations.alloc(allocator);
+    const group_hashes = try GroupHashes.alloc(allocator);
 
     const hashed_rules = preprocessor.hashed_rules;
     var max_head_attributes: usize = 0;
