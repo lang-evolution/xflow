@@ -9,34 +9,96 @@ const BuiltinValue = Preprocessor.BuiltinValue;
 const BuiltinString = Preprocessor.BuiltinString;
 const DoubleSlice = @import("./double_slice.zig").DoubleSlice;
 
-const SavesDoubleSlice = DoubleSlice(Save, 1024);
-const DeletesDoubleSlice = DoubleSlice(Delete, 1024);
-const VariablesDoubleSlice = DoubleSlice(Variable, 1024);
-const QueryRenderContextDoubleSlice = DoubleSlice(usize, 1024);
-const FactsToAddDoubleSlice = DoubleSlice(Derive.FieldAndValue, 128);
-const ItemBindingsDoubleSlice = DoubleSlice(Derive.Binding, 1024);
+const Saves = DoubleSlice(Save, 1024);
+const Deletes = DoubleSlice(Delete, 1024);
+const Variables = DoubleSlice(Variable, 1024);
+const QueryRenderContexts = DoubleSlice(usize, 1024);
+const FactsToAdd = DoubleSlice(Derive.FieldAndValue, 128);
+const ItemBindings = DoubleSlice(Derive.Binding, 1024);
+const IdInstanceBindings = DoubleSlice(IdInstanceBinding, 1024);
 
 derive: *Derive,
 preprocessor: *Preprocessor,
-saves: SavesDoubleSlice,
-deletes: DeletesDoubleSlice,
-variables: VariablesDoubleSlice,
-item_bindings: ItemBindingsDoubleSlice,
-query_render_contexts: QueryRenderContextDoubleSlice,
-facts_to_add: FactsToAddDoubleSlice,
+saves: Saves,
+deletes: Deletes,
+variables: Variables,
+item_bindings: ItemBindings,
+query_render_contexts: QueryRenderContexts,
+facts_to_add: FactsToAdd,
+id_instance_bindings: IdInstanceBindings,
 current_element: u32 = 0,
 variable_contexts_used: usize = 0,
 id_instance_seed: u32,
+id_instance_binding_contexts_used: usize = 0,
+
+pub const IdInstanceState = struct {
+    hash_state: u32 = 0,
+    context: usize = 0,
+
+    pub fn newContext(self: IdInstanceState, hash_state: anytype, render_context: *RenderContext) !IdInstanceState {
+        const new_context = render_context.id_instance_binding_contexts_used;
+        render_context.id_instance_binding_contexts_used += 1;
+
+        var hasher = std.hash.Wyhash.init(self.hash_state);
+        std.hash.autoHashStrat(&hasher, hash_state, .Deep);
+
+        for (render_context.id_instance_bindings.sliced_buffer()) |id_instance_binding| {
+            if (id_instance_binding.context == self.context) {
+                try render_context.id_instance_bindings.append(.{
+                    .context = new_context,
+                    .name = id_instance_binding.name,
+                    .state = id_instance_binding.state,
+                });
+            }
+        }
+
+        return .{
+            .hash_state = @truncate(hasher.final()),
+            .context = new_context,
+        };
+    }
+
+    pub fn preexistingBindingState(self: IdInstanceState, name: []const u8, render_context: *RenderContext) ?u32 {
+        for (render_context.id_instance_bindings.sliced_buffer()) |id_instance_binding| {
+            if (id_instance_binding.context == self.context and std.mem.eql(u8, name, id_instance_binding.name)) {
+                return id_instance_binding.state;
+            }
+        }
+
+        return null;
+    }
+
+    pub fn addBinding(self: IdInstanceState, name: []const u8, render_context: *RenderContext) !u32 {
+        var hasher = std.hash.Wyhash.init(self.hash_state);
+        std.hash.autoHashStrat(&hasher, name, .Deep);
+
+        const state: u32 = @truncate(hasher.final());
+
+        try render_context.id_instance_bindings.append(.{
+            .context = self.context,
+            .name = name,
+            .state = state,
+        });
+
+        return state;
+    }
+};
+
+pub const IdInstanceBinding = struct {
+    context: usize = 0,
+    name: []const u8 = "",
+    state: u32 = 0,
+};
 
 pub const Save = struct {
     var_context: usize = 0,
-    id_instance_state: u32 = 0,
+    id_instance_state: IdInstanceState = .{},
     expr: expr.SaveExpr = undefined,
 };
 
 pub const Delete = struct {
     var_context: usize = 0,
-    id_instance_state: u32 = 0,
+    id_instance_state: IdInstanceState = .{},
     expr: expr.DeleteExpr = undefined,
 };
 
@@ -121,12 +183,13 @@ pub fn onUsed(self: *RenderContext) !void {
 pub fn init(allocator: std.mem.Allocator, derive: *Derive, preprocessor: *Preprocessor) !RenderContext {
     return .{
         .derive = derive,
-        .saves = try SavesDoubleSlice.alloc(allocator),
-        .deletes = try DeletesDoubleSlice.alloc(allocator),
-        .variables = try VariablesDoubleSlice.alloc(allocator),
-        .query_render_contexts = try QueryRenderContextDoubleSlice.alloc(allocator),
-        .facts_to_add = try FactsToAddDoubleSlice.alloc(allocator),
-        .item_bindings = try ItemBindingsDoubleSlice.alloc(allocator),
+        .saves = try Saves.alloc(allocator),
+        .deletes = try Deletes.alloc(allocator),
+        .variables = try Variables.alloc(allocator),
+        .query_render_contexts = try QueryRenderContexts.alloc(allocator),
+        .facts_to_add = try FactsToAdd.alloc(allocator),
+        .item_bindings = try ItemBindings.alloc(allocator),
+        .id_instance_bindings = try IdInstanceBindings.alloc(allocator),
         .id_instance_seed = std.crypto.random.int(u32),
         .preprocessor = preprocessor,
     };

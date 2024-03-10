@@ -15,6 +15,7 @@ const BuiltinString = Preprocessor.BuiltinString;
 const copyIntoBuiltinString = Preprocessor.copyIntoBuiltinString;
 const emptyBuiltinString = Preprocessor.emptyBuiltinString;
 const DoubleSlice = @import("./double_slice.zig").DoubleSlice;
+const IdInstanceState = RenderContext.IdInstanceState;
 
 pub const payload_buffer_size = payload.payloadBufferSize(RenderPayload);
 
@@ -118,7 +119,7 @@ fn pushElement(self: *Renderer, parent_id: u32, element_name: []const u8, render
     std.mem.copyForwards(u8, &diff.element_name, element_name);
 }
 
-fn pushValue(self: *Renderer, render_context: *RenderContext, parent_id: u32, var_context: usize, value: expr.Value, id_instance_state: u32) !void {
+fn pushValue(self: *Renderer, render_context: *RenderContext, parent_id: u32, var_context: usize, value: expr.Value, id_instance_state: IdInstanceState) !void {
     const evaluated = try Eval.evaluateValue(render_context, var_context, value, id_instance_state);
     switch (evaluated.builtin) {
         .html => return error.HtmlValuesNotSupportedYet,
@@ -138,8 +139,7 @@ fn pushValue(self: *Renderer, render_context: *RenderContext, parent_id: u32, va
     }
 }
 
-fn renderElement(self: *Renderer, element_name: []const u8, render_context: *RenderContext, parent_id: u32, old_var_context: usize,
-    outer_attributes: Optional([]html.Attribute), children: []*const html.HTML, id_instance_state: u32) !void {
+fn renderElement(self: *Renderer, element_name: []const u8, render_context: *RenderContext, parent_id: u32, old_var_context: usize, outer_attributes: Optional([]html.Attribute), children: []*const html.HTML, id_instance_state: IdInstanceState) !void {
     var var_context = old_var_context;
 
     const new_parent_id = render_context.current_element + 1;
@@ -192,15 +192,10 @@ fn renderElement(self: *Renderer, element_name: []const u8, render_context: *Ren
 
     if (for_attribute) |inner_for_attribute| {
         try Eval.loadQueryToVarContexts(render_context, var_context, inner_for_attribute, id_instance_state);
-        
+
         for (render_context.query_render_contexts.sliced_buffer(), 0..) |inner_var_context, loop_item| {
-            
-            var hasher = std.hash.Wyhash.init(id_instance_state);
-            std.hash.autoHashStrat(&hasher, inner_for_attribute.loop_var.term_value.?, .Deep);
-            std.hash.autoHashStrat(&hasher, loop_item, .Deep);
-            const new_id_instance_state: u32 = @truncate(hasher.final());
-            
-            
+            const new_id_instance_state = try id_instance_state.newContext(.{ inner_for_attribute.loop_var.term_value.?, loop_item }, render_context);
+
             const loop_parent_id = render_context.current_element + 1;
             try self.pushElement(parent_id, element_name, render_context);
             for (children) |child| {
@@ -232,7 +227,7 @@ const RenderHtmlErrors = error{
     ItemVariablesNotHandled,
 };
 
-fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *RenderContext, parent_id: u32, var_context: usize, id_instance_state: u32) RenderHtmlErrors!void {
+fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *RenderContext, parent_id: u32, var_context: usize, id_instance_state: IdInstanceState) RenderHtmlErrors!void {
     switch (inner_html) {
         .immediate_el => |immediate_el| {
             const element_name = immediate_el.name.term_value.?;
@@ -278,7 +273,12 @@ pub fn render(self: *Renderer, template_name: []const u8, context: *Server.Conte
     }
 
     if (template) |inner_template| {
-        self.renderHtml(inner_template.html, &context.render_context, 0, 0, context.render_context.id_instance_seed) catch |err| {
+        const id_instance_state = .{
+            .hash_state = context.render_context.id_instance_seed,
+            .context = 0,
+        };
+        context.render_context.id_instance_binding_contexts_used += 1;
+        self.renderHtml(inner_template.html, &context.render_context, 0, 0, id_instance_state) catch |err| {
             std.debug.print("rendering html failed: {}", .{err});
             return error.RenderingFailed;
         };
