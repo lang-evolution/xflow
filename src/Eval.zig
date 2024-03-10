@@ -74,7 +74,7 @@ pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_e
     }
 }
 
-pub fn loadQueryToVarContexts(render_context: *RenderContext, var_context: usize, for_expr: expr.ForExpr) !void {
+pub fn loadQueryToVarContexts(render_context: *RenderContext, old_var_context: usize, for_expr: expr.ForExpr) !void {
     const rule_name = for_expr.query_expr.head_clause_name.term_value.?;
     var binding_count: usize = 0;
     for (render_context.preprocessor.hashed_rules.items) |hashed_rule| {
@@ -110,11 +110,11 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, var_context: usize
             const field_name = query_val.name.term_value.?;
             var value: ?BuiltinValue = null;
             if (optToOpt(query_val.op_value)) |op_value| {
-                value = (try evaluateValue(render_context, var_context, op_value.value)).builtin;
+                value = (try evaluateValue(render_context, old_var_context, op_value.value)).builtin;
             } else {
                 const property_sep_items: []const Terminal(V.IDENTIFIER) = &.{query_val.name};
                 const value_expr = expr.Value{ .non_quote_value = .{ .property = .{ .sep_items = @constCast(property_sep_items) }, .call_w_braces = .none } };
-                value = (try evaluateValue(render_context, var_context, value_expr)).builtin;
+                value = (try evaluateValue(render_context, old_var_context, value_expr)).builtin;
             }
 
             for (hashed_rule.?.head_attributes, 0..) |head_attribute, head_attribute_index| {
@@ -139,21 +139,34 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, var_context: usize
     // add the derive terms to contexts
 
     for (0..render_context.derive.derivation_groups_used) |derivation_group| {
-        const variable_context = render_context.variable_contexts_used;
+        const var_context = render_context.variable_contexts_used;
         var found_derivation = false;
 
         for (derivations) |derivation| {
             if (derivation.group == derivation_group) {
                 try render_context.variables.append(.{
-                    .context = variable_context,
+                    .context = var_context,
                     .name = for_expr.loop_var.term_value.?,
                     .property = derivation.field,
                     .kind = .{ .builtin = derivation.value },
                 });
 
                 if (!found_derivation) {
+
+                    // Copy variables from old context to new context
+                    for (render_context.variables.sliced_buffer()) |variable| {
+                        if (variable.context == old_var_context) {
+                            try render_context.variables.append(.{
+                                .context = var_context,
+                                .name = variable.name,
+                                .property = variable.property,
+                                .kind = variable.kind,
+                            });
+                        }
+                    }
+
                     try render_context.variables.append(.{
-                        .context = variable_context,
+                        .context = var_context,
                         .name = for_expr.loop_var.term_value.?,
                         .kind = .{
                             .item = .{
@@ -170,7 +183,7 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, var_context: usize
         }
 
         if (found_derivation) {
-            try render_context.query_render_contexts.append(variable_context);
+            try render_context.query_render_contexts.append(var_context);
         }
     }
 }
@@ -238,22 +251,65 @@ pub fn addFactsFromSaves(render_context: *RenderContext, var_context: usize, inp
     }
 }
 
+pub fn printVariables(render_context: *RenderContext, var_context: usize) !void {
+    for (render_context.variables.sliced_buffer()) |variable| {
+        if (variable.context == var_context) {
+            const prop = variable.property orelse "";
+            std.debug.print("{s} - {s}\n", .{ variable.name, prop });
+        }
+    }
+}
+
 pub fn removeFactsFromDelete(render_context: *RenderContext, var_context: usize, delete_expr: expr.DeleteExpr) !void {
+    for (delete_expr.ptr.*.sep_items) |struct_or_from| {
+        switch (struct_or_from) {
+            .str => |str| {
+                const body_clause_hash = Preprocessor.hash(str.name.term_value.?);
+                var fields: [Preprocessor.max_fields]struct { hash: Preprocessor.Hash, value: BuiltinValue } = undefined;
 
-    _ = render_context;
-    _ = var_context;
-    _ = delete_expr;
+                for (str.params.sep_items, 0..) |param, param_index| {
+                    const value = (try evaluateValue(render_context, var_context, param)).builtin;
+                    for (render_context.preprocessor.body_clauses.items) |body_clause| {
+                        if (body_clause_hash.hash_out == body_clause.name.hash_out) {
+                            for (body_clause.fields.items, 0..) |body_clause_field, body_clause_field_index| {
+                                if (param_index == body_clause_field_index) {
+                                    fields[param_index] = .{
+                                        .hash = body_clause_field.field,
+                                        .value = value,
+                                    };
+                                }
+                            }
+                        }
+                    }
+                }
 
-    // // pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_expr: expr.Value) !BuiltinValue {
+                const sliced_fields = fields[0..str.params.sep_items.len];
 
-    // const value = try evaluateValue(render_context, var_context, delete_expr.ptr.*);
-    // _ = value;
+                outer: for (0..render_context.derive.fact_groups_used) |fact_group| {
+                    for (render_context.derive.facts.sliced_buffer()) |fact| {
+                        if (fact.group == fact_group) {
+                            if (fact.body_clause.hash_out != body_clause_hash.hash_out) {
+                                continue :outer;
+                            }
 
-    // for (0..render_context.derive.fact_groups_used) |fact_group| {
-    //     for (render_context.derive.facts.sliced_buffer()) |*fact| {
-    //         if (!fact.deleted and fact.group == fact_group) {}
-    //     }
-    // }
+                            for (sliced_fields) |field| {
+                                if (fact.field.hash_out == field.hash.hash_out and !std.meta.eql(field.value, fact.value)) {
+                                    continue :outer;
+                                }
+                            }
+                        }
+                    }
 
-    // _ = value;
+                    for (render_context.derive.facts.sliced_buffer()) |*fact| {
+                        if (fact.group == fact_group) {
+                            fact.deleted = true;
+                        }
+                    }
+                }
+            },
+            .from => |from| {
+                _ = from;
+            },
+        }
+    }
 }
