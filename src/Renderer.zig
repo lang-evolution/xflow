@@ -84,10 +84,10 @@ fn addSave(self: *Renderer, var_context: usize, save_expr: expr.SaveExpr, parent
     };
 }
 
-fn addDelete(self: *Renderer, var_context: usize, delete_expr: expr.DeleteExpr, parent_id: u32, render_context: *RenderContext, id_instance_state: IdInstanceState) !void {
+fn addDelete(self: *Renderer, var_context: usize, delete_expr: expr.DeleteExpr, parent_id: u32, render_context: *RenderContext) !void {
     const deletes_used = render_context.deletes.used;
     const delete = try render_context.deletes.create();
-    delete.* = .{ .expr = delete_expr, .var_context = var_context, .id_instance_state = id_instance_state };
+    delete.* = .{ .expr = delete_expr, .var_context = var_context };
 
     const delete_action = try self.render_payload.delete_actions.create();
     delete_action.* = .{
@@ -165,10 +165,10 @@ fn renderElement(self: *Renderer, element_name: []const u8, render_context: *Ren
                 .keyword => |keyword| {
                     switch (keyword) {
                         .save_attr => |save_attribute| {
-                            try self.addSave(var_context, save_attribute.bind_expr, new_parent_id, render_context, try id_instance_state.randomizeState(render_context));
+                            try self.addSave(var_context, save_attribute.bind_expr, new_parent_id, render_context, try id_instance_state.enterSave(render_context));
                         },
                         .delete_attr => |delete_attribute| {
-                            try self.addDelete(var_context, delete_attribute.bind_expr, new_parent_id, render_context, id_instance_state);
+                            try self.addDelete(var_context, delete_attribute.bind_expr, new_parent_id, render_context);
                         },
                         .bind_attr => |inner_bind_attribute| {
                             bind_attribute = inner_bind_attribute.bind_expr;
@@ -195,7 +195,7 @@ fn renderElement(self: *Renderer, element_name: []const u8, render_context: *Ren
     if (for_attribute) |inner_for_attribute| {
         try Eval.loadQueryToVarContexts(render_context, var_context, inner_for_attribute, id_instance_state);
 
-        for (render_context.query_render_contexts.sliced_buffer(), 0..) |inner_var_context, loop_item| {
+        for (render_context.query_render_contexts.slicedBuffer(), 0..) |inner_var_context, loop_item| {
             const new_id_instance_state = try id_instance_state.newContext(.{ inner_for_attribute.loop_var.term_value.?, loop_item }, render_context);
 
             const loop_parent_id = render_context.current_element + 1;
@@ -260,8 +260,8 @@ pub fn render(self: *Renderer, template_name: []const u8, context: *Server.Conte
 
     var template: ?Syntax.Template = null;
 
-    context.render_context.id_instance_bindings.reset();
-    context.render_context.id_instance_binding_contexts_used = 0;
+    // context.render_context.id_instance_bindings.reset();
+    // context.render_context.id_instance_binding_contexts_used = 0;
 
     for (self.xflow_file.definitions) |definition| {
         switch (definition) {
@@ -276,12 +276,12 @@ pub fn render(self: *Renderer, template_name: []const u8, context: *Server.Conte
     }
 
     if (template) |inner_template| {
-        const id_instance_state = .{
-            .hash_state = context.render_context.id_instance_seed,
-            .context = 0,
-        };
-        context.render_context.id_instance_binding_contexts_used += 1;
-        self.renderHtml(inner_template.html, &context.render_context, 0, 0, id_instance_state) catch |err| {
+        // const id_instance_state = .{
+        //     .hash_state = context.render_context.id_instance_seed,
+        //     .context = 0,
+        // };
+        // context.render_context.id_instance_binding_contexts_used += 1;
+        self.renderHtml(inner_template.html, &context.render_context, 0, 0, undefined) catch |err| {
             std.debug.print("rendering html failed: {}\n", .{err});
             return error.RenderingFailed;
         };

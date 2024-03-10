@@ -20,18 +20,18 @@ const IdInstanceState = RenderContext.IdInstanceState;
 pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_expr: expr.Value, id_instance_state: IdInstanceState) !ItemOrBuiltinValue {
     switch (value_expr) {
         .id_instance => |id_instance| {
-            if (id_instance_state.preexistingBindingState(id_instance.term_value.?, render_context)) |existing_state| {
-                return .{ .builtin = .{ .id = existing_state } };
-            } else {
-                return .{ .builtin = .{ .id = try id_instance_state.addBinding(id_instance.term_value.?, render_context) } };
-            }
+            // if (id_instance_state.getStateAndUpdateUsed(id_instance.term_value.?, render_context)) |existing_state| {
+            //     return .{ .builtin = .{ .id = existing_state } };
+            // } else {
+                return .{ .builtin = .{ .id = try id_instance_state.addIdInstance(render_context, id_instance.term_value.?) } };
+            // }
         },
         .quote => |quote| {
             return .{ .builtin = .{ .string = Preprocessor.copyIntoBuiltinString(quote.term_value.?) } };
         },
         .non_quote_value => |non_quote_value| {
             const prop_items = non_quote_value.property.sep_items;
-            for (render_context.variables.sliced_buffer()) |variable| {
+            for (render_context.variables.slicedBuffer()) |variable| {
                 if (variable.context == var_context) {
 
                     // std.debug.print("var - {s} - {s}\n", .{variable.name, variable.property orelse ""});
@@ -100,7 +100,7 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, old_var_context: u
     render_context.derive.bindings.reset();
 
     const bindings = try render_context.derive.bindings.create();
-    const item_bindings = try render_context.item_bindings.use_multiple(@truncate(binding_count));
+    const item_bindings = try render_context.item_bindings.consumeMultiple(@truncate(binding_count));
     for (0..binding_count) |binding_index| {
         const binding = .{
             .matched = false,
@@ -169,7 +169,7 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, old_var_context: u
                 if (!found_derivation) {
 
                     // Copy variables from old context to new context
-                    for (render_context.variables.sliced_buffer()) |variable| {
+                    for (render_context.variables.slicedBuffer()) |variable| {
                         if (variable.context == old_var_context) {
                             try render_context.variables.append(.{
                                 .context = var_context,
@@ -232,7 +232,7 @@ pub fn addFactsFromItems(render_context: *RenderContext, clause: Terminal(V.IDEN
                 }
             }
 
-            try render_context.derive.addFacts(inner_body_clause.name, @alignCast(render_context.facts_to_add.sliced_buffer()));
+            try render_context.derive.addFacts(inner_body_clause.name, @alignCast(render_context.facts_to_add.slicedBuffer()));
 
             // _ = pretty.print(std.heap.page_allocator, try render_context.derive.derive(), .{}) catch unreachable;
         }
@@ -267,7 +267,7 @@ pub fn addFactsFromSaves(render_context: *RenderContext, var_context: usize, inp
 }
 
 pub fn printVariables(render_context: *RenderContext, var_context: usize) !void {
-    for (render_context.variables.sliced_buffer()) |variable| {
+    for (render_context.variables.slicedBuffer()) |variable| {
         if (variable.context == var_context) {
             const prop = variable.property orelse "";
             std.debug.print("{s} - {s}\n", .{ variable.name, prop });
@@ -301,7 +301,7 @@ pub fn removeFactsFromDelete(render_context: *RenderContext, var_context: usize,
                 const sliced_fields = fields[0..str.params.sep_items.len];
 
                 outer: for (0..render_context.derive.fact_groups_used) |fact_group| {
-                    for (render_context.derive.facts.sliced_buffer()) |fact| {
+                    for (render_context.derive.facts.slicedBuffer()) |fact| {
                         if (fact.group == fact_group) {
                             if (fact.body_clause.hash_out != body_clause_hash.hash_out) {
                                 continue :outer;
@@ -315,7 +315,7 @@ pub fn removeFactsFromDelete(render_context: *RenderContext, var_context: usize,
                         }
                     }
 
-                    for (render_context.derive.facts.sliced_buffer()) |*fact| {
+                    for (render_context.derive.facts.slicedBuffer()) |*fact| {
                         if (fact.group == fact_group) {
                             fact.deleted = true;
                         }

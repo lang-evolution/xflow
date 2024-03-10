@@ -112,7 +112,7 @@ pub fn addFacts(self: *Derive, body_clause_hash: Hash, field_and_values: []const
     if (primary_keys_exist) {
         const primary_keys_hash: u32 = @truncate(hasher.final());
 
-        for (self.group_hashes.sliced_buffer()) |*group_hash| {
+        for (self.group_hashes.slicedBuffer()) |*group_hash| {
             if (group_hash.hash == primary_keys_hash) {
                 replace_group = group_hash.group_index;
                 group_hash.group_index = group_index;
@@ -129,7 +129,7 @@ pub fn addFacts(self: *Derive, body_clause_hash: Hash, field_and_values: []const
     }
 
     if (replace_group) |inner_replace_group| {
-        for (self.facts.sliced_buffer()) |*fact| {
+        for (self.facts.slicedBuffer()) |*fact| {
             if (fact.group == inner_replace_group) {
                 for (field_and_values) |field_and_value| {
                     if (fact.field.hash_out == field_and_value.field.hash_out) {
@@ -178,7 +178,7 @@ fn match(self: *Derive, outer_bindings: []Binding, hashed_rule: Preprocessor.Has
                 .value = binding.value,
             });
 
-            for (self.unique_derivations.sliced_buffer()) |inner_derivation_hash| {
+            for (self.unique_derivations.slicedBuffer()) |inner_derivation_hash| {
                 if (derivation_hash == inner_derivation_hash) {
                     continue :outer;
                 }
@@ -205,7 +205,7 @@ fn match(self: *Derive, outer_bindings: []Binding, hashed_rule: Preprocessor.Has
             new_bindings.*[inner_binding_index] = binding;
         }
 
-        for (self.facts.sliced_buffer()) |fact| {
+        for (self.facts.slicedBuffer()) |fact| {
             if (!fact.deleted) {
                 for (hashed_rule.body_clause_hashes) |body_clause| {
                     if (fact.group == group_index and body_clause.hash_out == fact.body_clause.hash_out) {
@@ -240,7 +240,7 @@ pub fn deriveWithExistingBindings(self: *Derive, hashed_rule: Preprocessor.Hashe
 
     try self.match(existing_bindings, hashed_rule);
 
-    return self.derivations.sliced_buffer();
+    return self.derivations.slicedBuffer();
 }
 
 pub fn derive(self: *Derive) ![]align(1) Derivation {
@@ -259,7 +259,7 @@ pub fn derive(self: *Derive) ![]align(1) Derivation {
         try self.match(self.bindings.buffer[0], hashed_rule);
     }
 
-    return self.derivations.sliced_buffer();
+    return self.derivations.slicedBuffer();
 }
 
 pub fn init(allocator: std.mem.Allocator, preprocessor: *Preprocessor) !Derive {
