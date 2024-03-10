@@ -74,11 +74,11 @@ pub const HashedRule = struct {
 };
 
 pub const Type = union(enum) {
-    item: TypeVariant,
+    item: ItemValueType,
     builtin: BuiltinValueType,
 };
 
-pub const TypeVariant = struct {
+pub const ItemValueType = struct {
     name: []const u8,
     location: Location,
 };
@@ -569,83 +569,57 @@ fn validateQuery(self: *Preprocessor, query: expr.Query, variables: []const Vari
     }
 }
 
-// fn validateDeleteExpr(self: *Preprocessor, delete_expr: expr.DeleteExpr, variables: []const Variable) !void {
-//     const location = calcValueLocation(delete_expr.ptr.*);
-//     switch (delete_expr.ptr.*) {
-//         .non_quote_value => |non_quote_value| {
-//             switch (non_quote_value.call_w_braces) {
-//                 .some => {
-//                     if (self.reporter) |reporter| {
-//                         try reporter.preprocessorCannotDeleteFunction(location);
-//                     }
-//                     return error.PreprocessorCannotDeleteFunction;
-//                 },
-//                 .none => {
-//                     if (non_quote_value.property.sep_items.len == 1) {
-//                         const property = non_quote_value.property.sep_items[0];
-//                         var matching_variable_type: ?Type = null;
-//                         for (variables) |variable| {
-//                             if (std.mem.eql(u8, variable.name.term_value.?, property.term_value.?)) {
-//                                 matching_variable_type = variable.ty;
-//                             }
-//                         }
+fn validateDeleteFrom(self: *Preprocessor, delete_from: expr.DeleteFrom, variables: []const Variable) !void {
+    const field_ty = try self.validateValue(try terminalToValue(self.allocator, delete_from.var_name), variables);
+    switch (field_ty) {
+        .builtin => {
+            if (self.reporter) |reporter| {
+                try reporter.preprocessorDeleteInvalidType(try typeToString(self.allocator, field_ty), delete_from.var_name.location);
+            }
+            return error.PreprocessorDeleteInvalidType;
+        },
+        .item => |item| {
+            for (delete_from.sections.sep_items) |section| {
+                _ = try self.validateBodyClause(section, item);
+            }
+        },
+    }
+}
 
-//                         if (matching_variable_type) |inner_matching_variable_type| {
-//                             switch (inner_matching_variable_type) {
-//                                 .item => {
-//                                     // Nothing to do
-//                                 },
-//                                 else => {
-//                                     if (self.reporter) |reporter| {
-//                                         try reporter.preprocessorDeleteInvalidType(try typeToString(self.allocator, inner_matching_variable_type), location);
-//                                     }
-//                                     return error.PreprocessorDeleteInvalidType;
-//                                 },
-//                             }
-//                         } else {
-//                             if (self.reporter) |reporter| {
-//                                 try reporter.preprocessorUndeclaredSingleVar(location);
-//                             }
-//                             return error.PreprocessorUndeclaredSingleVar;
-//                         }
-//                     } else {
-//                         if (self.reporter) |reporter| {
-//                             try reporter.preprocessorCannotDeleteProperty(location);
-//                         }
-//                         return error.PreprocessorCannotDeleteProperty;
-//                     }
-//                 },
-//             }
-//         },
-//         .quote => |quote| {
-//             if (self.reporter) |reporter| {
-//                 try reporter.preprocessorCannotDeleteString(quote.location);
-//             }
-//             return error.PreprocessorCannotDeleteString;
-//         },
-//     }
-// }
-
-fn validateBodyClause(self: *Preprocessor, var_name: Terminal(V.IDENTIFIER)) !CheckBodyField {
+fn validateBodyClause(self: *Preprocessor, var_name: Terminal(V.IDENTIFIER), outer_rule: ?ItemValueType) !CheckBodyField {
     var found_body_clause_ty: ?CheckBodyField = null;
     var valid_body_clauses = std.StringHashMap(void).init(self.allocator);
     for (self.check_body_fields.items) |check_body_field| {
-        if (std.mem.eql(u8, var_name.term_value.?, check_body_field.clause_name.term_value.?)) {
-            found_body_clause_ty = check_body_field;
+        var matching_rule = true;
+        if (outer_rule) |inner_rule| {
+            matching_rule = std.mem.eql(u8, inner_rule.name, check_body_field.rule.term_value.?);
         }
-        try valid_body_clauses.put(check_body_field.clause_name.term_value.?, {});
+
+        if (matching_rule) {
+            if (std.mem.eql(u8, var_name.term_value.?, check_body_field.clause_name.term_value.?)) {
+                found_body_clause_ty = check_body_field;
+            }
+            try valid_body_clauses.put(check_body_field.clause_name.term_value.?, {});
+        }
     }
     if (found_body_clause_ty) |ty| {
         return ty;
     } else {
-        if (self.reporter) |reporter| {
-            try reporter.preprocessorInvalidBodyClause(var_name, try stringHashMapToSlice(self.allocator, valid_body_clauses));
+        if (outer_rule) |inner_rule| {
+            if (self.reporter) |reporter| {
+                try reporter.preprocessorNonMatchingBodyClause(inner_rule, var_name, try stringHashMapToSlice(self.allocator, valid_body_clauses));
+            }
+            return error.PreprocessorNonMatchingBodyClause;
+        } else {
+            if (self.reporter) |reporter| {
+                try reporter.preprocessorInvalidBodyClause(var_name, try stringHashMapToSlice(self.allocator, valid_body_clauses));
+            }
+            return error.PreprocessorInvalidBodyClause;
         }
-        return error.PreprocessorInvalidBodyClause;
     }
 }
 fn validateSaveOrDeleteStruct(self: *Preprocessor, save_struct_expr: expr.SaveOrDeleteStruct, variables: []const Variable) !void {
-    const check_body_field = try self.validateBodyClause(save_struct_expr.name);
+    const check_body_field = try self.validateBodyClause(save_struct_expr.name, null);
 
     if (check_body_field.attribute_len != save_struct_expr.params.sep_items.len) {
         if (self.reporter) |reporter| {
@@ -722,11 +696,11 @@ fn validateSaveExpr(self: *Preprocessor, save_expr: expr.SaveExpr, variables: []
                     return error.PreprocessorUndeclaredSingleVar;
                 }
 
-                _ = try self.validateBodyClause(ident.var_name);
+                _ = try self.validateBodyClause(ident.var_name, null);
             },
             .query => |query| {
                 _ = try self.validateQuery(query.query, updated_variables.items);
-                _ = try self.validateBodyClause(query.var_name);
+                _ = try self.validateBodyClause(query.var_name, null);
             },
             .str => |str| {
                 try self.validateSaveOrDeleteStruct(str, updated_variables.items);
@@ -778,14 +752,13 @@ fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute
                                 try for_attributes.append(for_attribute._0.location);
                             },
                             .delete_attr => |delete_attribute| {
-                                
                                 for (delete_attribute.bind_expr.ptr.*.sep_items) |struct_or_from| {
-                                    switch(struct_or_from) {
+                                    switch (struct_or_from) {
                                         .str => |str| {
                                             try self.validateSaveOrDeleteStruct(str, new_variables.items);
                                         },
                                         .from => |from| {
-                                            _ = from;
+                                            try self.validateDeleteFrom(from, new_variables.items);
                                         },
                                     }
                                 }

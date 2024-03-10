@@ -8,6 +8,7 @@ pub const LexicalError = @import("./LexicalError.zig");
 const concat = std.mem.concat;
 const allocPrint = std.fmt.allocPrint;
 const Chameleon = @import("chameleon").Chameleon;
+const Preprocessor = @import("./Preprocessor.zig");
 
 const Reporter = @This();
 
@@ -162,25 +163,19 @@ pub fn preprocessorInvalidQueryPropType(self: *Reporter, rule_name: []const u8, 
     try self.reportAtLocation(try allocPrint(self.allocator, "type '{s}' does not have attribute '{s}' - attribute must be one of: {s}", .{ rule_name, inner_valid_ty, valid_attribute_names_combined }), location);
 }
 
-pub fn preprocessorCannotDeleteString(self: *Reporter, location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "cannot delete a literal string", .{}), location);
-}
-
-pub fn preprocessorCannotDeleteFunction(self: *Reporter, location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "cannot delete a function - expected a single identifier", .{}), location);
-}
-
-pub fn preprocessorCannotDeleteProperty(self: *Reporter, location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "cannot delete a property of a value - expected a single identifier", .{}), location);
-}
-
 pub fn preprocessorDeleteInvalidType(self: *Reporter, actual_type: []const u8, location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "found type '{s}', expected type <HeadClause>.Query", .{actual_type}), location);
+    try self.reportAtLocation(try allocPrint(self.allocator, "found type '{s}', expected type <HeadClause>.Item", .{actual_type}), location);
 }
 
 pub fn preprocessorInvalidBodyClause(self: *Reporter, var_name: Terminal(V.IDENTIFIER), valid_clause_names: []const []const u8) !void {
     const valid_clause_names_combined = try std.mem.join(self.allocator, ", ", valid_clause_names);
     try self.reportAtLocation(try allocPrint(self.allocator, "invalid body clause '{s}' - body clause must be one of: {s}", .{ var_name.term_value.?, valid_clause_names_combined }), var_name.location);
+}
+
+pub fn preprocessorNonMatchingBodyClause(self: *Reporter, rule: Preprocessor.ItemValueType, var_name: Terminal(V.IDENTIFIER), valid_clause_names: []const []const u8) !void {
+    const valid_clause_names_combined = try std.mem.join(self.allocator, ", ", valid_clause_names);
+    try self.reportAtLocation(try allocPrint(self.allocator, "rule '{s}' does not have body clause '{s}' - body clause must be one of: {s}", .{ rule.name, var_name.term_value.?, valid_clause_names_combined }), var_name.location);
+    try self.reportAtLocation("rule was referenced here", rule.location);
 }
 
 pub fn preprocessorClauseLenMismatch(self: *Reporter, clause: Terminal(V.IDENTIFIER), expected_len: usize, actual_len: usize) !void {
