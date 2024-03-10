@@ -35,11 +35,8 @@ pub const IdInstanceState = struct {
     hash_state: u32 = 0,
     context: usize = 0,
 
-    pub fn randomizeState(self: IdInstanceState) IdInstanceState {
-        return .{
-            .hash_state = std.crypto.random.int(u32),
-            .context = self.context,
-        };
+    pub fn randomizeState(self: IdInstanceState, render_context: *RenderContext) !IdInstanceState {
+        return self.newContext(std.crypto.random.int(u32), render_context);
     }
 
     pub fn newContext(self: IdInstanceState, hash_state: anytype, render_context: *RenderContext) !IdInstanceState {
@@ -190,7 +187,7 @@ pub fn onUsed(self: *RenderContext) !void {
     self.facts_to_add.reset();
     self.item_bindings.reset();
     self.id_instance_bindings.reset();
-    
+
     const variable = .{ .name = "session", .kind = .{ .builtin = .{ .session = std.crypto.random.int(u64) } } };
     _ = try self.addVariablesToContext(&.{variable}, 0);
     self.id_instance_seed = std.crypto.random.int(u32);

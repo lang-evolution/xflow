@@ -165,7 +165,10 @@ fn renderElement(self: *Renderer, element_name: []const u8, render_context: *Ren
                 .keyword => |keyword| {
                     switch (keyword) {
                         .save_attr => |save_attribute| {
-                            try self.addSave(var_context, save_attribute.bind_expr, new_parent_id, render_context, id_instance_state.randomizeState());
+                            try self.addSave(var_context, save_attribute.bind_expr, new_parent_id, render_context, try id_instance_state.randomizeState(render_context));
+                        },
+                        .delete_attr => |delete_attribute| {
+                            try self.addDelete(var_context, delete_attribute.bind_expr, new_parent_id, render_context, id_instance_state);
                         },
                         .bind_attr => |inner_bind_attribute| {
                             bind_attribute = inner_bind_attribute.bind_expr;
@@ -182,9 +185,6 @@ fn renderElement(self: *Renderer, element_name: []const u8, render_context: *Ren
                                 };
                                 var_context = try render_context.addVariablesToContext(&.{new_var}, var_context);
                             }
-                        },
-                        .delete_attr => |delete_attribute| {
-                            try self.addDelete(var_context, delete_attribute.bind_expr, new_parent_id, render_context, id_instance_state);
                         },
                     }
                 },
