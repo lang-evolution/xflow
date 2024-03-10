@@ -30,18 +30,15 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 </div>
 ```
 
-```Post2(asdf: String)
-<div></div>
-```
-
 // Comment
 
 ```Home()
 <div>
     <form class="p-8" .save=[PostForm{ session } as Post]>
         <div class="text-2xl">"Post Id: " [&post_id]</div>
+        <div class="text-2xl">"Session: " [session]</div>
         
-        <input type="hidden" .save=[PostId(session,  &post_id)] />
+        // <input type="hidden" .save=[PostId(session,  &post_id)] />
         <input class="p-4 border border-zinc-400 mr-2" placeholder="Id" .save=[PostId(session, &post_id)] />
         <input class="p-4 border border-zinc-400 mr-2" placeholder="Name" .save=[PostName(session, save_input)] />
         <input class="p-4 border border-zinc-400" placeholder="Body" .save=[PostBody(session, save_input)] />
@@ -49,7 +46,8 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
         <div>
             <div>"Post Forms: "</div>
             <b .for=[post_form in PostForm{ body: 'asdf' }]>
-                "Post Form Name: " [post_form.name]
+                <div>"Post"</div>
+                // "Post Form Name: " [post_form.name]
             </b>
         </div>
         

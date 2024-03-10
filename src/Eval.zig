@@ -33,6 +33,9 @@ pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_e
             const prop_items = non_quote_value.property.sep_items;
             for (render_context.variables.sliced_buffer()) |variable| {
                 if (variable.context == var_context) {
+
+                    // std.debug.print("var - {s} - {s}\n", .{variable.name, variable.property orelse ""});
+                    
                     switch (variable.kind) {
                         .builtin => |builtin_variable| {
 

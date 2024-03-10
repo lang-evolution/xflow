@@ -80,7 +80,7 @@ export fn saveInputRecieved(render_context_save_index: usize) void {
     };
     const payload_bytes = std.mem.toBytes(action_payload);
     sendActionPayload(@intFromPtr(&payload_bytes), payload_bytes.len);
-    std.debug.print("sending save with input {s}\n", .{std.mem.sliceTo(@as([]const u8, @ptrCast(&save_input_buffer)), 0)});
+    std.debug.print("sending save with input \"{s}\"\n", .{std.mem.sliceTo(@as([]const u8, @ptrCast(&save_input_buffer)), 0)});
 }
 
 export fn deleteTriggered(render_context_delete_index: usize) void {

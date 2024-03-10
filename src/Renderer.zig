@@ -261,6 +261,7 @@ pub fn render(self: *Renderer, template_name: []const u8, context: *Server.Conte
     var template: ?Syntax.Template = null;
 
     context.render_context.id_instance_bindings.reset();
+    context.render_context.id_instance_binding_contexts_used = 0;
 
     for (self.xflow_file.definitions) |definition| {
         switch (definition) {
@@ -276,17 +277,17 @@ pub fn render(self: *Renderer, template_name: []const u8, context: *Server.Conte
 
     if (template) |inner_template| {
         const id_instance_state = .{
-            .hash_state = std.crypto.random.int(u32),
+            .hash_state = context.render_context.id_instance_seed,
             .context = 0,
         };
         context.render_context.id_instance_binding_contexts_used += 1;
         self.renderHtml(inner_template.html, &context.render_context, 0, 0, id_instance_state) catch |err| {
-            std.debug.print("rendering html failed: {}", .{err});
+            std.debug.print("rendering html failed: {}\n", .{err});
             return error.RenderingFailed;
         };
         return payload.serialize(RenderPayload, self.render_payload, self.payload_buffer);
     } else {
-        std.log.warn("Invalid template name: {s}", .{template_name});
+        std.log.warn("Invalid template name: {s}\n", .{template_name});
         return error.InvalidTemplateName;
     }
 }
