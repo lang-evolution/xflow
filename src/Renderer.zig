@@ -84,10 +84,10 @@ fn addSave(self: *Renderer, var_context: usize, save_expr: expr.SaveExpr, parent
     };
 }
 
-fn addDelete(self: *Renderer, var_context: usize, delete_expr: expr.DeleteExpr, parent_id: u32, render_context: *RenderContext) !void {
+fn addDelete(self: *Renderer, var_context: usize, delete_expr: expr.DeleteExpr, parent_id: u32, render_context: *RenderContext, id_instance_state: IdInstanceState) !void {
     const deletes_used = render_context.deletes.used;
     const delete = try render_context.deletes.create();
-    delete.* = .{ .expr = delete_expr, .var_context = var_context };
+    delete.* = .{ .expr = delete_expr, .var_context = var_context, .id_instance_state = id_instance_state };
 
     const delete_action = try self.render_payload.delete_actions.create();
     delete_action.* = .{
@@ -122,7 +122,7 @@ fn pushElement(self: *Renderer, parent_id: u32, element_name: []const u8, render
 }
 
 fn pushValue(self: *Renderer, render_context: *RenderContext, parent_id: u32, var_context: usize, value: expr.Value, id_instance_state: IdInstanceState) !void {
-    const evaluated = try Eval.evaluateValue(render_context, var_context, value, id_instance_state);
+    const evaluated = try Eval.evaluateValue(render_context, var_context, value, @constCast(&id_instance_state));
     switch (evaluated.builtin) {
         .html => return error.HtmlValuesNotSupportedYet,
         .string => |str| {
@@ -168,7 +168,7 @@ fn renderElement(self: *Renderer, element_name: []const u8, render_context: *Ren
                             try self.addSave(var_context, save_attribute.bind_expr, new_parent_id, render_context, try id_instance_state.enterSave(render_context));
                         },
                         .delete_attr => |delete_attribute| {
-                            try self.addDelete(var_context, delete_attribute.bind_expr, new_parent_id, render_context);
+                            try self.addDelete(var_context, delete_attribute.bind_expr, new_parent_id, render_context, id_instance_state);
                         },
                         .bind_attr => |inner_bind_attribute| {
                             bind_attribute = inner_bind_attribute.bind_expr;
@@ -178,7 +178,7 @@ fn renderElement(self: *Renderer, element_name: []const u8, render_context: *Ren
                         },
                         .init_attr => |init_attribute| {
                             for (init_attribute.bind_expr.sep_items) |init_as| {
-                                const value = try Eval.evaluateValue(render_context, var_context, init_as.value, id_instance_state);
+                                const value = try Eval.evaluateValue(render_context, var_context, init_as.value, @constCast(&id_instance_state));
                                 const new_var = .{
                                     .name = init_as.var_name.term_value.?,
                                     .kind = value,
@@ -196,7 +196,7 @@ fn renderElement(self: *Renderer, element_name: []const u8, render_context: *Ren
         try Eval.loadQueryToVarContexts(render_context, var_context, inner_for_attribute, id_instance_state);
 
         for (render_context.query_render_contexts.slicedBuffer(), 0..) |inner_var_context, loop_item| {
-            const new_id_instance_state = try id_instance_state.newContext(.{ inner_for_attribute.loop_var.term_value.?, loop_item }, render_context);
+            const new_id_instance_state = try id_instance_state.updateState(.{ inner_for_attribute.loop_var.term_value.?, loop_item });
 
             const loop_parent_id = render_context.current_element + 1;
             try self.pushElement(parent_id, element_name, render_context);

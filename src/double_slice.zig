@@ -75,7 +75,7 @@ pub fn DoubleSlice(comptime T: type, inner_max_used: usize) type {
         }
 
         pub fn consumeMultiple(self: *@This(), count: u32) ![]align(1) T {
-            return self.consumeRangedSlice(count).buffer;
+            return (try self.consumeRangedSlice(count)).slice;
         }
 
         pub fn append(self: *@This(), item: T) !void {

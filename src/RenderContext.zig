@@ -33,6 +33,7 @@ id_instance_saves: u32 = 0,
 
 pub const IdInstance = struct {
     name: []const u8,
+    hash_state: u32,
     used_by_save0: ?u32,
     used_by_save1: ?u32,
 };
@@ -60,19 +61,38 @@ pub const IdInstanceState = struct {
         };
     }
 
-    pub fn addIdInstance(self: IdInstanceState, render_context: *RenderContext, name: []const u8) !IdInstanceState {
+    pub fn updateState(self: IdInstanceState, additional_hash_state: anytype) !IdInstanceState {
+        var hasher = std.hash.Wyhash.init(self.hash_state);
+        std.hash.autoHashStrat(&hasher, additional_hash_state, .Deep);
+
+        return .{
+            .hash_state = @truncate(hasher.final()),
+            .id_instance_range = self.id_instance_range,
+            .inside_save = null,
+        };
+    }
+
+    pub fn reloadUsedBySingleSave(self: *IdInstanceState, render_context: *RenderContext) !void {
+        _ = self;
+        _ = render_context;
+    }
+
+    pub fn addIdInstance(self: *IdInstanceState, render_context: *RenderContext, name: []const u8) !u32 {
         const create_clone_id_instances = try render_context.id_instance_supply.createCloneRange(self.id_instance_range);
+
+        var hasher = std.hash.Wyhash.init(self.hash_state);
+        std.hash.autoHashStrat(&hasher, name, .Deep);
+
+        const hash_state: u32 = @truncate(hasher.final());
+
         create_clone_id_instances.new_item.* = .{
             .name = name,
+            .hash_state = hash_state,
             .used_by_save0 = self.inside_save,
             .used_by_save1 = null,
         };
-
-        return .{
-            .hash_state = self.hash_state,
-            .id_instance_range = create_clone_id_instances.range,
-            .inside_save = self.inside_save,
-        };
+        self.id_instance_range = create_clone_id_instances.range;
+        return hash_state;
     }
 };
 
@@ -84,6 +104,7 @@ pub const Save = struct {
 
 pub const Delete = struct {
     var_context: usize = 0,
+    id_instance_state: IdInstanceState,
     expr: expr.DeleteExpr = undefined,
 };
 
@@ -147,7 +168,11 @@ pub fn recieveActionPayload(self: *RenderContext, payload: []const u8) void {
             } else {
                 const save = self.saves.buffer[deserialized.action_index];
 
-                Eval.addFactsFromSaves(self, save.var_context, input, save.expr, save.id_instance_state) catch |eval_error| {
+                @constCast(&save.id_instance_state).reloadUsedBySingleSave(self) catch |err| {
+                    std.log.warn("reloadUsedBySingleSave error: {}\n", .{err});
+                };
+
+                Eval.addFactsFromSaves(self, save.var_context, input, save.expr, @constCast(&save.id_instance_state)) catch |eval_error| {
                     std.log.warn("Eval error: {}\n", .{eval_error});
                 };
             }
