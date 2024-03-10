@@ -183,6 +183,20 @@ fn quotedText(self: *Scanner, quote_char: u8) void {
     }) catch null;
 }
 
+
+
+fn idInstanceText(self: *Scanner) void {
+    while (!self.reachedPeekEnd() and validIdentifierTailChar(self.input[self.offset + 1])) {
+        self.advanceToNextChar();
+    }
+
+    _ = self.tokens.append(.{
+        .variant = V.ID_INSTANCE,
+        .lexeme = self.input[self.offset_start + 1 .. self.offset + 1],
+        .location = self.currentLocation(),
+    }) catch null;
+}
+
 fn templateRef(self: *Scanner) bool {
     if (self.reachedPeekEnd()) {
         return false;
@@ -266,6 +280,7 @@ fn scanToken(self: *Scanner) void {
         },
         '"' => self.quotedText('"'),
         '\'' => self.quotedText('\''),
+        '&' => self.idInstanceText(),
         '`' => {
             if (self.matchNext('`') and self.matchNext('`')) {
                 self.appendToken(V.TEMPLATE_DELIMITER);

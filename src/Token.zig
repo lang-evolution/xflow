@@ -23,6 +23,8 @@ pub const Variant = enum {
 
     TEMPLATE_REF, // in the format: .Post
 
+    ID_INSTANCE, // in the format &something_id
+
     // Start with a DOT
     DOT_KEYWORD_BIND,
     DOT_KEYWORD_DELETE,
@@ -60,6 +62,8 @@ pub fn stringify(variant: Variant) []const u8 {
         .EQUALS => "=",
 
         .TEMPLATE_REF => "template reference",
+
+        .ID_INSTANCE => "id instance",
 
         .DOT_KEYWORD_BIND => "keyword .bind",
         .DOT_KEYWORD_DELETE => "keyword .delete",

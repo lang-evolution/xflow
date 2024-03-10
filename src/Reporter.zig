@@ -172,7 +172,7 @@ pub fn preprocessorInvalidBodyClause(self: *Reporter, var_name: Terminal(V.IDENT
     try self.reportAtLocation(try allocPrint(self.allocator, "invalid body clause '{s}' - body clause must be one of: {s}", .{ var_name.term_value.?, valid_clause_names_combined }), var_name.location);
 }
 
-pub fn preprocessorNonMatchingBodyClause(self: *Reporter, rule: Preprocessor.ItemValueType, var_name: Terminal(V.IDENTIFIER), valid_clause_names: []const []const u8) !void {
+pub fn preprocessorNonMatchingBodyClause(self: *Reporter, rule: Preprocessor.NameAndLocation, var_name: Terminal(V.IDENTIFIER), valid_clause_names: []const []const u8) !void {
     const valid_clause_names_combined = try std.mem.join(self.allocator, ", ", valid_clause_names);
     try self.reportAtLocation(try allocPrint(self.allocator, "rule '{s}' does not have body clause '{s}' - body clause must be one of: {s}", .{ rule.name, var_name.term_value.?, valid_clause_names_combined }), var_name.location);
     try self.reportAtLocation("rule was referenced here", rule.location);

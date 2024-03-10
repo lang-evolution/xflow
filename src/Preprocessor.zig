@@ -75,11 +75,11 @@ pub const HashedRule = struct {
 };
 
 pub const Type = union(enum) {
-    item: ItemValueType,
     builtin: BuiltinValueType,
+    item: NameAndLocation,
 };
 
-pub const ItemValueType = struct {
+pub const NameAndLocation = struct {
     name: []const u8,
     location: Location,
 };
@@ -361,6 +361,9 @@ fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Vari
         .quote => {
             return .{ .builtin = .string };
         },
+        .id_instance => {
+            return .{ .builtin = .id };
+        },
         .non_quote_value => |non_quote_value| {
 
             // only support the builtin gen_id() function for now
@@ -447,6 +450,9 @@ pub fn calcValueLocation(value: expr.Value) Location {
     switch (value) {
         .quote => |quote| {
             return quote.location;
+        },
+        .id_instance => |id_instance| {
+            return id_instance.location;
         },
         .non_quote_value => |non_quote_value| {
             const start = non_quote_value.property.sep_items[0].location;
@@ -570,7 +576,7 @@ fn validateQuery(self: *Preprocessor, query: expr.Query, variables: []const Vari
     }
 }
 
-fn validateDeleteFrom(self: *Preprocessor, delete_from: expr.DeleteFrom, variables: []const Variable) !void {
+fn validateDeleteForm(self: *Preprocessor, delete_from: expr.DeleteFrom, variables: []const Variable) !void {
     const field_ty = try self.validateValue(try terminalToValue(self.allocator, delete_from.var_name), variables);
     switch (field_ty) {
         .builtin => {
@@ -587,7 +593,7 @@ fn validateDeleteFrom(self: *Preprocessor, delete_from: expr.DeleteFrom, variabl
     }
 }
 
-fn validateBodyClause(self: *Preprocessor, var_name: Terminal(V.IDENTIFIER), outer_rule: ?ItemValueType) !CheckBodyField {
+fn validateBodyClause(self: *Preprocessor, var_name: Terminal(V.IDENTIFIER), outer_rule: ?NameAndLocation) !CheckBodyField {
     var found_body_clause_ty: ?CheckBodyField = null;
     var valid_body_clauses = std.StringHashMap(void).init(self.allocator);
     for (self.check_body_fields.items) |check_body_field| {
@@ -664,7 +670,7 @@ fn validateSaveExpr(self: *Preprocessor, save_expr: expr.SaveExpr, variables: []
     var updated_variables = std.ArrayList(Variable).init(self.allocator);
     try updated_variables.appendSlice(variables);
     try updated_variables.append(.{
-        .name = .{ .term_value = "_value" },
+        .name = .{ .term_value = "save_input" },
         .ty = .{ .builtin = .string },
     });
 
@@ -759,7 +765,7 @@ fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute
                                             try self.validateSaveOrDeleteStruct(str, new_variables.items);
                                         },
                                         .from => |from| {
-                                            try self.validateDeleteFrom(from, new_variables.items);
+                                            try self.validateDeleteForm(from, new_variables.items);
                                         },
                                     }
                                 }
