@@ -56,12 +56,15 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
             <button class="p-4 bg-amber-300 mt-2" type="submit">"New Comment"</button>
         </form>
 
+        <div>"Session: " [session]</div>
+
         <div .for=[comment_form in CommentForm{ session }]>
+            <div>"Comment Body: " [comment_form.body]</div>
             <div class="text-2xl">"Comment Form Id: " [comment_form.id]</div>
             <form .save=[comment_form as Comment]>
-                <input class="p-4 border border-zinc-400" placeholder="Body" .save=[CommentBody(session, post_id, _value)] />
+                <input class="p-4 border border-zinc-400" placeholder="Body" .save=[CommentBody(session, comment_form.post_id, _value)] />
             </form>
-            <form .delete=[CommentId and CommentBody from comment_form, CommentId(session, comment_form.post_id, comment_form.id)]>
+            <form .delete=[CommentId and CommentBody from comment_form, CommentBody(session, comment_form.post_id, 'asdf')]>
                 <button class="p-4 bg-amber-300 mt-2" type="submit">"Remove"</button>
             </form>
         </div>
