@@ -52,12 +52,12 @@ pub fn DoubleSlice(comptime T: type, inner_max_used: usize) type {
                 std.debug.print("DoubleSlice of '{s}' is over its memory limit of {} items\n", .{@typeName(T), max_used});
                 return error.DoubleSliceOutOfMemory;
             } else {
-                switch(@typeInfo(T)) {
-                    .Struct => {
-                        self.buffer[self.used] = .{};
-                    },
-                    else => {},
-                }
+                // switch(@typeInfo(T)) {
+                //     .Struct => {
+                //         self.buffer[self.used] = .{};
+                //     },
+                //     else => {},
+                // }
                 const current_used = self.used;
                 self.used += 1;
                 return @constCast(&self.buffer[current_used]);

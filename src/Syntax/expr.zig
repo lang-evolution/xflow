@@ -22,11 +22,11 @@ pub const Value = union(enum) {
 
 pub const NonQuoteValue = struct {
     property: Property,
-    call_w_braces: Optional(struct {
-        _0: Terminal(V.LEFT_BRACE),
-        call: Optional(*const Values),
-        _1: Terminal(V.RIGHT_BRACE),
-    }),
+    // call_w_braces: Optional(struct {
+    //     _0: Terminal(V.LEFT_BRACE),
+    //     call: Optional(*const Values),
+    //     _1: Terminal(V.RIGHT_BRACE),
+    // }),
 };
 
 pub const QueryVal = struct {

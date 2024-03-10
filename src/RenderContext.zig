@@ -28,12 +28,19 @@ facts_to_add: FactsToAdd,
 id_instance_bindings: IdInstanceBindings,
 current_element: u32 = 0,
 variable_contexts_used: usize = 0,
-id_instance_seed: u32,
+id_instance_seed: u32 = 0,
 id_instance_binding_contexts_used: usize = 0,
 
 pub const IdInstanceState = struct {
     hash_state: u32 = 0,
     context: usize = 0,
+
+    pub fn randomizeState(self: IdInstanceState) IdInstanceState {
+        return .{
+            .hash_state = std.crypto.random.int(u32),
+            .context = self.context,
+        };
+    }
 
     pub fn newContext(self: IdInstanceState, hash_state: anytype, render_context: *RenderContext) !IdInstanceState {
         const new_context = render_context.id_instance_binding_contexts_used;
@@ -92,13 +99,13 @@ pub const IdInstanceBinding = struct {
 
 pub const Save = struct {
     var_context: usize = 0,
-    id_instance_state: IdInstanceState = .{},
+    id_instance_state: IdInstanceState,
     expr: expr.SaveExpr = undefined,
 };
 
 pub const Delete = struct {
     var_context: usize = 0,
-    id_instance_state: IdInstanceState = .{},
+    id_instance_state: IdInstanceState,
     expr: expr.DeleteExpr = undefined,
 };
 
@@ -176,8 +183,17 @@ pub fn recieveActionPayload(self: *RenderContext, payload: []const u8) void {
 }
 
 pub fn onUsed(self: *RenderContext) !void {
+    self.saves.reset();
+    self.deletes.reset();
+    self.variables.reset();
+    self.query_render_contexts.reset();
+    self.facts_to_add.reset();
+    self.item_bindings.reset();
+    self.id_instance_bindings.reset();
+    
     const variable = .{ .name = "session", .kind = .{ .builtin = .{ .session = std.crypto.random.int(u64) } } };
     _ = try self.addVariablesToContext(&.{variable}, 0);
+    self.id_instance_seed = std.crypto.random.int(u32);
 }
 
 pub fn init(allocator: std.mem.Allocator, derive: *Derive, preprocessor: *Preprocessor) !RenderContext {
@@ -190,7 +206,6 @@ pub fn init(allocator: std.mem.Allocator, derive: *Derive, preprocessor: *Prepro
         .facts_to_add = try FactsToAdd.alloc(allocator),
         .item_bindings = try ItemBindings.alloc(allocator),
         .id_instance_bindings = try IdInstanceBindings.alloc(allocator),
-        .id_instance_seed = std.crypto.random.int(u32),
         .preprocessor = preprocessor,
     };
 }

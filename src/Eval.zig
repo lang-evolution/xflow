@@ -35,14 +35,17 @@ pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_e
                 if (variable.context == var_context) {
                     switch (variable.kind) {
                         .builtin => |builtin_variable| {
-                            var is_function = false;
 
-                            if (optToOpt(non_quote_value.call_w_braces)) |call_w_braces| {
-                                is_function = true;
-                                if (optToOpt(call_w_braces.call)) |_| {
-                                    return error.OnlyGenIdFunctionWithNoArgsSupported;
-                                }
-                            }
+                            // Disable gen_id() function for now
+                            
+                            const is_function = false;
+
+                            // if (optToOpt(non_quote_value.call_w_braces)) |call_w_braces| {
+                            //     is_function = true;
+                            //     if (optToOpt(call_w_braces.call)) |_| {
+                            //         return error.OnlyGenIdFunctionWithNoArgsSupported;
+                            //     }
+                            // }
 
                             if (is_function) {
                                 if (prop_items.len > 1 or !std.mem.eql(u8, prop_items[0].term_value.?, "gen_id")) {
@@ -121,7 +124,8 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, old_var_context: u
                 value = (try evaluateValue(render_context, old_var_context, op_value.value, id_instance_state)).builtin;
             } else {
                 const property_sep_items: []const Terminal(V.IDENTIFIER) = &.{query_val.name};
-                const value_expr = expr.Value{ .non_quote_value = .{ .property = .{ .sep_items = @constCast(property_sep_items) }, .call_w_braces = .none } };
+                // const value_expr = expr.Value{ .non_quote_value = .{ .property = .{ .sep_items = @constCast(property_sep_items) }, .call_w_braces = .none } };
+                const value_expr = expr.Value{ .non_quote_value = .{ .property = .{ .sep_items = @constCast(property_sep_items) } } };
                 value = (try evaluateValue(render_context, old_var_context, value_expr, id_instance_state)).builtin;
             }
 

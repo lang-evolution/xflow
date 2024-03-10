@@ -98,6 +98,10 @@ const ContextManager = struct {
 
 fn onOpenWebSocket(context: ?*Context, handle: WebSockets.WsHandle) void {
     if (context) |inner_context| {
+        inner_context.render_context.onUsed() catch |err| {
+            std.log.warn("Failed to use render context: {}", .{err});
+            return;
+        };
         const render_result = GlobalContextManager.renderer.render("Home", inner_context) catch |err| {
             std.log.warn("Render Error: {}", .{err});
             return;

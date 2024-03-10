@@ -53,7 +53,7 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
             </b>
         </div>
         
-        <form .save=[CommentId(session, &post_id, gen_id()), CommentBody(session, &post_id, '')]>
+        <form .save=[CommentId(session, &post_id, &comment_id), CommentBody(session, &post_id, '')]>
             <button class="p-4 bg-amber-300 mt-2" type="submit">"New Comment"</button>
         </form>
 

@@ -366,30 +366,33 @@ fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Vari
         },
         .non_quote_value => |non_quote_value| {
 
-            // only support the builtin gen_id() function for now
-
-            var is_function = false;
-            var invalid_function = false;
-            switch (non_quote_value.call_w_braces) {
-                .some => |call_w_braces| {
-                    is_function = true;
-                    switch (call_w_braces.call) {
-                        .some => {
-                            invalid_function = true;
-                        },
-                        .none => {},
-                    }
-                },
-                .none => {},
-            }
-
             const items = non_quote_value.property.sep_items;
 
-            if (is_function) {
-                if (items.len != 1 or !std.mem.eql(u8, items[0].term_value.?, "gen_id")) {
-                    invalid_function = true;
-                }
-            }
+            // disable gen_id() function for now
+
+            const is_function = false;
+            const invalid_function = false;
+
+            // var is_function = false;
+            // var invalid_function = false;
+            // switch (non_quote_value.call_w_braces) {
+            //     .some => |call_w_braces| {
+            //         is_function = true;
+            //         switch (call_w_braces.call) {
+            //             .some => {
+            //                 invalid_function = true;
+            //             },
+            //             .none => {},
+            //         }
+            //     },
+            //     .none => {},
+            // }
+
+            // if (is_function) {
+            //     if (items.len != 1 or !std.mem.eql(u8, items[0].term_value.?, "gen_id")) {
+            //         invalid_function = true;
+            //     }
+            // }
 
             if (invalid_function) {
                 if (self.reporter) |reporter| {
@@ -434,7 +437,8 @@ fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Vari
 fn terminalToValue(allocator: std.mem.Allocator, terminal: Terminal(V.IDENTIFIER)) !expr.Value {
     const sep_items: []const Terminal(V.IDENTIFIER) = try allocator.dupe(Terminal(V.IDENTIFIER), &.{terminal});
     const property: expr.Property = .{ .sep_items = @constCast(sep_items) };
-    return .{ .non_quote_value = .{ .property = property, .call_w_braces = .none } };
+    // return .{ .non_quote_value = .{ .property = property, .call_w_braces = .none } };
+    return .{ .non_quote_value = .{ .property = property } };
 }
 
 fn stringHashMapToSlice(allocator: std.mem.Allocator, hash_map: std.StringHashMap(void)) ![]const []const u8 {
@@ -456,14 +460,14 @@ pub fn calcValueLocation(value: expr.Value) Location {
         },
         .non_quote_value => |non_quote_value| {
             const start = non_quote_value.property.sep_items[0].location;
-            var end = non_quote_value.property.sep_items[non_quote_value.property.sep_items.len - 1].location;
+            const end = non_quote_value.property.sep_items[non_quote_value.property.sep_items.len - 1].location;
 
-            switch (non_quote_value.call_w_braces) {
-                .some => |call_w_braces| {
-                    end = call_w_braces._1.location;
-                },
-                .none => {},
-            }
+            // switch (non_quote_value.call_w_braces) {
+            //     .some => |call_w_braces| {
+            //         end = call_w_braces._1.location;
+            //     },
+            //     .none => {},
+            // }
 
             return Location.range(start, end);
         },

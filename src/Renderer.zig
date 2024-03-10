@@ -72,10 +72,10 @@ pub const ActionPayload = struct {
     input: BuiltinString = emptyBuiltinString(),
 };
 
-fn addSave(self: *Renderer, var_context: usize, save_expr: expr.SaveExpr, parent_id: u32, render_context: *RenderContext) !void {
+fn addSave(self: *Renderer, var_context: usize, save_expr: expr.SaveExpr, parent_id: u32, render_context: *RenderContext, id_instance_state: IdInstanceState) !void {
     const saves_used = render_context.saves.used;
     const save = try render_context.saves.create();
-    save.* = .{ .expr = save_expr, .var_context = var_context };
+    save.* = .{ .expr = save_expr, .var_context = var_context, .id_instance_state = id_instance_state };
 
     const save_action = try self.render_payload.save_actions.create();
     save_action.* = .{
@@ -84,10 +84,10 @@ fn addSave(self: *Renderer, var_context: usize, save_expr: expr.SaveExpr, parent
     };
 }
 
-fn addDelete(self: *Renderer, var_context: usize, delete_expr: expr.DeleteExpr, parent_id: u32, render_context: *RenderContext) !void {
+fn addDelete(self: *Renderer, var_context: usize, delete_expr: expr.DeleteExpr, parent_id: u32, render_context: *RenderContext, id_instance_state: IdInstanceState) !void {
     const deletes_used = render_context.deletes.used;
     const delete = try render_context.deletes.create();
-    delete.* = .{ .expr = delete_expr, .var_context = var_context };
+    delete.* = .{ .expr = delete_expr, .var_context = var_context, .id_instance_state = id_instance_state };
 
     const delete_action = try self.render_payload.delete_actions.create();
     delete_action.* = .{
@@ -98,6 +98,7 @@ fn addDelete(self: *Renderer, var_context: usize, delete_expr: expr.DeleteExpr, 
 
 fn pushAttribute(self: *Renderer, parent_id: u32, name: []const u8, value: []const u8) !void {
     const new_attribute = try self.render_payload.attributes.create();
+    new_attribute.* = .{};
     new_attribute.parent_id = parent_id;
 
     std.mem.copyForwards(u8, &new_attribute.name, name);
@@ -114,6 +115,7 @@ fn pushElement(self: *Renderer, parent_id: u32, element_name: []const u8, render
     render_context.current_element += 1;
 
     var diff = try self.render_payload.diffs.create();
+    diff.* = .{};
     diff.parent_id = parent_id;
     diff.id = render_context.current_element;
     std.mem.copyForwards(u8, &diff.element_name, element_name);
@@ -163,7 +165,7 @@ fn renderElement(self: *Renderer, element_name: []const u8, render_context: *Ren
                 .keyword => |keyword| {
                     switch (keyword) {
                         .save_attr => |save_attribute| {
-                            try self.addSave(var_context, save_attribute.bind_expr, new_parent_id, render_context);
+                            try self.addSave(var_context, save_attribute.bind_expr, new_parent_id, render_context, id_instance_state.randomizeState());
                         },
                         .bind_attr => |inner_bind_attribute| {
                             bind_attribute = inner_bind_attribute.bind_expr;
@@ -182,7 +184,7 @@ fn renderElement(self: *Renderer, element_name: []const u8, render_context: *Ren
                             }
                         },
                         .delete_attr => |delete_attribute| {
-                            try self.addDelete(var_context, delete_attribute.bind_expr, new_parent_id, render_context);
+                            try self.addDelete(var_context, delete_attribute.bind_expr, new_parent_id, render_context, id_instance_state);
                         },
                     }
                 },
@@ -256,9 +258,9 @@ pub fn render(self: *Renderer, template_name: []const u8, context: *Server.Conte
     self.render_payload.save_actions.reset();
     self.render_payload.delete_actions.reset();
 
-    try context.render_context.onUsed();
-
     var template: ?Syntax.Template = null;
+
+    context.render_context.id_instance_bindings.reset();
 
     for (self.xflow_file.definitions) |definition| {
         switch (definition) {
@@ -274,7 +276,7 @@ pub fn render(self: *Renderer, template_name: []const u8, context: *Server.Conte
 
     if (template) |inner_template| {
         const id_instance_state = .{
-            .hash_state = context.render_context.id_instance_seed,
+            .hash_state = std.crypto.random.int(u32),
             .context = 0,
         };
         context.render_context.id_instance_binding_contexts_used += 1;
