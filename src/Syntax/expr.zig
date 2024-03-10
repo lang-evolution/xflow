@@ -68,8 +68,21 @@ pub const SaveOrDeleteStruct = struct {
     _1: Terminal(V.RIGHT_BRACE),
 };
 
+pub const DeleteFromSections = Separated(V.KEYWORD_AND, Terminal(V.IDENTIFIER));
+
+pub const DeleteFrom = struct {
+    sections: DeleteFromSections,
+    _0: Terminal(V.KEYWORD_FROM),
+    var_name: Terminal(V.IDENTIFIER),
+};
+
+pub const DeleteStructOrFrom = union(enum) {
+    str: SaveOrDeleteStruct,
+    from: DeleteFrom,
+};
+
 pub const DeleteExpr = struct {
-    ptr: *const Separated(V.COMMA, SaveOrDeleteStruct),
+    ptr: *const Separated(V.COMMA, DeleteStructOrFrom),
 };
 
 pub const SaveStructOrQuery = union(enum) {

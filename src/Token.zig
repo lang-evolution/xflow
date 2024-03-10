@@ -33,6 +33,8 @@ pub const Variant = enum {
     // Don't start with a dot
     KEYWORD_AS,
     KEYWORD_IN,
+    KEYWORD_AND,
+    KEYWORD_FROM,
 };
 
 pub fn stringify(variant: Variant) []const u8 {
@@ -67,6 +69,8 @@ pub fn stringify(variant: Variant) []const u8 {
 
         .KEYWORD_AS => "keyword as",
         .KEYWORD_IN => "keyword in",
+        .KEYWORD_AND => "keyword and",
+        .KEYWORD_FROM => "keyword from",
     };
 }
 

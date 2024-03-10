@@ -778,8 +778,16 @@ fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute
                                 try for_attributes.append(for_attribute._0.location);
                             },
                             .delete_attr => |delete_attribute| {
-                                for (delete_attribute.bind_expr.ptr.*.sep_items) |save_or_delete_struct| {
-                                    try self.validateSaveOrDeleteStruct(save_or_delete_struct, new_variables.items);
+                                
+                                for (delete_attribute.bind_expr.ptr.*.sep_items) |struct_or_from| {
+                                    switch(struct_or_from) {
+                                        .str => |str| {
+                                            try self.validateSaveOrDeleteStruct(str, new_variables.items);
+                                        },
+                                        .from => |from| {
+                                            _ = from;
+                                        },
+                                    }
                                 }
                             },
                             .save_attr => |save_attr| {

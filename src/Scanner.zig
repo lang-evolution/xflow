@@ -280,6 +280,10 @@ fn scanToken(self: *Scanner) void {
                 self.appendToken(V.KEYWORD_AS);
             } else if (self.matchKeyword("in", false)) {
                 self.appendToken(V.KEYWORD_IN);
+            } else if (self.matchKeyword("and", false)) {
+                self.appendToken(V.KEYWORD_AND);
+            } else if (self.matchKeyword("from", false)) {
+                self.appendToken(V.KEYWORD_FROM);
             } else if (validIdentifierFirstChar(c)) {
                 self.identifier();
             } else {
