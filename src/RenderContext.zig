@@ -26,14 +26,17 @@ query_render_contexts: QueryRenderContextDoubleSlice,
 facts_to_add: FactsToAddDoubleSlice,
 current_element: u32 = 0,
 variable_contexts_used: usize = 0,
+id_instance_seed: u32,
 
 pub const Save = struct {
     var_context: usize = 0,
+    id_instance_state: u32 = 0,
     expr: expr.SaveExpr = undefined,
 };
 
 pub const Delete = struct {
     var_context: usize = 0,
+    id_instance_state: u32 = 0,
     expr: expr.DeleteExpr = undefined,
 };
 
@@ -96,14 +99,14 @@ pub fn recieveActionPayload(self: *RenderContext, payload: []const u8) void {
                 std.log.warn("Save index out of range: actual = {}, max = {}\n", .{ deserialized.action_index, self.saves.used });
             } else {
                 const save = self.saves.buffer[deserialized.action_index];
-                Eval.addFactsFromSaves(self, save.var_context, input, save.expr) catch |eval_error| {
+                Eval.addFactsFromSaves(self, save.var_context, input, save.expr, save.id_instance_state) catch |eval_error| {
                     std.log.warn("Eval error: {}\n", .{eval_error});
                 };
             }
         },
         .delete => {
             const delete = self.deletes.buffer[deserialized.action_index];
-            Eval.removeFactsFromDelete(self, delete.var_context, delete.expr) catch |eval_error| {
+            Eval.removeFactsFromDelete(self, delete.var_context, delete.expr, delete.id_instance_state) catch |eval_error| {
                 std.log.warn("Eval error: {}\n", .{eval_error});
             };
         },
@@ -124,6 +127,7 @@ pub fn init(allocator: std.mem.Allocator, derive: *Derive, preprocessor: *Prepro
         .query_render_contexts = try QueryRenderContextDoubleSlice.alloc(allocator),
         .facts_to_add = try FactsToAddDoubleSlice.alloc(allocator),
         .item_bindings = try ItemBindingsDoubleSlice.alloc(allocator),
+        .id_instance_seed = std.crypto.random.int(u32),
         .preprocessor = preprocessor,
     };
 }

@@ -16,8 +16,13 @@ const copyIntoBuiltinString = Preprocessor.copyIntoBuiltinString;
 const optToOpt = Parser.optToOpt;
 const ItemOrBuiltinValue = RenderContext.ItemOrBuiltinValue;
 
-pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_expr: expr.Value) !ItemOrBuiltinValue {
+pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_expr: expr.Value, id_instance_state: u32) !ItemOrBuiltinValue {
     switch (value_expr) {
+        .id_instance => |id_instance| {
+            var hasher = std.hash.Wyhash.init(id_instance_state);
+            std.hash.autoHashStrat(&hasher, id_instance.term_value.?, .Deep);
+            return .{ .builtin = .{ .id = @truncate(hasher.final()) }};
+        },
         .quote => |quote| {
             return .{ .builtin = .{ .string = Preprocessor.copyIntoBuiltinString(quote.term_value.?) } };
         },
@@ -74,7 +79,7 @@ pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_e
     }
 }
 
-pub fn loadQueryToVarContexts(render_context: *RenderContext, old_var_context: usize, for_expr: expr.ForExpr) !void {
+pub fn loadQueryToVarContexts(render_context: *RenderContext, old_var_context: usize, for_expr: expr.ForExpr, id_instance_state: u32) !void {
     const rule_name = for_expr.query_expr.head_clause_name.term_value.?;
     var binding_count: usize = 0;
     for (render_context.preprocessor.hashed_rules.items) |hashed_rule| {
@@ -110,11 +115,11 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, old_var_context: u
             const field_name = query_val.name.term_value.?;
             var value: ?BuiltinValue = null;
             if (optToOpt(query_val.op_value)) |op_value| {
-                value = (try evaluateValue(render_context, old_var_context, op_value.value)).builtin;
+                value = (try evaluateValue(render_context, old_var_context, op_value.value, id_instance_state)).builtin;
             } else {
                 const property_sep_items: []const Terminal(V.IDENTIFIER) = &.{query_val.name};
                 const value_expr = expr.Value{ .non_quote_value = .{ .property = .{ .sep_items = @constCast(property_sep_items) }, .call_w_braces = .none } };
-                value = (try evaluateValue(render_context, old_var_context, value_expr)).builtin;
+                value = (try evaluateValue(render_context, old_var_context, value_expr, id_instance_state)).builtin;
             }
 
             for (hashed_rule.?.head_attributes, 0..) |head_attribute, head_attribute_index| {
@@ -188,7 +193,7 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, old_var_context: u
     }
 }
 
-pub fn addFactsFromItems(render_context: *RenderContext, clause: Terminal(V.IDENTIFIER), var_context: usize, values_expr: expr.Values) !void {
+pub fn addFactsFromItems(render_context: *RenderContext, clause: Terminal(V.IDENTIFIER), var_context: usize, values_expr: expr.Values, id_instance_state: u32) !void {
     const clause_hash = Preprocessor.hash(clause.term_value.?);
 
     var body_clause: ?Preprocessor.BodyClause = null;
@@ -206,7 +211,7 @@ pub fn addFactsFromItems(render_context: *RenderContext, clause: Terminal(V.IDEN
             render_context.facts_to_add.reset();
 
             for (values_expr.sep_items, 0..) |value_expr, value_index| {
-                const evaluated_value = (try evaluateValue(render_context, var_context, value_expr)).builtin;
+                const evaluated_value = (try evaluateValue(render_context, var_context, value_expr, id_instance_state)).builtin;
                 for (render_context.preprocessor.check_body_fields.items) |check_body_field| {
                     if (check_body_field.index == value_index and clause_hash.hash_out == check_body_field.clause_hash.hash_out) {
                         try render_context.facts_to_add.append(.{
@@ -226,10 +231,10 @@ pub fn addFactsFromItems(render_context: *RenderContext, clause: Terminal(V.IDEN
     }
 }
 
-pub fn addFactsFromSaves(render_context: *RenderContext, var_context: usize, input_value: []const u8, save_expr: expr.SaveExpr) !void {
+pub fn addFactsFromSaves(render_context: *RenderContext, var_context: usize, input_value: []const u8, save_expr: expr.SaveExpr, id_instance_state: u32) !void {
     const new_builtin_string: BuiltinString = copyIntoBuiltinString(input_value);
     const underscore_value = RenderContext.Variable{
-        .name = "_value",
+        .name = "save_input",
         .kind = .{ .builtin = .{ .string = new_builtin_string } },
     };
     const context_with_value = try render_context.addVariablesToContext(&.{underscore_value}, var_context);
@@ -243,7 +248,7 @@ pub fn addFactsFromSaves(render_context: *RenderContext, var_context: usize, inp
                 _ = query;
             },
             .str => |str| {
-                addFactsFromItems(render_context, str.name, context_with_value, str.params.*) catch |err| {
+                addFactsFromItems(render_context, str.name, context_with_value, str.params.*, id_instance_state) catch |err| {
                     std.debug.print("addFactsFromItems failed: {}\n", .{err});
                 };
             },
@@ -260,7 +265,7 @@ pub fn printVariables(render_context: *RenderContext, var_context: usize) !void 
     }
 }
 
-pub fn removeFactsFromDelete(render_context: *RenderContext, var_context: usize, delete_expr: expr.DeleteExpr) !void {
+pub fn removeFactsFromDelete(render_context: *RenderContext, var_context: usize, delete_expr: expr.DeleteExpr, id_instance_state: u32) !void {
     for (delete_expr.ptr.*.sep_items) |struct_or_from| {
         switch (struct_or_from) {
             .str => |str| {
@@ -268,7 +273,7 @@ pub fn removeFactsFromDelete(render_context: *RenderContext, var_context: usize,
                 var fields: [Preprocessor.max_fields]struct { hash: Preprocessor.Hash, value: BuiltinValue } = undefined;
 
                 for (str.params.sep_items, 0..) |param, param_index| {
-                    const value = (try evaluateValue(render_context, var_context, param)).builtin;
+                    const value = (try evaluateValue(render_context, var_context, param, id_instance_state)).builtin;
                     for (render_context.preprocessor.body_clauses.items) |body_clause| {
                         if (body_clause_hash.hash_out == body_clause.name.hash_out) {
                             for (body_clause.fields.items, 0..) |body_clause_field, body_clause_field_index| {

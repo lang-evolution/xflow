@@ -58,10 +58,11 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
         </form>
 
         <div>"Session: " [session]</div>
+        <div class="text-2xl">"Post Id: " [&post_id]</div>
 
         <div .for=[comment_form in CommentForm{ session }]>
-            <div>"Comment Body: " [comment_form.body]</div>
-            <div class="text-2xl">"Comment Form Id: " [comment_form.id]</div>
+            
+            <div class="text-2xl">"Post Id: " [&post_id]</div>
             <form .save=[comment_form as Comment]>
                 <input class="p-4 border border-zinc-400" placeholder="Body" .save=[CommentBody(session, comment_form.post_id, save_input)] />
             </form>

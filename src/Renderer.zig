@@ -118,8 +118,8 @@ fn pushElement(self: *Renderer, parent_id: u32, element_name: []const u8, render
     std.mem.copyForwards(u8, &diff.element_name, element_name);
 }
 
-fn pushValue(self: *Renderer, render_context: *RenderContext, parent_id: u32, var_context: usize, value: expr.Value) !void {
-    const evaluated = try Eval.evaluateValue(render_context, var_context, value);
+fn pushValue(self: *Renderer, render_context: *RenderContext, parent_id: u32, var_context: usize, value: expr.Value, id_instance_state: u32) !void {
+    const evaluated = try Eval.evaluateValue(render_context, var_context, value, id_instance_state);
     switch (evaluated.builtin) {
         .html => return error.HtmlValuesNotSupportedYet,
         .string => |str| {
@@ -138,7 +138,8 @@ fn pushValue(self: *Renderer, render_context: *RenderContext, parent_id: u32, va
     }
 }
 
-fn renderElement(self: *Renderer, element_name: []const u8, render_context: *RenderContext, parent_id: u32, old_var_context: usize, outer_attributes: Optional([]html.Attribute), children: []*const html.HTML) !void {
+fn renderElement(self: *Renderer, element_name: []const u8, render_context: *RenderContext, parent_id: u32, old_var_context: usize,
+    outer_attributes: Optional([]html.Attribute), children: []*const html.HTML, id_instance_state: u32) !void {
     var var_context = old_var_context;
 
     const new_parent_id = render_context.current_element + 1;
@@ -172,7 +173,7 @@ fn renderElement(self: *Renderer, element_name: []const u8, render_context: *Ren
                         },
                         .init_attr => |init_attribute| {
                             for (init_attribute.bind_expr.sep_items) |init_as| {
-                                const value = try Eval.evaluateValue(render_context, var_context, init_as.value);
+                                const value = try Eval.evaluateValue(render_context, var_context, init_as.value, id_instance_state);
                                 const new_var = .{
                                     .name = init_as.var_name.term_value.?,
                                     .kind = value,
@@ -190,22 +191,30 @@ fn renderElement(self: *Renderer, element_name: []const u8, render_context: *Ren
     }
 
     if (for_attribute) |inner_for_attribute| {
-        try Eval.loadQueryToVarContexts(render_context, var_context, inner_for_attribute);
-        for (render_context.query_render_contexts.sliced_buffer()) |inner_var_context| {
+        try Eval.loadQueryToVarContexts(render_context, var_context, inner_for_attribute, id_instance_state);
+        
+        for (render_context.query_render_contexts.sliced_buffer(), 0..) |inner_var_context, loop_item| {
+            
+            var hasher = std.hash.Wyhash.init(id_instance_state);
+            std.hash.autoHashStrat(&hasher, inner_for_attribute.loop_var.term_value.?, .Deep);
+            std.hash.autoHashStrat(&hasher, loop_item, .Deep);
+            const new_id_instance_state: u32 = @truncate(hasher.final());
+            
+            
             const loop_parent_id = render_context.current_element + 1;
             try self.pushElement(parent_id, element_name, render_context);
             for (children) |child| {
-                try self.renderHtml(child.*, render_context, loop_parent_id, inner_var_context);
+                try self.renderHtml(child.*, render_context, loop_parent_id, inner_var_context, new_id_instance_state);
             }
         }
     } else {
         try self.pushElement(parent_id, element_name, render_context);
 
         if (bind_attribute) |inner_bind_attribute| {
-            try self.pushValue(render_context, new_parent_id, var_context, inner_bind_attribute);
+            try self.pushValue(render_context, new_parent_id, var_context, inner_bind_attribute, id_instance_state);
         } else {
             for (children) |child| {
-                try self.renderHtml(child.*, render_context, new_parent_id, var_context);
+                try self.renderHtml(child.*, render_context, new_parent_id, var_context, id_instance_state);
             }
         }
     }
@@ -223,23 +232,23 @@ const RenderHtmlErrors = error{
     ItemVariablesNotHandled,
 };
 
-fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *RenderContext, parent_id: u32, var_context: usize) RenderHtmlErrors!void {
+fn renderHtml(self: *Renderer, inner_html: html.HTML, render_context: *RenderContext, parent_id: u32, var_context: usize, id_instance_state: u32) RenderHtmlErrors!void {
     switch (inner_html) {
         .immediate_el => |immediate_el| {
             const element_name = immediate_el.name.term_value.?;
             const children: []*const html.HTML = &.{};
-            try self.renderElement(element_name, render_context, parent_id, var_context, immediate_el.attributes, children);
+            try self.renderElement(element_name, render_context, parent_id, var_context, immediate_el.attributes, children, id_instance_state);
         },
         .delayed_el => |delayed_el| {
             const element_name = delayed_el.B_match_open.term_value.?;
-            try self.renderElement(element_name, render_context, parent_id, var_context, delayed_el.attributes, delayed_el.children);
+            try self.renderElement(element_name, render_context, parent_id, var_context, delayed_el.attributes, delayed_el.children, id_instance_state);
         },
         .quoted_text => |quoted_text| {
             const new_builtin_string: BuiltinString = copyIntoBuiltinString(quoted_text.term_value.?);
             try self.pushFreeText(parent_id, new_builtin_string);
         },
         .embedded_value => |embedded_value| {
-            try self.pushValue(render_context, parent_id, var_context, embedded_value.value);
+            try self.pushValue(render_context, parent_id, var_context, embedded_value.value, id_instance_state);
         },
         else => {},
     }
@@ -269,7 +278,7 @@ pub fn render(self: *Renderer, template_name: []const u8, context: *Server.Conte
     }
 
     if (template) |inner_template| {
-        self.renderHtml(inner_template.html, &context.render_context, 0, 0) catch |err| {
+        self.renderHtml(inner_template.html, &context.render_context, 0, 0, context.render_context.id_instance_seed) catch |err| {
             std.debug.print("rendering html failed: {}", .{err});
             return error.RenderingFailed;
         };
