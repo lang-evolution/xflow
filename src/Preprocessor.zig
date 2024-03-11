@@ -1,4 +1,5 @@
 const std = @import("std");
+const pretty = @import("pretty");
 const Syntax = @import("./Syntax.zig");
 const Reporter = @import("./Reporter.zig");
 const rule = @import("./Syntax/rule.zig");
@@ -23,6 +24,9 @@ allocator: std.mem.Allocator,
 hashed_rules: std.ArrayList(HashedRule),
 body_clauses: std.ArrayList(BodyClause),
 check_body_fields: std.ArrayList(CheckBodyField),
+id_instances: std.ArrayList(IdInstanceScan),
+single_save_id_instances: std.ArrayList([]const u8),
+inside_save: ?*const expr.SaveExprPtr,
 
 xflow_file: Syntax.XFlowFile,
 reporter: ?*Reporter,
@@ -32,6 +36,11 @@ templates: std.ArrayList(template.Template),
 // Instead of always comparing strings we enhance performance
 // by storing all names as hashes to we can super-efficiently compare u64's
 // instead of strings
+
+pub const IdInstanceScan = struct {
+    name: []const u8,
+    inside_save: ?*const expr.SaveExprPtr,
+};
 
 pub const BuiltinValueType = enum {
     session,
@@ -361,11 +370,11 @@ fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Vari
         .quote => {
             return .{ .builtin = .string };
         },
-        .id_instance => {
+        .id_instance => |id_instance| {
+            try self.id_instances.append(.{ .name = id_instance.term_value.?, .inside_save = self.inside_save });
             return .{ .builtin = .id };
         },
         .non_quote_value => |non_quote_value| {
-
             const items = non_quote_value.property.sep_items;
 
             // disable gen_id() function for now
@@ -775,7 +784,9 @@ fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute
                                 }
                             },
                             .save_attr => |save_attr| {
+                                self.inside_save = save_attr.bind_expr.ptr;
                                 try self.validateSaveExpr(save_attr.bind_expr, new_variables.items);
+                                self.inside_save = null;
                             },
                         }
                     },
@@ -1098,6 +1109,29 @@ fn validateRules(self: *Preprocessor) !void {
     }
 }
 
+pub fn initSingleSaveIdInstances(self: *Preprocessor) !std.ArrayList([]const u8) {
+    var single_save_id_instances = std.ArrayList([]const u8).init(self.allocator);
+    outer: for (self.id_instances.items, 0..) |id_instance, id_instance_index| {
+        for (self.id_instances.items, 0..) |inner_id_instance, inner_id_instance_index| {
+            if (id_instance_index != inner_id_instance_index) {
+                if (std.mem.eql(u8, id_instance.name, inner_id_instance.name) and id_instance.inside_save != inner_id_instance.inside_save) {
+                    continue :outer;
+                }
+            }
+        }
+
+        for (single_save_id_instances.items) |single_save_id_instance| {
+            if (std.mem.eql(u8, single_save_id_instance, id_instance.name)) {
+                continue :outer;
+            }
+        }
+        
+        try single_save_id_instances.append(id_instance.name);
+    }
+
+    return single_save_id_instances;
+}
+
 pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, reporter: ?*Reporter) !*Preprocessor {
     const preprocessor = try allocator.create(Preprocessor);
 
@@ -1123,8 +1157,16 @@ pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, reporter
         .hashed_rules = try initHashedRules(allocator, rules),
         .body_clauses = try initBodyClauses(allocator, rules),
         .check_body_fields = try initCheckBodyField(allocator, rules),
+        .id_instances = std.ArrayList(IdInstanceScan).init(allocator),
+        .single_save_id_instances = undefined,
+        .inside_save = null,
     };
     try preprocessor.validateRules();
     try preprocessor.validateTemplates();
+
+    preprocessor.single_save_id_instances = try preprocessor.initSingleSaveIdInstances();
+    
+    // _ = pretty.print(allocator, preprocessor.single_save_id_instances, .{}) catch unreachable;
+
     return preprocessor;
 }

@@ -100,8 +100,10 @@ pub const SaveStructOrQuery = union(enum) {
     str: SaveOrDeleteStruct,
 };
 
+pub const SaveExprPtr = Separated(V.COMMA, SaveStructOrQuery);
+
 pub const SaveExpr = struct {
-    ptr: *const Separated(V.COMMA, SaveStructOrQuery),
+    ptr: *const SaveExprPtr,
 };
 
 pub fn End(expr: type) type {
