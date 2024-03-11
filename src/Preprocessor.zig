@@ -27,7 +27,7 @@ check_body_fields: std.ArrayList(CheckBodyField),
 id_instances: std.ArrayList(IdInstanceScan),
 single_save_id_instances: std.ArrayList([]const u8),
 inside_save: ?*const expr.SaveExprPtr,
-for_loop_asociated_actions: std.ArrayList(AsociatedForLoop),
+for_loop_associated_actions: std.ArrayList(AssociatedForLoop),
 for_loop_scans: std.ArrayList(ForLoopScan),
 action_scans: std.ArrayList(ActionScan),
 
@@ -40,18 +40,18 @@ templates: std.ArrayList(template.Template),
 // by storing all names as hashes to we can super-efficiently compare u64's
 // instead of strings
 
-pub const AsociatedAction = union(enum) {
+pub const AssociatedAction = union(enum) {
     save_expr: *const expr.SaveExprPtr,
     delete_expr: *const expr.DeleteExprPtr,
 };
 
-pub const AsociatedForLoop = struct {
-    action: AsociatedAction,
+pub const AssociatedForLoop = struct {
+    action: AssociatedAction,
     for_expr: *const expr.ForExprPtr,
 };
 
 pub const ActionScan = struct {
-    action: AsociatedAction,
+    action: AssociatedAction,
     rule_heads: std.ArrayList([]const u8),
 };
 
@@ -728,7 +728,7 @@ fn validateSaveExpr(self: *Preprocessor, save_expr: expr.SaveExpr, variables: []
                     return error.PreprocessorUndeclaredSingleVar;
                 }
 
-                const check_body_field =  try self.validateBodyClause(ident.var_name, null);
+                const check_body_field = try self.validateBodyClause(ident.var_name, null);
                 try rule_heads.append(check_body_field.rule.term_value.?);
             },
             .query => |query| {
@@ -1164,6 +1164,25 @@ pub fn initSingleSaveIdInstances(self: *Preprocessor) !std.ArrayList([]const u8)
     return single_save_id_instances;
 }
 
+pub fn initForLoopAssociatedActions(self: *Preprocessor) !std.ArrayList(AssociatedForLoop) {
+    var for_loop_associated_actions = std.ArrayList(AssociatedForLoop).init(self.allocator);
+
+    for (self.for_loop_scans.items) |for_loop_scan| {
+        for (self.action_scans.items) |action_scan| {
+            for (action_scan.rule_heads.items) |action_scan_rule_head| {
+                if (std.mem.eql(u8, action_scan_rule_head, for_loop_scan.rule_head)) {
+                    try for_loop_associated_actions.append(.{
+                        .action = action_scan.action,
+                        .for_expr = for_loop_scan.for_expr,
+                    });
+                }
+            }
+        }
+    }
+
+    return for_loop_associated_actions;
+}
+
 pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, reporter: ?*Reporter) !*Preprocessor {
     const preprocessor = try allocator.create(Preprocessor);
 
@@ -1191,7 +1210,7 @@ pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, reporter
         .check_body_fields = try initCheckBodyField(allocator, rules),
         .id_instances = std.ArrayList(IdInstanceScan).init(allocator),
         .single_save_id_instances = undefined,
-        .for_loop_asociated_actions = undefined,
+        .for_loop_associated_actions = undefined,
         .for_loop_scans = std.ArrayList(ForLoopScan).init(allocator),
         .action_scans = std.ArrayList(ActionScan).init(allocator),
         .inside_save = null,
@@ -1200,8 +1219,9 @@ pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, reporter
     try preprocessor.validateTemplates();
 
     preprocessor.single_save_id_instances = try preprocessor.initSingleSaveIdInstances();
+    preprocessor.for_loop_associated_actions = try preprocessor.initForLoopAssociatedActions();
 
-    // _ = pretty.print(allocator, preprocessor.action_scans, .{ .ptr_deref = false }) catch unreachable;
+    // _ = pretty.print(allocator, preprocessor.for_loop_associated_actions, .{ .ptr_deref = false }) catch unreachable;
 
     return preprocessor;
 }
