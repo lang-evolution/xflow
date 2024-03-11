@@ -44,7 +44,6 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
         <div class="text-2xl">"Session: " [session]</div>
         
         <div>
-            <div>"Post Forms: "</div>
             <b .for=[post_form in PostForm{ session }]>
                 <div>"Post Form Id: " [post_form.id]</div>
             </b>

@@ -13,7 +13,7 @@ async function init() {
     var importObject = {
         wasi_snapshot_preview1: wasi.wasiImport,
         for_zig: {
-            createElement(parentId, id, namePtr, nameLen) {
+            createElement(parentId, id, namePtr, nameLen, after) {
                 const parent = document.getElementById("xfl-" + parentId);
 
                 if (!parent) {
@@ -22,7 +22,11 @@ async function init() {
                     const name = getStr(namePtr, nameLen);
                     const new_element = document.createElement(name);
                     new_element.id = 'xfl-' + id;
-                    parent.append(new_element);
+                    if (after) {
+                        parent.after(new_element);
+                    } else {
+                        parent.append(new_element);
+                    }
                 }
             },
             setAttribute(parentId, namePtr, nameLen, valuePtr, valueLen) {

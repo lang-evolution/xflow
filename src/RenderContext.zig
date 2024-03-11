@@ -34,6 +34,7 @@ current_element: u32 = 0,
 variable_contexts_used: usize = 0,
 id_instance_seed: u32 = 0,
 rendered_for_exprs: RenderedForExprs,
+super_id: u32 = 0,
 
 pub const RenderedForExpr = struct {
     parent_id: u32,
@@ -42,6 +43,8 @@ pub const RenderedForExpr = struct {
     id_instance_state: IdInstanceState,
     element_name: []const u8,
     children: []*const html.HTML,
+    current_element: u32,
+    super_id: u32,
 };
 
 pub const IdInstance = struct {
@@ -178,7 +181,18 @@ pub fn updateAffectedForLoops(self: *RenderContext, renderer: *Renderer, action:
         for (self.rendered_for_exprs.slicedBuffer()) |rendered| {
             if (for_loop == rendered.for_expr) {
                 try Eval.loadQueryToVarContexts(self, rendered.var_context, for_loop, rendered.id_instance_state);
-                try renderer.renderForLoop(self, rendered.for_expr, rendered.element_name, rendered.parent_id, rendered.children, rendered.id_instance_state);
+                self.current_element = rendered.current_element;
+
+                var inner_parent_id = rendered.super_id;
+                var after = true;
+                if (rendered.parent_id > rendered.super_id) {
+                    inner_parent_id = rendered.parent_id;
+                    after = false;
+                }
+
+                std.debug.print("parent id {} - super id {} - actual {} - after {}\n", .{ rendered.parent_id, rendered.super_id, inner_parent_id, after });
+
+                try renderer.renderForLoop(self, rendered.for_expr, rendered.element_name, inner_parent_id, rendered.children, after, rendered.id_instance_state);
             }
         }
     }
@@ -220,6 +234,7 @@ pub fn onUsed(self: *RenderContext) !void {
     self.rendered_for_exprs.reset();
 
     self.variable_contexts_used = 0;
+    self.current_element = 0;
 
     const variable = .{ .name = "session", .kind = .{ .builtin = .{ .session = std.crypto.random.int(u64) } } };
     _ = try self.addVariablesToContext(&.{variable}, 0);

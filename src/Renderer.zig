@@ -44,6 +44,7 @@ pub const Element = struct {
     id: u32 = 0,
     parent_id: u32 = 0,
     element_name: [32]u8 = [_]u8{0} ** 32,
+    after: bool = false,
 };
 
 pub const FreeText = struct {
@@ -111,13 +112,14 @@ fn pushFreeText(self: *Renderer, parent_id: u32, builtin_string: BuiltinString) 
     new_free_text.value = builtin_string;
 }
 
-fn pushElement(self: *Renderer, parent_id: u32, element_name: []const u8, render_context: *RenderContext) !void {
+fn pushElement(self: *Renderer, parent_id: u32, element_name: []const u8, after: bool, render_context: *RenderContext) !void {
     render_context.current_element += 1;
 
     var diff = try self.render_payload.diffs.create();
     diff.* = .{};
     diff.parent_id = parent_id;
     diff.id = render_context.current_element;
+    diff.after = after;
     std.mem.copyForwards(u8, &diff.element_name, element_name);
 }
 
@@ -141,12 +143,12 @@ fn pushValue(self: *Renderer, render_context: *RenderContext, parent_id: u32, va
     }
 }
 
-pub fn renderForLoop(self: *Renderer, render_context: *RenderContext, for_expr_ptr: *const expr.ForExprPtr, element_name: []const u8, parent_id: u32, children: []*const html.HTML, id_instance_state: IdInstanceState) !void {
+pub fn renderForLoop(self: *Renderer, render_context: *RenderContext, for_expr_ptr: *const expr.ForExprPtr, element_name: []const u8, parent_id: u32, children: []*const html.HTML, after: bool, id_instance_state: IdInstanceState) !void {
     for (render_context.query_render_contexts.slicedBuffer(), 0..) |inner_var_context, loop_item| {
         const new_id_instance_state = try id_instance_state.updateState(.{ for_expr_ptr.loop_var.term_value.?, loop_item });
 
         const loop_parent_id = render_context.current_element + 1;
-        try self.pushElement(parent_id, element_name, render_context);
+        try self.pushElement(parent_id, element_name, after, render_context);
 
         for (children) |child| {
             try self.renderHtml(child.*, render_context, loop_parent_id, inner_var_context, new_id_instance_state);
@@ -215,11 +217,13 @@ fn renderElement(self: *Renderer, element_name: []const u8, render_context: *Ren
             .id_instance_state = id_instance_state,
             .element_name = element_name,
             .children = children,
+            .current_element = render_context.current_element,
+            .super_id = render_context.super_id,
         });
 
-        try self.renderForLoop(render_context, inner_for_attribute.ptr, element_name, parent_id, children, id_instance_state);
+        try self.renderForLoop(render_context, inner_for_attribute.ptr, element_name, parent_id, children, true, id_instance_state);
     } else {
-        try self.pushElement(parent_id, element_name, render_context);
+        try self.pushElement(parent_id, element_name, false, render_context);
 
         if (bind_attribute) |inner_bind_attribute| {
             try self.pushValue(render_context, new_parent_id, var_context, inner_bind_attribute, id_instance_state);
@@ -229,6 +233,8 @@ fn renderElement(self: *Renderer, element_name: []const u8, render_context: *Ren
             }
         }
     }
+
+    render_context.super_id = new_parent_id;
 }
 
 const RenderHtmlErrors = error{
