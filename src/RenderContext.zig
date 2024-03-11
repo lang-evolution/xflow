@@ -215,6 +215,11 @@ pub fn onUsed(self: *RenderContext) !void {
     self.query_render_contexts.reset();
     self.facts_to_add.reset();
     self.item_bindings.reset();
+    self.id_instances.reset();
+    self.unique_for_loops.reset();
+    self.rendered_for_exprs.reset();
+
+    self.variable_contexts_used = 0;
 
     const variable = .{ .name = "session", .kind = .{ .builtin = .{ .session = std.crypto.random.int(u64) } } };
     _ = try self.addVariablesToContext(&.{variable}, 0);
