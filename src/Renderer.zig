@@ -122,7 +122,7 @@ fn pushElement(self: *Renderer, parent_id: u32, element_name: []const u8, render
 }
 
 fn pushValue(self: *Renderer, render_context: *RenderContext, parent_id: u32, var_context: usize, value: expr.Value, id_instance_state: IdInstanceState) !void {
-    const evaluated = try Eval.evaluateValue(render_context, var_context, value, @constCast(&id_instance_state));
+    const evaluated = try Eval.evaluateValue(render_context, var_context, value, id_instance_state);
     switch (evaluated.builtin) {
         .html => return error.HtmlValuesNotSupportedYet,
         .string => |str| {
@@ -165,7 +165,7 @@ fn renderElement(self: *Renderer, element_name: []const u8, render_context: *Ren
                 .keyword => |keyword| {
                     switch (keyword) {
                         .save_attr => |save_attribute| {
-                            try self.addSave(var_context, save_attribute.bind_expr, new_parent_id, render_context, try id_instance_state.enterSave(render_context));
+                            try self.addSave(var_context, save_attribute.bind_expr, new_parent_id, render_context, id_instance_state);
                         },
                         .delete_attr => |delete_attribute| {
                             try self.addDelete(var_context, delete_attribute.bind_expr, new_parent_id, render_context, id_instance_state);
@@ -178,7 +178,7 @@ fn renderElement(self: *Renderer, element_name: []const u8, render_context: *Ren
                         },
                         .init_attr => |init_attribute| {
                             for (init_attribute.bind_expr.sep_items) |init_as| {
-                                const value = try Eval.evaluateValue(render_context, var_context, init_as.value, @constCast(&id_instance_state));
+                                const value = try Eval.evaluateValue(render_context, var_context, init_as.value, id_instance_state);
                                 const new_var = .{
                                     .name = init_as.var_name.term_value.?,
                                     .kind = value,
@@ -260,8 +260,11 @@ pub fn render(self: *Renderer, template_name: []const u8, context: *Server.Conte
 
     var template: ?Syntax.Template = null;
 
+    context.render_context.id_instances.reset();
     // context.render_context.id_instance_bindings.reset();
     // context.render_context.id_instance_binding_contexts_used = 0;
+
+    const id_instance_state = try IdInstanceState.create(&context.render_context);
 
     for (self.xflow_file.definitions) |definition| {
         switch (definition) {
@@ -281,7 +284,7 @@ pub fn render(self: *Renderer, template_name: []const u8, context: *Server.Conte
         //     .context = 0,
         // };
         // context.render_context.id_instance_binding_contexts_used += 1;
-        self.renderHtml(inner_template.html, &context.render_context, 0, 0, undefined) catch |err| {
+        self.renderHtml(inner_template.html, &context.render_context, 0, 0, id_instance_state) catch |err| {
             std.debug.print("rendering html failed: {}\n", .{err});
             return error.RenderingFailed;
         };

@@ -15,7 +15,7 @@ const Variables = DoubleSlice(Variable, 1024);
 const QueryRenderContexts = DoubleSlice(usize, 1024);
 const FactsToAdd = DoubleSlice(Derive.FieldAndValue, 128);
 const ItemBindings = DoubleSlice(Derive.Binding, 1024);
-const IdInstanceSupply = DoubleSlice(IdInstance, 1024);
+const IdInstances = DoubleSlice(IdInstance, 1024);
 
 derive: *Derive,
 preprocessor: *Preprocessor,
@@ -25,39 +25,34 @@ variables: Variables,
 item_bindings: ItemBindings,
 query_render_contexts: QueryRenderContexts,
 facts_to_add: FactsToAdd,
-id_instance_supply: IdInstanceSupply,
+id_instances: IdInstances,
 current_element: u32 = 0,
 variable_contexts_used: usize = 0,
 id_instance_seed: u32 = 0,
-id_instance_saves: u32 = 0,
 
 pub const IdInstance = struct {
     name: []const u8,
     hash_state: u32,
-    used_by_save0: ?u32,
-    used_by_save1: ?u32,
 };
 
 pub const IdInstanceState = struct {
     hash_state: u32,
-    id_instance_range: IdInstanceSupply.Range,
-    inside_save: ?u32,
 
-    pub fn create(hash_state: u32) IdInstanceState {
-        return .{
-            .hash_state = hash_state,
-            .id_instance_range = IdInstanceSupply.empty_range,
-            .inside_save = null,
-        };
-    }
+    pub fn create(render_context: *RenderContext) !IdInstanceState {
+        
+        // id instances only used by a single save are always random
+        
+        const single_save_id_instances = render_context.preprocessor.single_save_id_instances;
+        
+        for (single_save_id_instances.items) |instance_name| {
+            try render_context.id_instances.append(.{
+                .name = instance_name,
+                .hash_state = std.crypto.random.int(u32),
+            });
+        }
 
-    pub fn enterSave(self: IdInstanceState, render_context: *RenderContext) !IdInstanceState {
-        const save_index = render_context.id_instance_saves;
-        render_context.id_instance_saves += 1;
         return .{
-            .hash_state = self.hash_state,
-            .id_instance_range = self.id_instance_range,
-            .inside_save = save_index,
+            .hash_state = render_context.id_instance_seed,
         };
     }
 
@@ -67,32 +62,26 @@ pub const IdInstanceState = struct {
 
         return .{
             .hash_state = @truncate(hasher.final()),
-            .id_instance_range = self.id_instance_range,
-            .inside_save = null,
         };
     }
 
-    pub fn reloadUsedBySingleSave(self: *IdInstanceState, render_context: *RenderContext) !void {
-        _ = self;
-        _ = render_context;
-    }
-
-    pub fn addIdInstance(self: *IdInstanceState, render_context: *RenderContext, name: []const u8) !u32 {
-        const create_clone_id_instances = try render_context.id_instance_supply.createCloneRange(self.id_instance_range);
-
+    pub fn getExistingOrAdd(self: IdInstanceState, render_context: *RenderContext, name: []const u8) !u32 {
+        for (render_context.id_instances.slicedBuffer()) |id_instance| {
+            if (std.mem.eql(u8, name, id_instance.name)) {
+                return id_instance.hash_state;
+            }
+        }
+        
         var hasher = std.hash.Wyhash.init(self.hash_state);
         std.hash.autoHashStrat(&hasher, name, .Deep);
+        const new_hash_state: u32 = @truncate(hasher.final());
 
-        const hash_state: u32 = @truncate(hasher.final());
-
-        create_clone_id_instances.new_item.* = .{
+        try render_context.id_instances.append(.{
             .name = name,
-            .hash_state = hash_state,
-            .used_by_save0 = self.inside_save,
-            .used_by_save1 = null,
-        };
-        self.id_instance_range = create_clone_id_instances.range;
-        return hash_state;
+            .hash_state = new_hash_state,            
+        });
+
+        return new_hash_state;
     }
 };
 
@@ -168,11 +157,7 @@ pub fn recieveActionPayload(self: *RenderContext, payload: []const u8) void {
             } else {
                 const save = self.saves.buffer[deserialized.action_index];
 
-                @constCast(&save.id_instance_state).reloadUsedBySingleSave(self) catch |err| {
-                    std.log.warn("reloadUsedBySingleSave error: {}\n", .{err});
-                };
-
-                Eval.addFactsFromSaves(self, save.var_context, input, save.expr, @constCast(&save.id_instance_state)) catch |eval_error| {
+                Eval.addFactsFromSaves(self, save.var_context, input, save.expr, save.id_instance_state) catch |eval_error| {
                     std.log.warn("Eval error: {}\n", .{eval_error});
                 };
             }
@@ -193,7 +178,6 @@ pub fn onUsed(self: *RenderContext) !void {
     self.query_render_contexts.reset();
     self.facts_to_add.reset();
     self.item_bindings.reset();
-    // self.id_instance_bindings.reset();
 
     const variable = .{ .name = "session", .kind = .{ .builtin = .{ .session = std.crypto.random.int(u64) } } };
     _ = try self.addVariablesToContext(&.{variable}, 0);
@@ -209,7 +193,7 @@ pub fn init(allocator: std.mem.Allocator, derive: *Derive, preprocessor: *Prepro
         .query_render_contexts = try QueryRenderContexts.alloc(allocator),
         .facts_to_add = try FactsToAdd.alloc(allocator),
         .item_bindings = try ItemBindings.alloc(allocator),
-        .id_instance_supply = try IdInstanceSupply.alloc(allocator),
+        .id_instances = try IdInstances.alloc(allocator),
         .preprocessor = preprocessor,
     };
 }
