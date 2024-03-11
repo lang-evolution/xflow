@@ -33,8 +33,6 @@ pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_e
             const prop_items = non_quote_value.property.sep_items;
             for (render_context.variables.slicedBuffer()) |variable| {
                 if (variable.context == var_context) {
-
-                    // std.debug.print("var - {s} - {s}\n", .{variable.name, variable.property orelse ""});
                     
                     switch (variable.kind) {
                         .builtin => |builtin_variable| {
@@ -83,6 +81,11 @@ pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_e
                 }
             }
 
+            var second_prop: []const u8 = "(none)";
+            if (prop_items.len == 2) {
+                second_prop = prop_items[1].term_value.?;
+            }
+            std.debug.print("var not found - {s} - {s} - context = {}\n", .{prop_items[0].term_value.?, second_prop, var_context});
             return error.VariableNotFound;
         },
     }
