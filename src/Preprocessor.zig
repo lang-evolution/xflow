@@ -27,6 +27,7 @@ check_body_fields: std.ArrayList(CheckBodyField),
 id_instances: std.ArrayList(IdInstanceScan),
 single_save_id_instances: std.ArrayList([]const u8),
 inside_save: ?*const expr.SaveExprPtr,
+for_loops_used_by_actions: std.ArrayList(ForLoopScan),
 
 xflow_file: Syntax.XFlowFile,
 reporter: ?*Reporter,
@@ -36,6 +37,10 @@ templates: std.ArrayList(template.Template),
 // Instead of always comparing strings we enhance performance
 // by storing all names as hashes to we can super-efficiently compare u64's
 // instead of strings
+
+pub const ForLoopScan = struct {
+    
+};
 
 pub const IdInstanceScan = struct {
     name: []const u8,
@@ -1112,6 +1117,9 @@ fn validateRules(self: *Preprocessor) !void {
 pub fn initSingleSaveIdInstances(self: *Preprocessor) !std.ArrayList([]const u8) {
     var single_save_id_instances = std.ArrayList([]const u8).init(self.allocator);
     outer: for (self.id_instances.items, 0..) |id_instance, id_instance_index| {
+
+        _ = id_instance.inside_save orelse continue;
+        
         for (self.id_instances.items, 0..) |inner_id_instance, inner_id_instance_index| {
             if (id_instance_index != inner_id_instance_index) {
                 if (std.mem.eql(u8, id_instance.name, inner_id_instance.name) and id_instance.inside_save != inner_id_instance.inside_save) {
@@ -1159,6 +1167,7 @@ pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, reporter
         .check_body_fields = try initCheckBodyField(allocator, rules),
         .id_instances = std.ArrayList(IdInstanceScan).init(allocator),
         .single_save_id_instances = undefined,
+        .for_loops_used_by_actions = undefined,
         .inside_save = null,
     };
     try preprocessor.validateRules();
