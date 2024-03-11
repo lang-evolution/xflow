@@ -75,7 +75,7 @@ pub const ActionPayload = struct {
 fn addSave(self: *Renderer, var_context: usize, save_expr: expr.SaveExpr, parent_id: u32, render_context: *RenderContext, id_instance_state: IdInstanceState) !void {
     const saves_used = render_context.saves.used;
     const save = try render_context.saves.create();
-    save.* = .{ .expr = save_expr, .var_context = var_context, .id_instance_state = id_instance_state };
+    save.* = .{ .expr = save_expr.ptr, .var_context = var_context, .id_instance_state = id_instance_state };
 
     const save_action = try self.render_payload.save_actions.create();
     save_action.* = .{
@@ -87,7 +87,7 @@ fn addSave(self: *Renderer, var_context: usize, save_expr: expr.SaveExpr, parent
 fn addDelete(self: *Renderer, var_context: usize, delete_expr: expr.DeleteExpr, parent_id: u32, render_context: *RenderContext, id_instance_state: IdInstanceState) !void {
     const deletes_used = render_context.deletes.used;
     const delete = try render_context.deletes.create();
-    delete.* = .{ .expr = delete_expr, .var_context = var_context, .id_instance_state = id_instance_state };
+    delete.* = .{ .expr = delete_expr.ptr, .var_context = var_context, .id_instance_state = id_instance_state };
 
     const delete_action = try self.render_payload.delete_actions.create();
     delete_action.* = .{
@@ -138,6 +138,19 @@ fn pushValue(self: *Renderer, render_context: *RenderContext, parent_id: u32, va
             _ = try std.fmt.bufPrint(&buffer, "{}\x00", .{session});
             try self.pushFreeText(parent_id, buffer);
         },
+    }
+}
+
+pub fn renderForLoop(self: *Renderer, render_context: *RenderContext, for_expr_ptr: *const expr.ForExprPtr, element_name: []const u8, parent_id: u32, children: []*const html.HTML, id_instance_state: IdInstanceState) !void {
+    for (render_context.query_render_contexts.slicedBuffer(), 0..) |inner_var_context, loop_item| {
+        const new_id_instance_state = try id_instance_state.updateState(.{ for_expr_ptr.loop_var.term_value.?, loop_item });
+
+        const loop_parent_id = render_context.current_element + 1;
+        try self.pushElement(parent_id, element_name, render_context);
+
+        for (children) |child| {
+            try self.renderHtml(child.*, render_context, loop_parent_id, inner_var_context, new_id_instance_state);
+        }
     }
 }
 
@@ -193,17 +206,18 @@ fn renderElement(self: *Renderer, element_name: []const u8, render_context: *Ren
     }
 
     if (for_attribute) |inner_for_attribute| {
-        try Eval.loadQueryToVarContexts(render_context, var_context, inner_for_attribute, id_instance_state);
+        try Eval.loadQueryToVarContexts(render_context, var_context, inner_for_attribute.ptr, id_instance_state);
 
-        for (render_context.query_render_contexts.slicedBuffer(), 0..) |inner_var_context, loop_item| {
-            const new_id_instance_state = try id_instance_state.updateState(.{ inner_for_attribute.ptr.loop_var.term_value.?, loop_item });
+        try render_context.rendered_for_exprs.append(.{
+            .for_expr = inner_for_attribute.ptr,
+            .parent_id = parent_id,
+            .var_context = var_context,
+            .id_instance_state = id_instance_state,
+            .element_name = element_name,
+            .children = children,
+        });
 
-            const loop_parent_id = render_context.current_element + 1;
-            try self.pushElement(parent_id, element_name, render_context);
-            for (children) |child| {
-                try self.renderHtml(child.*, render_context, loop_parent_id, inner_var_context, new_id_instance_state);
-            }
-        }
+        try self.renderForLoop(render_context, inner_for_attribute.ptr, element_name, parent_id, children, id_instance_state);
     } else {
         try self.pushElement(parent_id, element_name, render_context);
 
@@ -293,6 +307,16 @@ pub fn render(self: *Renderer, template_name: []const u8, context: *Server.Conte
         std.log.warn("Invalid template name: {s}\n", .{template_name});
         return error.InvalidTemplateName;
     }
+}
+
+pub fn updateChangedForLoops(self: *Renderer, context: *Server.Context, inner_payload: []const u8) ![]const u8 {
+    self.render_payload.diffs.reset();
+    self.render_payload.attributes.reset();
+    self.render_payload.free_texts.reset();
+
+    try context.render_context.updateFactsFromPayload(inner_payload, self);
+
+    return payload.serialize(RenderPayload, self.render_payload, self.payload_buffer);
 }
 
 pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile) !Renderer {

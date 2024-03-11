@@ -8,6 +8,7 @@ const Preprocessor = @import("./Preprocessor.zig");
 const BuiltinValue = Preprocessor.BuiltinValue;
 const BuiltinString = Preprocessor.BuiltinString;
 const DoubleSlice = @import("./double_slice.zig").DoubleSlice;
+const html = @import("./Syntax/html.zig");
 
 const Saves = DoubleSlice(Save, 1024);
 const Deletes = DoubleSlice(Delete, 1024);
@@ -16,6 +17,8 @@ const QueryRenderContexts = DoubleSlice(usize, 1024);
 const FactsToAdd = DoubleSlice(Derive.FieldAndValue, 128);
 const ItemBindings = DoubleSlice(Derive.Binding, 1024);
 const IdInstances = DoubleSlice(IdInstance, 1024);
+const UniqueForLoops = DoubleSlice(*const expr.ForExprPtr, 1024);
+const RenderedForExprs = DoubleSlice(RenderedForExpr, 1024);
 
 derive: *Derive,
 preprocessor: *Preprocessor,
@@ -26,9 +29,20 @@ item_bindings: ItemBindings,
 query_render_contexts: QueryRenderContexts,
 facts_to_add: FactsToAdd,
 id_instances: IdInstances,
+unique_for_loops: UniqueForLoops,
 current_element: u32 = 0,
 variable_contexts_used: usize = 0,
 id_instance_seed: u32 = 0,
+rendered_for_exprs: RenderedForExprs,
+
+pub const RenderedForExpr = struct {
+    parent_id: u32,
+    for_expr: *const expr.ForExprPtr,
+    var_context: usize,
+    id_instance_state: IdInstanceState,
+    element_name: []const u8,
+    children: []*const html.HTML,
+};
 
 pub const IdInstance = struct {
     name: []const u8,
@@ -39,11 +53,11 @@ pub const IdInstanceState = struct {
     hash_state: u32,
 
     pub fn create(render_context: *RenderContext) !IdInstanceState {
-        
+
         // id instances only used by a single save are always random
-        
+
         const single_save_id_instances = render_context.preprocessor.single_save_id_instances;
-        
+
         for (single_save_id_instances.items) |instance_name| {
             try render_context.id_instances.append(.{
                 .name = instance_name,
@@ -71,14 +85,14 @@ pub const IdInstanceState = struct {
                 return id_instance.hash_state;
             }
         }
-        
+
         var hasher = std.hash.Wyhash.init(self.hash_state);
         std.hash.autoHashStrat(&hasher, name, .Deep);
         const new_hash_state: u32 = @truncate(hasher.final());
 
         try render_context.id_instances.append(.{
             .name = name,
-            .hash_state = new_hash_state,            
+            .hash_state = new_hash_state,
         });
 
         return new_hash_state;
@@ -88,13 +102,13 @@ pub const IdInstanceState = struct {
 pub const Save = struct {
     var_context: usize = 0,
     id_instance_state: IdInstanceState,
-    expr: expr.SaveExpr = undefined,
+    expr: *const expr.SaveExprPtr,
 };
 
 pub const Delete = struct {
     var_context: usize = 0,
     id_instance_state: IdInstanceState,
-    expr: expr.DeleteExpr = undefined,
+    expr: *const expr.DeleteExprPtr,
 };
 
 pub const ItemOrBuiltinValue = union(enum) {
@@ -145,7 +159,32 @@ pub fn addVariablesToContext(self: *RenderContext, variables: []const Variable, 
     return new_context;
 }
 
-pub fn recieveActionPayload(self: *RenderContext, payload: []const u8) void {
+pub fn updateAffectedForLoops(self: *RenderContext, renderer: *Renderer, action: Preprocessor.AssociatedAction) !void {
+    self.unique_for_loops.reset();
+
+    outer: for (self.preprocessor.for_loop_associated_actions.items) |associated_action| {
+        if (std.meta.eql(associated_action.action, action)) {
+            for (self.unique_for_loops.slicedBuffer()) |existing_for_loop| {
+                if (existing_for_loop == associated_action.for_expr) {
+                    continue :outer;
+                }
+            }
+
+            try self.unique_for_loops.append(associated_action.for_expr);
+        }
+    }
+
+    for (self.unique_for_loops.slicedBuffer()) |for_loop| {
+        for (self.rendered_for_exprs.slicedBuffer()) |rendered| {
+            if (for_loop == rendered.for_expr) {
+                try Eval.loadQueryToVarContexts(self, rendered.var_context, for_loop, rendered.id_instance_state);
+                try renderer.renderForLoop(self, rendered.for_expr, rendered.element_name, rendered.parent_id, rendered.children, rendered.id_instance_state);
+            }
+        }
+    }
+}
+
+pub fn updateFactsFromPayload(self: *RenderContext, payload: []const u8, renderer: *Renderer) !void {
     const deserialized = std.mem.bytesToValue(Renderer.ActionPayload, payload);
 
     switch (deserialized.action) {
@@ -157,16 +196,14 @@ pub fn recieveActionPayload(self: *RenderContext, payload: []const u8) void {
             } else {
                 const save = self.saves.buffer[deserialized.action_index];
 
-                Eval.addFactsFromSaves(self, save.var_context, input, save.expr, save.id_instance_state) catch |eval_error| {
-                    std.log.warn("Eval error: {}\n", .{eval_error});
-                };
+                try Eval.addFactsFromSaves(self, save.var_context, input, save.expr, save.id_instance_state);
+                try self.updateAffectedForLoops(renderer, .{ .save_expr = save.expr });
             }
         },
         .delete => {
             const delete = self.deletes.buffer[deserialized.action_index];
-            Eval.removeFactsFromDelete(self, delete.var_context, delete.expr, delete.id_instance_state) catch |eval_error| {
-                std.log.warn("Eval error: {}\n", .{eval_error});
-            };
+            try Eval.removeFactsFromDelete(self, delete.var_context, delete.expr, delete.id_instance_state);
+            try self.updateAffectedForLoops(renderer, .{ .delete_expr = delete.expr });
         },
     }
 }
@@ -194,6 +231,8 @@ pub fn init(allocator: std.mem.Allocator, derive: *Derive, preprocessor: *Prepro
         .facts_to_add = try FactsToAdd.alloc(allocator),
         .item_bindings = try ItemBindings.alloc(allocator),
         .id_instances = try IdInstances.alloc(allocator),
+        .unique_for_loops = try UniqueForLoops.alloc(allocator),
+        .rendered_for_exprs = try RenderedForExprs.alloc(allocator),
         .preprocessor = preprocessor,
     };
 }

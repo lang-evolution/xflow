@@ -88,8 +88,8 @@ pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_e
     }
 }
 
-pub fn loadQueryToVarContexts(render_context: *RenderContext, old_var_context: usize, for_expr: expr.ForExpr, id_instance_state: IdInstanceState) !void {
-    const rule_name = for_expr.ptr.query_expr.head_clause_name.term_value.?;
+pub fn loadQueryToVarContexts(render_context: *RenderContext, old_var_context: usize, for_expr_ptr: *const expr.ForExprPtr, id_instance_state: IdInstanceState) !void {
+    const rule_name = for_expr_ptr.query_expr.head_clause_name.term_value.?;
     var binding_count: usize = 0;
     for (render_context.preprocessor.hashed_rules.items) |hashed_rule| {
         if (std.mem.eql(u8, hashed_rule.head_name, rule_name)) {
@@ -119,7 +119,7 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, old_var_context: u
         }
     }
 
-    if (optToOpt(for_expr.ptr.query_expr.query_vals)) |query_vals| {
+    if (optToOpt(for_expr_ptr.query_expr.query_vals)) |query_vals| {
         for (query_vals.sep_items) |query_val| {
             const field_name = query_val.name.term_value.?;
             var value: ?BuiltinValue = null;
@@ -161,7 +161,7 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, old_var_context: u
             if (derivation.group == derivation_group) {
                 try render_context.variables.append(.{
                     .context = var_context,
-                    .name = for_expr.ptr.loop_var.term_value.?,
+                    .name = for_expr_ptr.loop_var.term_value.?,
                     .property = derivation.field,
                     .kind = .{ .builtin = derivation.value },
                 });
@@ -182,7 +182,7 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, old_var_context: u
 
                     try render_context.variables.append(.{
                         .context = var_context,
-                        .name = for_expr.ptr.loop_var.term_value.?,
+                        .name = for_expr_ptr.loop_var.term_value.?,
                         .kind = .{
                             .item = .{
                                 .rule_name = rule_name,
@@ -241,7 +241,7 @@ pub fn addFactsFromItems(render_context: *RenderContext, clause: Terminal(V.IDEN
     }
 }
 
-pub fn addFactsFromSaves(render_context: *RenderContext, var_context: usize, input_value: []const u8, save_expr: expr.SaveExpr, id_instance_state: IdInstanceState) !void {
+pub fn addFactsFromSaves(render_context: *RenderContext, var_context: usize, input_value: []const u8, save_expr_ptr: *const expr.SaveExprPtr, id_instance_state: IdInstanceState) !void {
     const new_builtin_string: BuiltinString = copyIntoBuiltinString(input_value);
     const underscore_value = RenderContext.Variable{
         .name = "save_input",
@@ -249,7 +249,7 @@ pub fn addFactsFromSaves(render_context: *RenderContext, var_context: usize, inp
     };
     const context_with_value = try render_context.addVariablesToContext(&.{underscore_value}, var_context);
 
-    for (save_expr.ptr.sep_items) |save| {
+    for (save_expr_ptr.sep_items) |save| {
         switch (save) {
             .ident => |ident| {
                 _ = ident;
@@ -275,8 +275,8 @@ pub fn printVariables(render_context: *RenderContext, var_context: usize) !void 
     }
 }
 
-pub fn removeFactsFromDelete(render_context: *RenderContext, var_context: usize, delete_expr: expr.DeleteExpr, id_instance_state: IdInstanceState) !void {
-    for (delete_expr.ptr.*.sep_items) |struct_or_from| {
+pub fn removeFactsFromDelete(render_context: *RenderContext, var_context: usize, delete_expr_ptr: *const expr.DeleteExprPtr, id_instance_state: IdInstanceState) !void {
+    for (delete_expr_ptr.*.sep_items) |struct_or_from| {
         switch (struct_or_from) {
             .str => |str| {
                 const body_clause_hash = Preprocessor.hash(str.name.term_value.?);
