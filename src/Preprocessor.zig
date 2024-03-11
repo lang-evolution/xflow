@@ -27,7 +27,9 @@ check_body_fields: std.ArrayList(CheckBodyField),
 id_instances: std.ArrayList(IdInstanceScan),
 single_save_id_instances: std.ArrayList([]const u8),
 inside_save: ?*const expr.SaveExprPtr,
-for_loops_used_by_actions: std.ArrayList(ForLoopScan),
+for_loop_asociated_actions: std.ArrayList(AsociatedForLoop),
+for_loop_scans: std.ArrayList(ForLoopScan),
+action_scans: std.ArrayList(ActionScan),
 
 xflow_file: Syntax.XFlowFile,
 reporter: ?*Reporter,
@@ -38,8 +40,24 @@ templates: std.ArrayList(template.Template),
 // by storing all names as hashes to we can super-efficiently compare u64's
 // instead of strings
 
+pub const AsociatedAction = union(enum) {
+    save_expr: *const expr.SaveExprPtr,
+    delete_expr: *const expr.DeleteExprPtr,
+};
+
+pub const AsociatedForLoop = struct {
+    action: AsociatedAction,
+    for_expr: *const expr.ForExprPtr,
+};
+
+pub const ActionScan = struct {
+    action: AsociatedAction,
+    rule_heads: std.ArrayList([]const u8),
+};
+
 pub const ForLoopScan = struct {
-    
+    for_expr: *const expr.ForExprPtr,
+    rule_head: []const u8,
 };
 
 pub const IdInstanceScan = struct {
@@ -123,21 +141,6 @@ pub fn emptyBuiltinString() BuiltinString {
     var new_builtin_string: BuiltinString = undefined;
     new_builtin_string[0] = 0;
     return new_builtin_string;
-}
-
-pub fn compareTypes(ty0: Type, ty1: Type) bool {
-    if (@intFromEnum(ty0) != @intFromEnum(ty1)) {
-        return false;
-    } else {
-        switch (ty0) {
-            .builtin => |builtin| {
-                return builtin == ty1.builtin;
-            },
-            .item => |item| {
-                return std.mem.eql(u8, item.name, ty1.item.name);
-            },
-        }
-    }
 }
 
 pub fn hash(src: []const u8) Hash {
@@ -643,7 +646,7 @@ fn validateBodyClause(self: *Preprocessor, var_name: Terminal(V.IDENTIFIER), out
         }
     }
 }
-fn validateSaveOrDeleteStruct(self: *Preprocessor, save_struct_expr: expr.SaveOrDeleteStruct, variables: []const Variable) !void {
+fn validateSaveOrDeleteStruct(self: *Preprocessor, save_struct_expr: expr.SaveOrDeleteStruct, variables: []const Variable) ![]const u8 {
     const check_body_field = try self.validateBodyClause(save_struct_expr.name, null);
 
     if (check_body_field.attribute_len != save_struct_expr.params.sep_items.len) {
@@ -668,7 +671,7 @@ fn validateSaveOrDeleteStruct(self: *Preprocessor, save_struct_expr: expr.SaveOr
                     const other_ty_to_str = try typeToString(self.allocator, other_ty);
                     actual_type_str = other_ty_to_str;
 
-                    if (compareTypes(ty, other_ty)) {
+                    if (std.meta.eql(ty, other_ty)) {
                         type_is_valid = true;
                     }
                 }
@@ -682,6 +685,8 @@ fn validateSaveOrDeleteStruct(self: *Preprocessor, save_struct_expr: expr.SaveOr
             }
         }
     }
+
+    return check_body_field.rule.term_value.?;
 }
 
 fn validateSaveExpr(self: *Preprocessor, save_expr: expr.SaveExpr, variables: []const Variable) !void {
@@ -691,6 +696,8 @@ fn validateSaveExpr(self: *Preprocessor, save_expr: expr.SaveExpr, variables: []
         .name = .{ .term_value = "save_input" },
         .ty = .{ .builtin = .string },
     });
+
+    var rule_heads = std.ArrayList([]const u8).init(self.allocator);
 
     for (save_expr.ptr.sep_items) |inner_save_expr| {
         switch (inner_save_expr) {
@@ -721,17 +728,25 @@ fn validateSaveExpr(self: *Preprocessor, save_expr: expr.SaveExpr, variables: []
                     return error.PreprocessorUndeclaredSingleVar;
                 }
 
-                _ = try self.validateBodyClause(ident.var_name, null);
+                const check_body_field =  try self.validateBodyClause(ident.var_name, null);
+                try rule_heads.append(check_body_field.rule.term_value.?);
             },
             .query => |query| {
                 _ = try self.validateQuery(query.query, updated_variables.items);
-                _ = try self.validateBodyClause(query.var_name, null);
+                const check_body_field = try self.validateBodyClause(query.var_name, null);
+                try rule_heads.append(check_body_field.rule.term_value.?);
             },
             .str => |str| {
-                try self.validateSaveOrDeleteStruct(str, updated_variables.items);
+                const rule_name = try self.validateSaveOrDeleteStruct(str, updated_variables.items);
+                try rule_heads.append(rule_name);
             },
         }
     }
+
+    try self.action_scans.append(.{
+        .action = .{ .save_expr = save_expr.ptr },
+        .rule_heads = rule_heads,
+    });
 }
 
 fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute), variables: []const Variable, children: bool) ![]const Variable {
@@ -769,18 +784,28 @@ fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute
                                 }
                             },
                             .for_attr => |for_attribute| {
-                                const item_type = try self.validateQuery(for_attribute.bind_expr.query_expr, new_variables.items);
+                                const item_type = try self.validateQuery(for_attribute.bind_expr.ptr.query_expr, new_variables.items);
                                 try new_variables.append(.{
-                                    .name = for_attribute.bind_expr.loop_var,
+                                    .name = for_attribute.bind_expr.ptr.loop_var,
                                     .ty = item_type,
                                 });
                                 try for_attributes.append(for_attribute._0.location);
+                                try self.for_loop_scans.append(.{
+                                    .for_expr = for_attribute.bind_expr.ptr,
+                                    .rule_head = item_type.item.name,
+                                });
                             },
                             .delete_attr => |delete_attribute| {
                                 for (delete_attribute.bind_expr.ptr.*.sep_items) |struct_or_from| {
                                     switch (struct_or_from) {
                                         .str => |str| {
-                                            try self.validateSaveOrDeleteStruct(str, new_variables.items);
+                                            const rule_name = try self.validateSaveOrDeleteStruct(str, new_variables.items);
+                                            var rule_heads = std.ArrayList([]const u8).init(self.allocator);
+                                            try rule_heads.append(rule_name);
+                                            try self.action_scans.append(.{
+                                                .action = .{ .delete_expr = delete_attribute.bind_expr.ptr },
+                                                .rule_heads = rule_heads,
+                                            });
                                         },
                                         .from => |from| {
                                             try self.validateDeleteForm(from, new_variables.items);
@@ -892,7 +917,7 @@ fn validateRef(self: *Preprocessor, ref: Terminal(V.TEMPLATE_REF), args: Optiona
                 const template_arg_ty = try self.validateType(template_arg.ty);
                 const template_arg_ty_str = try typeToString(self.allocator, template_arg_ty);
 
-                if (!compareTypes(call_arg_ty, template_arg_ty)) {
+                if (!std.meta.eql(call_arg_ty, template_arg_ty)) {
                     if (self.reporter) |reporter| {
                         try reporter.preprocessorWrongQueryPropType(call_arg_ty_str, template_arg_ty_str, calcValueLocation(call_arg));
                     }
@@ -1117,9 +1142,8 @@ fn validateRules(self: *Preprocessor) !void {
 pub fn initSingleSaveIdInstances(self: *Preprocessor) !std.ArrayList([]const u8) {
     var single_save_id_instances = std.ArrayList([]const u8).init(self.allocator);
     outer: for (self.id_instances.items, 0..) |id_instance, id_instance_index| {
-
         _ = id_instance.inside_save orelse continue;
-        
+
         for (self.id_instances.items, 0..) |inner_id_instance, inner_id_instance_index| {
             if (id_instance_index != inner_id_instance_index) {
                 if (std.mem.eql(u8, id_instance.name, inner_id_instance.name) and id_instance.inside_save != inner_id_instance.inside_save) {
@@ -1133,7 +1157,7 @@ pub fn initSingleSaveIdInstances(self: *Preprocessor) !std.ArrayList([]const u8)
                 continue :outer;
             }
         }
-        
+
         try single_save_id_instances.append(id_instance.name);
     }
 
@@ -1167,15 +1191,17 @@ pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, reporter
         .check_body_fields = try initCheckBodyField(allocator, rules),
         .id_instances = std.ArrayList(IdInstanceScan).init(allocator),
         .single_save_id_instances = undefined,
-        .for_loops_used_by_actions = undefined,
+        .for_loop_asociated_actions = undefined,
+        .for_loop_scans = std.ArrayList(ForLoopScan).init(allocator),
+        .action_scans = std.ArrayList(ActionScan).init(allocator),
         .inside_save = null,
     };
     try preprocessor.validateRules();
     try preprocessor.validateTemplates();
 
     preprocessor.single_save_id_instances = try preprocessor.initSingleSaveIdInstances();
-    
-    // _ = pretty.print(allocator, preprocessor.single_save_id_instances, .{}) catch unreachable;
+
+    // _ = pretty.print(allocator, preprocessor.action_scans, .{ .ptr_deref = false }) catch unreachable;
 
     return preprocessor;
 }

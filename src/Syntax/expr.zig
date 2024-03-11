@@ -46,10 +46,14 @@ pub const Query = struct {
     _1: Terminal(V.RIGHT_CURLY_BRACE),
 };
 
-pub const ForExpr = struct {
+pub const ForExprPtr = struct {
     loop_var: Terminal(V.IDENTIFIER),
     _0: Terminal(V.KEYWORD_IN),
     query_expr: Query,
+};
+
+pub const ForExpr = struct {
+    ptr: *const ForExprPtr,
 };
 
 pub const BindExpr = Value;
@@ -82,8 +86,10 @@ pub const DeleteStructOrFrom = union(enum) {
     from: DeleteFrom,
 };
 
+pub const DeleteExprPtr = Separated(V.COMMA, DeleteStructOrFrom);
+
 pub const DeleteExpr = struct {
-    ptr: *const Separated(V.COMMA, DeleteStructOrFrom),
+    ptr: *const DeleteExprPtr,
 };
 
 pub const SaveStructOrQuery = union(enum) {

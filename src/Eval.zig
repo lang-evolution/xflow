@@ -89,7 +89,7 @@ pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_e
 }
 
 pub fn loadQueryToVarContexts(render_context: *RenderContext, old_var_context: usize, for_expr: expr.ForExpr, id_instance_state: IdInstanceState) !void {
-    const rule_name = for_expr.query_expr.head_clause_name.term_value.?;
+    const rule_name = for_expr.ptr.query_expr.head_clause_name.term_value.?;
     var binding_count: usize = 0;
     for (render_context.preprocessor.hashed_rules.items) |hashed_rule| {
         if (std.mem.eql(u8, hashed_rule.head_name, rule_name)) {
@@ -119,7 +119,7 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, old_var_context: u
         }
     }
 
-    if (optToOpt(for_expr.query_expr.query_vals)) |query_vals| {
+    if (optToOpt(for_expr.ptr.query_expr.query_vals)) |query_vals| {
         for (query_vals.sep_items) |query_val| {
             const field_name = query_val.name.term_value.?;
             var value: ?BuiltinValue = null;
@@ -161,7 +161,7 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, old_var_context: u
             if (derivation.group == derivation_group) {
                 try render_context.variables.append(.{
                     .context = var_context,
-                    .name = for_expr.loop_var.term_value.?,
+                    .name = for_expr.ptr.loop_var.term_value.?,
                     .property = derivation.field,
                     .kind = .{ .builtin = derivation.value },
                 });
@@ -182,7 +182,7 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, old_var_context: u
 
                     try render_context.variables.append(.{
                         .context = var_context,
-                        .name = for_expr.loop_var.term_value.?,
+                        .name = for_expr.ptr.loop_var.term_value.?,
                         .kind = .{
                             .item = .{
                                 .rule_name = rule_name,

@@ -196,7 +196,7 @@ fn renderElement(self: *Renderer, element_name: []const u8, render_context: *Ren
         try Eval.loadQueryToVarContexts(render_context, var_context, inner_for_attribute, id_instance_state);
 
         for (render_context.query_render_contexts.slicedBuffer(), 0..) |inner_var_context, loop_item| {
-            const new_id_instance_state = try id_instance_state.updateState(.{ inner_for_attribute.loop_var.term_value.?, loop_item });
+            const new_id_instance_state = try id_instance_state.updateState(.{ inner_for_attribute.ptr.loop_var.term_value.?, loop_item });
 
             const loop_parent_id = render_context.current_element + 1;
             try self.pushElement(parent_id, element_name, render_context);
