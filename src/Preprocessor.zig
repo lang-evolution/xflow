@@ -35,6 +35,23 @@ reporter: ?*Reporter,
 rules: std.ArrayList(rule.Rule),
 templates: std.ArrayList(template.Template),
 
+pub const ForLoopReference = struct {
+    for_loop: u64,
+    field: u8,
+};
+
+pub const ForLoopField = struct {
+    primary: bool,
+    ty: BuiltinValueType,
+    static_value: ?BuiltinValue,
+    ref: ?ForLoopReference,
+};
+
+pub const ForLoop = struct {
+    for_loop: u64,
+    fields: []const ForLoopField,
+};
+
 // Instead of always comparing strings we enhance performance
 // by storing all names as hashes to we can super-efficiently compare u64's
 // instead of strings
@@ -73,7 +90,7 @@ pub const BuiltinValueType = enum {
 
 pub const BuiltinString = [builtin_string_len]u8;
 
-pub const BuiltinValue = union(BuiltinValueType) {
+pub const BuiltinValue = union {
     session: u64,
     id: u64,
     string: BuiltinString,
