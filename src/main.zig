@@ -29,9 +29,10 @@ pub fn main() !void {
     const preprocessor = Preprocessor.init(alloc, xflow_file, reporter) catch {
         std.os.exit(1);
     };
+    _ = preprocessor;
     
-    Server.serve(alloc, xflow_file, preprocessor) catch |err| {
-        std.log.warn("Server error: {}", .{err});
-        std.os.exit(1);
-    };
+    // Server.serve(alloc, xflow_file, preprocessor) catch |err| {
+    //     std.log.warn("Server error: {}", .{err});
+    //     std.os.exit(1);
+    // };
 }

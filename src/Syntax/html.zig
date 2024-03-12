@@ -30,11 +30,16 @@ pub const KeywordAttribute = union(enum) {
     save_attr: MakeKeywordAttribute(V.DOT_KEYWORD_SAVE, expr.SaveExpr),
 };
 
+pub const BasicAttributeEquals = union(enum) {
+    text: Terminal(V.QUOTED_TEXT),
+    value: EmbeddedValue,
+};
+
 pub const BasicAttribute = struct {
     name: Terminal(V.IDENTIFIER),
     eq_value: Optional(struct {
         _0: Terminal(V.EQUALS),
-        value: Terminal(V.QUOTED_TEXT),
+        value: BasicAttributeEquals,
     }),
 };
 
