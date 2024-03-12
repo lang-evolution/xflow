@@ -12,7 +12,6 @@ CommentForm(session, post_id, id, body, deleted) :-
 
 AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 
-AllGlobals(session) :- Globals(session: Session).
 
 ```Post(children: HTML, post: AllPosts.Item)
 <div>
@@ -35,23 +34,23 @@ AllGlobals(session) :- Globals(session: Session).
 // Comment
 
 ```Home()
-<div .for=[g in AllGlobals{}]>
-    <form class="p-8" .save=[PostForm{ session: g.session } as Post]>
-        // <input type="hidden" .save=[PostId(g.session,  &post_id)] />
-        <input class="p-4 border border-zinc-400 mr-2" placeholder="Id" .save=[PostId(g.session, &post_id)] />
-        <input class="p-4 border border-zinc-400 mr-2" placeholder="Name" .save=[PostName(g.session, save_input)] />
-        <input class="p-4 border border-zinc-400" placeholder="Body" .save=[PostBody(g.session, save_input)] />
+<div>
+    <form class="p-8" .save=[PostForm{ session } as Post]>
+        // <input type="hidden" .save=[PostId(session,  &post_id)] />
+        <input class="p-4 border border-zinc-400 mr-2" placeholder="Id" .save=[PostId(session, &post_id)] />
+        <input class="p-4 border border-zinc-400 mr-2" placeholder="Name" .save=[PostName(session, save_input)] />
+        <input class="p-4 border border-zinc-400" placeholder="Body" .save=[PostBody(session, save_input)] />
 
         <div class="text-2xl">"Post Id: " [&post_id]</div>
-        <div class="text-2xl" asdf=[g.session]>"Session: " [g.session]</div>
+        <div class="text-2xl" asdf=[session]>"Session: " [session]</div>
         
         <div>
-            <b .for=[post_form in PostForm{ session: g.session }]>
+            <b .for=[post_form in PostForm{ session }]>
                 <div>"Post Form Id: " [post_form.id]</div>
             </b>
         </div>
         
-        <form .save=[CommentId(g.session, &post_id, &comment_id), CommentBody(g.session, &post_id, '')]>
+        <form .save=[CommentId(session, &post_id, &comment_id), CommentBody(session, &post_id, '')]>
             <button class="p-4 bg-amber-300 mt-2" type="submit">"New Comment"</button>
         </form>
 
@@ -59,9 +58,9 @@ AllGlobals(session) :- Globals(session: Session).
             <div>"Something Instance Id: " [&something]</div>
             <div class="text-2xl text-amber-300">"Comment Form Id: " [comment_form.id]</div>
             <form .save=[comment_form as Comment]>
-                <input class="p-4 border border-zinc-400" placeholder="Body" .save=[CommentBody(g.session, comment_form.post_id, save_input)] />
+                <input class="p-4 border border-zinc-400" placeholder="Body" .save=[CommentBody(session, comment_form.post_id, save_input)] />
             </form>
-            <form .save=[CommentDeleted(g.session, comment_form.post_id, "true")]>
+            <form .save=[CommentDeleted(session, comment_form.post_id, "true")]>
                 <button class="p-4 bg-amber-300 mt-2" type="submit">"Remove"</button>
             </form>
         </div>
