@@ -124,7 +124,7 @@ test "ForExpr" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    const rule_src = "comment_form in CommentForm{ session, post_id: get_id('') }";
+    const rule_src = "comment_form in CommentForm{ session, post_id: &post_id }";
     const reporter = try Reporter.init(alloc, rule_src);
 
     const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
@@ -140,7 +140,7 @@ test "DeleteExpr" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    const rule_src = "comment_form";
+    const rule_src = "CommentId and CommentBody from comment_form";
     const reporter = try Reporter.init(alloc, rule_src);
 
     const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
@@ -156,7 +156,7 @@ test "InitExpr" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    const rule_src = "asdf.B() as var0, other as somethingelse";
+    const rule_src = "'asdf' as var0, other as somethingelse";
     const reporter = try Reporter.init(alloc, rule_src);
 
     const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
