@@ -1,12 +1,8 @@
 const std = @import("std");
 const testing = std.testing;
 const Syntax = @import("./Syntax.zig");
-const Renderer = @import("./Renderer.zig");
 const zap = @import("zap");
 const WebSockets = zap.WebSockets;
-const RenderContext = @import("./RenderContext.zig");
-const Derive = @import("./Derive.zig");
-const Reporter = @import("./Reporter.zig");
 const Preprocessor = @import("./Preprocessor.zig");
 
 file: Syntax.XFlowFile,
@@ -26,33 +22,28 @@ pub const Context = struct {
     used: bool = false,
     subscribeArgs: WebSocketHandler.SubscribeArgs = undefined,
     settings: WebSocketHandler.WebSocketSettings = undefined,
-    render_context: RenderContext,
 };
 
 const ContextManager = struct {
     allocator: std.mem.Allocator,
     lock: std.Thread.Mutex = .{},
     contexts: []Context,
-    renderer: Renderer,
-    derive: *Derive,
+    // renderer: Renderer,
 
     const ContextManger = @This();
 
-    pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, preprocessor: *Preprocessor) !ContextManager {
+    pub fn init(allocator: std.mem.Allocator) !ContextManager {
         const contexts = try allocator.alloc(Context, max_connections);
-        const derive = try allocator.create(Derive);
-        derive.* = try Derive.init(allocator, preprocessor);
 
-        for (contexts) |*context| {
-            context.* = .{
-                .render_context = try RenderContext.init(allocator, derive, preprocessor),
-            };
-        }
+        // for (contexts) |*context| {
+        //     context.* = .{
+        //         .render_context = try RenderContext.init(allocator, derive, preprocessor),
+        //     };
+        // }
         return .{
-            .derive = derive,
             .allocator = allocator,
             .contexts = contexts,
-            .renderer = try Renderer.init(allocator, xflow_file),
+            // .renderer = try Renderer.init(allocator, xflow_file),
         };
     }
 
@@ -102,10 +93,10 @@ fn onOpenWebSocket(context: ?*Context, handle: WebSockets.WsHandle) void {
             std.log.warn("Failed to use render context: {}", .{err});
             return;
         };
-        const render_result = GlobalContextManager.renderer.render("Home", inner_context) catch |err| {
-            std.log.warn("Render Error: {}", .{err});
-            return;
-        };
+        // const render_result = GlobalContextManager.renderer.render("Home", inner_context) catch |err| {
+        //     std.log.warn("Render Error: {}", .{err});
+        //     return;
+        // };
         WebSocketHandler.write(handle, render_result, false) catch {};
     } else {
         std.log.warn("Empty context onOpenWebSocket", .{});
