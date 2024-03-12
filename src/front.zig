@@ -31,7 +31,7 @@ pub fn str_len(input: anytype) usize {
     return input.len - 1;
 }
 
-extern "for_zig" fn createElement(parent_id: u32, id: u32, name_ptr: usize, name_len: usize) void;
+extern "for_zig" fn createElement(parent_id: u32, id: u32, name_ptr: usize, name_len: usize, after: bool) void;
 extern "for_zig" fn setAttribute(parent_id: u32, name_ptr: usize, name_len: usize, value_ptr: usize, value_len: usize) void;
 extern "for_zig" fn appendFreeText(parent_id: u32, value_ptr: usize, value_len: usize) void;
 extern "for_zig" fn addSaveHandler(parent_id: u32, render_context_save_index: u32) void;
@@ -42,7 +42,7 @@ export fn render() void {
     const render_payload = payload.deserialize(Renderer.RenderPayload, &render_buffer);
 
     for (render_payload.diffs.buffer) |diff| {
-        createElement(diff.parent_id, diff.id, @intFromPtr(&diff.element_name), str_len(diff.element_name));
+        createElement(diff.parent_id, diff.id, @intFromPtr(&diff.element_name), str_len(diff.element_name), diff.after);
     }
 
     for (render_payload.attributes.buffer) |attribute| {

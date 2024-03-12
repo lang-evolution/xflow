@@ -221,7 +221,7 @@ fn renderElement(self: *Renderer, element_name: []const u8, render_context: *Ren
             .super_id = render_context.super_id,
         });
 
-        try self.renderForLoop(render_context, inner_for_attribute.ptr, element_name, parent_id, children, true, id_instance_state);
+        try self.renderForLoop(render_context, inner_for_attribute.ptr, element_name, parent_id, children, false, id_instance_state);
     } else {
         try self.pushElement(parent_id, element_name, false, render_context);
 

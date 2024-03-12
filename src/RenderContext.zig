@@ -73,6 +73,16 @@ pub const IdInstanceState = struct {
         };
     }
 
+    pub fn reloadSingleSave(render_context: *RenderContext) !void {
+        for (render_context.id_instances.slicedBuffer()) |*id_instance| {
+            for (render_context.preprocessor.single_save_id_instances.items) |instance_name| {
+                if (std.mem.eql(u8, id_instance.name, instance_name)) {
+                    id_instance.hash_state = std.crypto.random.int(u32);
+                }
+            }
+        }
+    }
+
     pub fn updateState(self: IdInstanceState, additional_hash_state: anytype) !IdInstanceState {
         var hasher = std.hash.Wyhash.init(self.hash_state);
         std.hash.autoHashStrat(&hasher, additional_hash_state, .Deep);
@@ -181,7 +191,6 @@ pub fn updateAffectedForLoops(self: *RenderContext, renderer: *Renderer, action:
         for (self.rendered_for_exprs.slicedBuffer()) |rendered| {
             if (for_loop == rendered.for_expr) {
                 try Eval.loadQueryToVarContexts(self, rendered.var_context, for_loop, rendered.id_instance_state);
-                self.current_element = rendered.current_element;
 
                 var inner_parent_id = rendered.super_id;
                 var after = true;
@@ -209,6 +218,7 @@ pub fn updateFactsFromPayload(self: *RenderContext, payload: []const u8, rendere
                 std.log.warn("Save index out of range: actual = {}, max = {}\n", .{ deserialized.action_index, self.saves.used });
             } else {
                 const save = self.saves.buffer[deserialized.action_index];
+                try IdInstanceState.reloadSingleSave(self);
 
                 try Eval.addFactsFromSaves(self, save.var_context, input, save.expr, save.id_instance_state);
                 try self.updateAffectedForLoops(renderer, .{ .save_expr = save.expr });
