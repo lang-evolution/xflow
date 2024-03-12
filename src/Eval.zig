@@ -23,7 +23,7 @@ pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_e
             // if (id_instance_state.getStateAndUpdateUsed(id_instance.term_value.?, render_context)) |existing_state| {
             //     return .{ .builtin = .{ .id = existing_state } };
             // } else {
-                return .{ .builtin = .{ .id = try id_instance_state.getExistingOrAdd(render_context, id_instance.term_value.?) } };
+            return .{ .builtin = .{ .id = try id_instance_state.getExistingOrAdd(render_context, id_instance.term_value.?) } };
             // }
         },
         .quote => |quote| {
@@ -33,12 +33,11 @@ pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_e
             const prop_items = non_quote_value.property.sep_items;
             for (render_context.variables.slicedBuffer()) |variable| {
                 if (variable.context == var_context) {
-                    
                     switch (variable.kind) {
                         .builtin => |builtin_variable| {
 
                             // Disable gen_id() function for now
-                            
+
                             const is_function = false;
 
                             // if (optToOpt(non_quote_value.call_w_braces)) |call_w_braces| {
@@ -85,7 +84,7 @@ pub fn evaluateValue(render_context: *RenderContext, var_context: usize, value_e
             if (prop_items.len == 2) {
                 second_prop = prop_items[1].term_value.?;
             }
-            std.debug.print("var not found - {s} - {s} - context = {}\n", .{prop_items[0].term_value.?, second_prop, var_context});
+            std.debug.print("var not found - {s} - {s} - context = {}\n", .{ prop_items[0].term_value.?, second_prop, var_context });
             return error.VariableNotFound;
         },
     }
@@ -150,6 +149,9 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, old_var_context: u
     }
 
     const derivations = try render_context.derive.deriveWithExistingBindings(hashed_rule.?, bindings.*);
+    const diffs = try render_context.derive.calcDiffs(derivations, render_context.prev_unique_derivations.slicedBuffer());
+    _ = pretty.print(std.heap.page_allocator, diffs, .{}) catch unreachable;
+    render_context.prev_unique_derivations.copyFromOther(render_context.derive.unique_derivations);
     // const derivations = try render_context.derive.derive();
 
     render_context.query_render_contexts.reset();
@@ -160,43 +162,49 @@ pub fn loadQueryToVarContexts(render_context: *RenderContext, old_var_context: u
         const var_context = render_context.variable_contexts_used;
         var found_derivation = false;
 
-        for (derivations) |derivation| {
-            if (derivation.group == derivation_group) {
-                try render_context.variables.append(.{
-                    .context = var_context,
-                    .name = for_expr_ptr.loop_var.term_value.?,
-                    .property = derivation.field,
-                    .kind = .{ .builtin = derivation.value },
-                });
+        for (diffs) |derivation_diff| {
+            switch (derivation_diff) {
+                .remove => |_| {
+                },
+                .add => |derivation| {
+                    if (derivation.group == derivation_group) {
+                        try render_context.variables.append(.{
+                            .context = var_context,
+                            .name = for_expr_ptr.loop_var.term_value.?,
+                            .property = derivation.field,
+                            .kind = .{ .builtin = derivation.value },
+                        });
 
-                if (!found_derivation) {
+                        if (!found_derivation) {
 
-                    // Copy variables from old context to new context
-                    for (render_context.variables.slicedBuffer()) |variable| {
-                        if (variable.context == old_var_context) {
+                            // Copy variables from old context to new context
+                            for (render_context.variables.slicedBuffer()) |variable| {
+                                if (variable.context == old_var_context) {
+                                    try render_context.variables.append(.{
+                                        .context = var_context,
+                                        .name = variable.name,
+                                        .property = variable.property,
+                                        .kind = variable.kind,
+                                    });
+                                }
+                            }
+
                             try render_context.variables.append(.{
                                 .context = var_context,
-                                .name = variable.name,
-                                .property = variable.property,
-                                .kind = variable.kind,
+                                .name = for_expr_ptr.loop_var.term_value.?,
+                                .kind = .{
+                                    .item = .{
+                                        .rule_name = rule_name,
+                                        .rule_bindings = @alignCast(item_bindings),
+                                    },
+                                },
                             });
+
+                            found_derivation = true;
+                            render_context.variable_contexts_used += 1;
                         }
                     }
-
-                    try render_context.variables.append(.{
-                        .context = var_context,
-                        .name = for_expr_ptr.loop_var.term_value.?,
-                        .kind = .{
-                            .item = .{
-                                .rule_name = rule_name,
-                                .rule_bindings = @alignCast(item_bindings),
-                            },
-                        },
-                    });
-
-                    found_derivation = true;
-                    render_context.variable_contexts_used += 1;
-                }
+                },
             }
         }
 

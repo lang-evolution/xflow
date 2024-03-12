@@ -36,6 +36,13 @@ pub fn DoubleSlice(comptime T: type, inner_max_used: usize) type {
             };
         }
 
+        pub fn copyFromOther(self: *@This(), other: @This()) void {
+            self.used = other.used;
+            for (self.slicedBuffer(), other.slicedBuffer()) |*this, inner_other| {
+                this.* = inner_other;
+            }
+        }
+
         pub fn slicedRange(self: *@This(), range: Range) []align(1) T {
             return self.buffer[range.start..range.end];
         }
@@ -66,7 +73,7 @@ pub fn DoubleSlice(comptime T: type, inner_max_used: usize) type {
             };
         }
 
-        pub fn slicedBuffer(self: *@This()) []align(1) T {
+        pub fn slicedBuffer(self: @This()) []align(1) T {
             return self.buffer[0..self.used];
         }
 

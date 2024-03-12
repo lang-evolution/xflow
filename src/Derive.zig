@@ -25,14 +25,16 @@ const Derive = @This();
 const Facts = DoubleSlice(Fact, 1000 * 16);
 const Derivations = DoubleSlice(Derivation, 1024 * 64);
 const Bindings = DoubleSlice([]Binding, 1024);
-const UniqueDerivations = DoubleSlice(u64, Facts.max_used);
+pub const UniqueDerivations = DoubleSlice(u64, Facts.max_used);
 const GroupHashes = DoubleSlice(GroupHash, Facts.max_used);
+const DerivationDiffs = DoubleSlice(DerivationDiff, 1024);
 
 facts: Facts,
 derivations: Derivations,
 bindings: Bindings,
 unique_derivations: UniqueDerivations,
 group_hashes: GroupHashes,
+derivation_diffs: DerivationDiffs,
 preprocessor: *Preprocessor,
 fact_groups_used: u32 = 0,
 derivation_groups_used: u32 = 0,
@@ -55,6 +57,7 @@ pub const Derivation = struct {
     field: []const u8,
     value: BuiltinValue,
     group: u32,
+    hash: u64,
 };
 
 pub const Fact = struct {
@@ -76,12 +79,48 @@ pub const DerivationHashes = struct {
     value: BuiltinValue,
 };
 
-pub const DeriveFailure = union(enum) {
-    invalid_type: struct {
-        expected_type: []const u8,
-        actual_type: []const u8,
-    },
+pub const DerivationDiff = union(enum) {
+    add: Derivation,
+    remove: u64,
 };
+
+pub fn calcDiffs(self: *Derive, derivations: []align(1) Derivation, prev_unique_derivations: []align(1) u64) ![]align(1) DerivationDiff {
+    self.derivation_diffs.reset();
+    for (self.unique_derivations.slicedBuffer()) |unique_derivation| {
+        var added = true;
+        for (prev_unique_derivations) |prev_unique_derivation| {
+            if (unique_derivation == prev_unique_derivation) {
+                added = false;
+            }
+        }
+
+        if (added) {
+            for (derivations) |derivation| {
+                if (derivation.hash == unique_derivation) {
+                    try self.derivation_diffs.append(.{
+                        .add = derivation,
+                    });
+                }
+            }
+        }
+    }
+
+    for (prev_unique_derivations) |prev_unique_derivation| {
+        var removed = true;
+        for (self.unique_derivations.slicedBuffer()) |unique_derivation| {
+            if (prev_unique_derivation == unique_derivation) {
+                removed = false;
+            }
+        }
+        if (removed) {
+            try self.derivation_diffs.append(.{
+                .remove = prev_unique_derivation,
+            });
+        }
+    }
+
+    return self.derivation_diffs.slicedBuffer();
+}
 
 pub fn addFacts(self: *Derive, body_clause_hash: Hash, field_and_values: []const FieldAndValue) !void {
     const group_index = self.fact_groups_used;
@@ -193,6 +232,7 @@ fn match(self: *Derive, outer_bindings: []Binding, hashed_rule: Preprocessor.Has
                 .field = head_attribute,
                 .value = binding.value,
                 .group = self.derivation_groups_used,
+                .hash = derivation_hash,
             });
         }
     }
@@ -268,6 +308,7 @@ pub fn init(allocator: std.mem.Allocator, preprocessor: *Preprocessor) !Derive {
     const bindings = try Bindings.alloc(allocator);
     const unique_derivations = try UniqueDerivations.alloc(allocator);
     const group_hashes = try GroupHashes.alloc(allocator);
+    const derivation_diffs = try DerivationDiffs.alloc(allocator);
 
     const hashed_rules = preprocessor.hashed_rules;
     var max_head_attributes: usize = 0;
@@ -287,6 +328,7 @@ pub fn init(allocator: std.mem.Allocator, preprocessor: *Preprocessor) !Derive {
         .derivations = derivations,
         .unique_derivations = unique_derivations,
         .group_hashes = group_hashes,
+        .derivation_diffs = derivation_diffs,
         .bindings = bindings,
         .preprocessor = preprocessor,
     };

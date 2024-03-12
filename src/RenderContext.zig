@@ -35,6 +35,7 @@ variable_contexts_used: usize = 0,
 id_instance_seed: u32 = 0,
 rendered_for_exprs: RenderedForExprs,
 super_id: u32 = 0,
+prev_unique_derivations: Derive.UniqueDerivations,
 
 pub const RenderedForExpr = struct {
     parent_id: u32,
@@ -263,6 +264,7 @@ pub fn init(allocator: std.mem.Allocator, derive: *Derive, preprocessor: *Prepro
         .id_instances = try IdInstances.alloc(allocator),
         .unique_for_loops = try UniqueForLoops.alloc(allocator),
         .rendered_for_exprs = try RenderedForExprs.alloc(allocator),
+        .prev_unique_derivations = try Derive.UniqueDerivations.alloc(allocator),
         .preprocessor = preprocessor,
     };
 }
