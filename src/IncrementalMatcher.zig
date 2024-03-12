@@ -11,13 +11,30 @@ const IncrementalMatcher = @This();
 for_loops: []const ForLoop,
 
 pub const Fact = struct {
-    field: u8,
-    value: BuiltinValue,
+    body_clause: []const u8,
+    fields: []const BuiltinValue,
 };
 
-pub fn match(self: *IncrementalMatcher, new_facts: []const Fact) void {
+pub const ForLoopDiffs = struct {
+    for_loop: u64,
+    diffs: []const Diff,
+};
+
+pub const Diff = struct {
+    hash: u64,
+    operation: DiffOperation,
+};
+
+pub const DiffOperation = union(enum) {
+    add: []const BuiltinValue,
+    update: []const ?BuiltinValue,
+    remove: void,
+};
+
+pub fn match(self: *IncrementalMatcher, new_facts: []const Fact) []const ForLoopDiffs {
     _ = self;
     _ = new_facts;
+    return &.{};
 }
 
 pub fn init(allocator: std.mem.Allocator, for_loops: []const ForLoop) !IncrementalMatcher {
@@ -44,6 +61,11 @@ test {
                 // Body
                 .{ .primary = false, .ty = .string, .static_value = null, .ref = null },
             },
+            .body_clauses = &.{
+                .{ .name = "PostId", .fields = &.{ 0, 1 } },
+                .{ .name = "PostName", .fields = &.{ 0, 2 } },
+                .{ .name = "PostBody", .fields = &.{ 0, 3 } },
+            },
         },
         .{
             .for_loop = 2000,
@@ -60,11 +82,21 @@ test {
                 // Deleted
                 .{ .primary = false, .ty = .string, .static_value = .{ .string = copyIntoBuiltinString("false") }, .ref = null },
             },
+            .body_clauses = &.{
+                .{ .name = "CommentId", .fields = &.{ 0, 1, 2 } },
+                .{ .name = "CommentBody", .fields = &.{ 0, 1, 3 } },
+                .{ .name = "CommentDeleted", .fields = &.{ 0, 1, 4 } },
+            },
         },
     };
 
-    const new_facts: []const Fact = &.{};
+    const new_facts: []const Fact = &.{
+        .{
+            .body_clause = "",
+            .fields = &.{},
+        },
+    };
 
     var incremental_matcher = try init(allocator, for_loops);
-    incremental_matcher.match(new_facts);
+    _ = incremental_matcher.match(new_facts);
 }

@@ -47,9 +47,15 @@ pub const ForLoopField = struct {
     ref: ?ForLoopReference,
 };
 
+pub const ForLoopBodyClause = struct {
+    name: []const u8,
+    fields: []const u8,
+};
+
 pub const ForLoop = struct {
     for_loop: u64,
     fields: []const ForLoopField,
+    body_clauses: []const ForLoopBodyClause,
 };
 
 // Instead of always comparing strings we enhance performance
