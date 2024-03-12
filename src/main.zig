@@ -31,8 +31,8 @@ pub fn main() !void {
     };
     _ = preprocessor;
     
-    // Server.serve(alloc, xflow_file, preprocessor) catch |err| {
-    //     std.log.warn("Server error: {}", .{err});
-    //     std.os.exit(1);
-    // };
+    Server.serve(alloc) catch |err| {
+        std.log.warn("Server error: {}", .{err});
+        std.os.exit(1);
+    };
 }

@@ -9,7 +9,6 @@ const Parser = @import("./Parser.zig");
 const Token = @import("./Token.zig");
 const Location = @import("./Location.zig");
 const template = @import("./Syntax/template.zig");
-const Renderer = @import("./Renderer.zig");
 const V = Token.Variant;
 const Terminal = Parser.Terminal;
 const Optional = Parser.Optional;
@@ -795,24 +794,24 @@ fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute
                                     .rule_head = item_type.item.name,
                                 });
                             },
-                            .delete_attr => |delete_attribute| {
-                                for (delete_attribute.bind_expr.ptr.*.sep_items) |struct_or_from| {
-                                    switch (struct_or_from) {
-                                        .str => |str| {
-                                            const rule_name = try self.validateSaveOrDeleteStruct(str, new_variables.items);
-                                            var rule_heads = std.ArrayList([]const u8).init(self.allocator);
-                                            try rule_heads.append(rule_name);
-                                            try self.action_scans.append(.{
-                                                .action = .{ .delete_expr = delete_attribute.bind_expr.ptr },
-                                                .rule_heads = rule_heads,
-                                            });
-                                        },
-                                        .from => |from| {
-                                            try self.validateDeleteForm(from, new_variables.items);
-                                        },
-                                    }
-                                }
-                            },
+                            // .delete_attr => |delete_attribute| {
+                            //     for (delete_attribute.bind_expr.ptr.*.sep_items) |struct_or_from| {
+                            //         switch (struct_or_from) {
+                            //             .str => |str| {
+                            //                 const rule_name = try self.validateSaveOrDeleteStruct(str, new_variables.items);
+                            //                 var rule_heads = std.ArrayList([]const u8).init(self.allocator);
+                            //                 try rule_heads.append(rule_name);
+                            //                 try self.action_scans.append(.{
+                            //                     .action = .{ .delete_expr = delete_attribute.bind_expr.ptr },
+                            //                     .rule_heads = rule_heads,
+                            //                 });
+                            //             },
+                            //             .from => |from| {
+                            //                 try self.validateDeleteForm(from, new_variables.items);
+                            //             },
+                            //         }
+                            //     }
+                            // },
                             .save_attr => |save_attr| {
                                 self.inside_save = save_attr.bind_expr.ptr;
                                 try self.validateSaveExpr(save_attr.bind_expr, new_variables.items);

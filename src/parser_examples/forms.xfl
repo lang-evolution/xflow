@@ -55,6 +55,9 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
         </form>
 
         <div .for=[comment_form in CommentForm{ }]>
+            <b .for=[post_form in PostForm{ }]>
+                <div>"Post Form Id: " [post_form.id]</div>
+            </b>
             <div>"Something Instance Id: " [&something]</div>
             <div class="text-2xl text-amber-300">"Comment Form Id: " [comment_form.id]</div>
             <form .save=[comment_form as Comment]>

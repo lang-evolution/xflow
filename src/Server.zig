@@ -89,15 +89,18 @@ const ContextManager = struct {
 
 fn onOpenWebSocket(context: ?*Context, handle: WebSockets.WsHandle) void {
     if (context) |inner_context| {
-        inner_context.render_context.onUsed() catch |err| {
-            std.log.warn("Failed to use render context: {}", .{err});
-            return;
-        };
+        _ = inner_context;
+        // inner_context.render_context.onUsed() catch |err| {
+        //     std.log.warn("Failed to use render context: {}", .{err});
+        //     return;
+        // };
+
+        _ = handle;
         // const render_result = GlobalContextManager.renderer.render("Home", inner_context) catch |err| {
         //     std.log.warn("Render Error: {}", .{err});
         //     return;
         // };
-        WebSocketHandler.write(handle, render_result, false) catch {};
+        // WebSocketHandler.write(handle, render_result, false) catch {};
     } else {
         std.log.warn("Empty context onOpenWebSocket", .{});
     }
@@ -112,11 +115,14 @@ fn onWebSocketMessage(context: ?*Context, handle: WebSockets.WsHandle, message: 
     _ = is_text;
 
     if (context) |inner_context| {
-        const render_result = GlobalContextManager.renderer.updateChangedForLoops(inner_context, message) catch |err| {
-            std.log.warn("Render Error: {}", .{err});
-            return;
-        };
-        WebSocketHandler.write(handle, render_result, false) catch {};
+        _ = inner_context;
+        _ = handle;
+        _ = message;
+        // const render_result = GlobalContextManager.renderer.updateChangedForLoops(inner_context, message) catch |err| {
+        //     std.log.warn("Render Error: {}", .{err});
+        //     return;
+        // };
+        // WebSocketHandler.write(handle, render_result, false) catch {};
     }
 }
 
@@ -142,8 +148,8 @@ fn handleRequest(request: zap.Request) void {
     request.sendFile("./zig-out/bin/xflow-front.wasm") catch return;
 }
 
-pub fn serve(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, preprocessor: *Preprocessor) !void {
-    GlobalContextManager = try ContextManager.init(allocator, xflow_file, preprocessor);
+pub fn serve(allocator: std.mem.Allocator) !void {
+    GlobalContextManager = try ContextManager.init(allocator);
 
     var listener = zap.HttpListener.init(.{
         .port = port,
