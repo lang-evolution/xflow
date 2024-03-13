@@ -35,19 +35,20 @@ reporter: ?*Reporter,
 rules: std.ArrayList(rule.Rule),
 templates: std.ArrayList(template.Template),
 
-pub const ForLoopReference = union(enum) {
+pub const ForLoopBinding = union(enum) {
+    static_value: ?BuiltinValue,
     for_loop: struct {
         id: u64,
         field: u8,
     },
     session: u64,
+    none: void,
 };
 
 pub const ForLoopField = struct {
     primary: bool,
     ty: BuiltinValueType,
-    static_value: ?BuiltinValue,
-    ref: ?ForLoopReference,
+    binding: ForLoopBinding,
 };
 
 pub const ForLoopBodyClause = struct {

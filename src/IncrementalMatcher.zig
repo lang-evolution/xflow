@@ -35,7 +35,7 @@ pub fn match(self: *IncrementalMatcher, prev_facts: []const Fact, new_facts: []c
     _ = self;
     _ = new_facts;
     _ = prev_facts;
-    
+
     return &.{};
 }
 
@@ -55,13 +55,13 @@ test {
             // PostForm
             .fields = &.{
                 // Session
-                .{ .primary = true, .ty = .session, .static_value = null, .ref = .{ .session = 333 } },
+                .{ .primary = true, .ty = .session, .binding = .{ .session = 333 } },
                 // Id
-                .{ .primary = true, .ty = .id, .static_value = null, .ref = null },
+                .{ .primary = true, .ty = .id, .binding = .none },
                 // Name
-                .{ .primary = false, .ty = .string, .static_value = null, .ref = null },
+                .{ .primary = false, .ty = .string, .binding = .none },
                 // Body
-                .{ .primary = false, .ty = .string, .static_value = null, .ref = null },
+                .{ .primary = false, .ty = .string, .binding = .none },
             },
             .body_clauses = &.{
                 .{ .name = "PostId", .fields = &.{ 0, 1 } },
@@ -74,15 +74,15 @@ test {
             // CommentForm
             .fields = &.{
                 // Session
-                .{ .primary = true, .ty = .session, .static_value = null, .ref = null },
+                .{ .primary = true, .ty = .session, .binding = .none },
                 // Post Id
-                .{ .primary = true, .ty = .id, .static_value = null, .ref = .{ .for_loop = .{ .id =  1000, .field = 1 } } },
+                .{ .primary = true, .ty = .id, .binding = .{ .for_loop = .{ .id = 1000, .field = 1 } } },
                 // Id
-                .{ .primary = true, .ty = .id, .static_value = null, .ref = null },
+                .{ .primary = true, .ty = .id, .binding = .none },
                 // Body
-                .{ .primary = false, .ty = .string, .static_value = null, .ref = null },
+                .{ .primary = false, .ty = .string, .binding = .none },
                 // Deleted
-                .{ .primary = false, .ty = .string, .static_value = .{ .string = copyIntoBuiltinString("false") }, .ref = null },
+                .{ .primary = false, .ty = .string, .binding = .{ .static_value = .{ .string = copyIntoBuiltinString("false") } } },
             },
             .body_clauses = &.{
                 .{ .name = "CommentId", .fields = &.{ 0, 1, 2 } },
