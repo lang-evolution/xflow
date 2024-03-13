@@ -318,6 +318,10 @@ fn scanToken(self: *Scanner) void {
                 self.appendToken(V.KEYWORD_AND);
             } else if (self.matchKeyword("from", false)) {
                 self.appendToken(V.KEYWORD_FROM);
+            } else if (self.matchKeyword("true", false)) {
+                self.appendToken(V.KEYWORD_TRUE);
+            } else if (self.matchKeyword("false", false)) {
+                self.appendToken(V.KEYWORD_FALSE);
             } else if (validIntChar(c)) {
                 self.integer();
             } else if (validIdentifierFirstChar(c)) {

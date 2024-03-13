@@ -38,6 +38,9 @@ pub const Variant = enum {
     KEYWORD_AND,
     KEYWORD_FROM,
 
+    KEYWORD_TRUE,
+    KEYWORD_FALSE,
+
     INTEGER,
 };
 
@@ -77,6 +80,9 @@ pub fn stringify(variant: Variant) []const u8 {
         .KEYWORD_IN => "keyword in",
         .KEYWORD_AND => "keyword and",
         .KEYWORD_FROM => "keyword from",
+        
+        .KEYWORD_TRUE => "keyword true",
+        .KEYWORD_FALSE => "keyword false",
 
         .INTEGER => "int",
     };
