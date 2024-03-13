@@ -192,7 +192,7 @@ test {
                 // Body
                 .{ .primary = false, .ty = .string, .binding = .none },
                 // Deleted
-                .{ .primary = false, .ty = .string, .binding = .{ .static_value = .{ .string = copyIntoBuiltinString("false") } } },
+                .{ .primary = false, .ty = .boolean, .binding = .{ .static_value = .{ .boolean = false } } },
             },
             .field_usages = &.{
                 .{ .field = 0 },
