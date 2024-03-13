@@ -345,6 +345,8 @@ fn validateType(self: *Preprocessor, ty: expr.Property) !Type {
             return .{ .builtin = .id };
         } else if (std.mem.eql(u8, term_value, "HTML")) {
             return .{ .builtin = .html };
+        } else if (std.mem.eql(u8, term_value, "Int")) {
+            return .{ .builtin = .int };
         } else {
             if (self.reporter) |reporter| {
                 try reporter.preprocessorInvalidType(ty.sep_items[0].location);
@@ -553,6 +555,7 @@ pub fn typeToString(allocator: std.mem.Allocator, ty: Type) ![]const u8 {
                 .id => "Id",
                 .session => "Session",
                 .string => "String",
+                .int => "Int",
             };
         },
         .item => |item| {
@@ -747,8 +750,12 @@ fn validateSaveExpr(self: *Preprocessor, save_expr: expr.SaveExpr, variables: []
     var updated_variables = std.ArrayList(Variable).init(self.allocator);
     try updated_variables.appendSlice(variables);
     try updated_variables.append(.{
-        .name = .{ .term_value = "save_input" },
+        .name = .{ .term_value = "save_string" },
         .ty = .{ .builtin = .string },
+    });
+    try updated_variables.append(.{
+        .name = .{ .term_value = "save_int" },
+        .ty = .{ .builtin = .int },
     });
 
     var rule_heads = std.ArrayList([]const u8).init(self.allocator);
@@ -1063,14 +1070,14 @@ fn validateTemplates(self: *Preprocessor) !void {
 }
 
 fn isValidClauseType(value: []const u8) bool {
-    return std.mem.eql(u8, value, "String") or std.mem.eql(u8, value, "Session") or std.mem.eql(u8, value, "Id");
+    return std.mem.eql(u8, value, "String") or std.mem.eql(u8, value, "Session") or std.mem.eql(u8, value, "Id") or std.mem.eql(u8, value, "Int");
 }
 
 fn validateClauseType(self: *Preprocessor, ty: Terminal(V.IDENTIFIER)) !void {
     const value = ty.term_value.?;
     if (!isValidClauseType(value)) {
         if (self.reporter) |reporter| {
-            try reporter.preprocessorInvalidClauseType(ty, "'Id' or 'Session' or 'String'");
+            try reporter.preprocessorInvalidClauseType(ty, "'Id', 'Session', 'Int' or 'String'");
             return error.PreprocessorInvalidClauseType;
         }
     }

@@ -1,7 +1,7 @@
-PostForm(session, id, name, body) :-
+PostForm(session, id, name, page) :-
     PostId(@session: Session, @id: Id),
     PostName(@session: Session, name: String),
-    PostBody(@session: Session, body: String). 
+    PostCommentPage(@session: Session, page: Int). 
 
 AllPosts(id, name, body) :- Post(@id: Id, name: String, body: String).
 
@@ -38,8 +38,8 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
     <form class="p-8" .save=[PostForm{ session } as Post]>
         // <input type="hidden" .save=[PostId(session,  &post_id)] />
         <input class="p-4 border border-zinc-400 mr-2" placeholder="Id" .save=[PostId(session, &post_id)] />
-        <input class="p-4 border border-zinc-400 mr-2" placeholder="Name" .save=[PostName(session, save_input)] />
-        <input class="p-4 border border-zinc-400" placeholder="Body" .save=[PostBody(session, save_input)] />
+        <input class="p-4 border border-zinc-400 mr-2" placeholder="Name" .save=[PostName(session, save_string)] />
+        <input class="p-4 border border-zinc-400" placeholder="Comment Page" .save=[PostCommentPage(session, save_int)] />
 
         <div class="text-2xl">"Post Id: " [&post_id]</div>
         <div class="text-2xl" asdf=[session]>"Session: " [session]</div>
@@ -61,7 +61,7 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
             <div>"Something Instance Id: " [&something]</div>
             <div class="text-2xl text-amber-300">"Comment Form Id: " [comment_form.id]</div>
             <form .save=[comment_form as Comment]>
-                <input class="p-4 border border-zinc-400" placeholder="Body" .save=[CommentBody(session, comment_form.post_id, save_input)] />
+                <input class="p-4 border border-zinc-400" placeholder="Body" .save=[CommentBody(session, comment_form.post_id, save_string)] />
             </form>
             <form .save=[CommentDeleted(session, comment_form.post_id, "true")]>
                 <button type="submit" class="p-4 bg-amber-300 mt-2" type="submit">"Delete Comment"</button>
