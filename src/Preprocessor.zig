@@ -35,9 +35,12 @@ reporter: ?*Reporter,
 rules: std.ArrayList(rule.Rule),
 templates: std.ArrayList(template.Template),
 
-pub const ForLoopReference = struct {
-    for_loop: u64,
-    field: u8,
+pub const ForLoopReference = union(enum) {
+    for_loop: struct {
+        id: u64,
+        field: u8,
+    },
+    session: u64,
 };
 
 pub const ForLoopField = struct {

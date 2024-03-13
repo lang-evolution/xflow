@@ -55,7 +55,7 @@ test {
             // PostForm
             .fields = &.{
                 // Session
-                .{ .primary = true, .ty = .session, .static_value = null, .ref = null },
+                .{ .primary = true, .ty = .session, .static_value = null, .ref = .{ .session = 333 } },
                 // Id
                 .{ .primary = true, .ty = .id, .static_value = null, .ref = null },
                 // Name
@@ -76,7 +76,7 @@ test {
                 // Session
                 .{ .primary = true, .ty = .session, .static_value = null, .ref = null },
                 // Post Id
-                .{ .primary = true, .ty = .id, .static_value = null, .ref = .{ .for_loop = 1000, .field = 1 } },
+                .{ .primary = true, .ty = .id, .static_value = null, .ref = .{ .for_loop = .{ .id =  1000, .field = 1 } } },
                 // Id
                 .{ .primary = true, .ty = .id, .static_value = null, .ref = null },
                 // Body
