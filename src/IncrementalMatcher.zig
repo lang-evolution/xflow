@@ -49,12 +49,17 @@ pub const DiffOperation = union(enum) {
 };
 
 pub fn match(self: *IncrementalMatcher) !void {
+    self.new_indexed_facts.reset();
 
     // calculate new indexed facts
 
-    // 
-    
-    _ = self;
+    for (self.for_loops) |for_loop| {
+        for (for_loop.body_clauses) |body_clause| {
+            for (self.new_facts.slicedBuffer()) |new_fact| {
+                if (new_fact.body_clause == body_clause.hash) {}
+            }
+        }
+    }
 }
 
 pub fn init(allocator: std.mem.Allocator, for_loops: []const ForLoop) !IncrementalMatcher {
@@ -104,7 +109,7 @@ test {
             // PostForm
             .fields = &.{
                 // Session
-                .{ .primary = true, .ty = .session, .binding = .none },
+                .{ .primary = true, .ty = .session, .binding = .{ .session = 333 } },
                 // Id
                 .{ .primary = true, .ty = .id, .binding = .none },
                 // Name
@@ -114,11 +119,11 @@ test {
             },
             .body_clauses = &.{
                 // Post Id
-                .{ .name = 10, .fields = &.{ 0, 1 } },
+                .{ .hash = 10, .fields = &.{ 0, 1 } },
                 // Post Name
-                .{ .name = 20, .fields = &.{ 0, 2 } },
+                .{ .hash = 20, .fields = &.{ 0, 2 } },
                 // Post Body
-                .{ .name = 30, .fields = &.{ 0, 3 } },
+                .{ .hash = 30, .fields = &.{ 0, 3 } },
             },
         },
         .{
@@ -138,15 +143,40 @@ test {
             },
             .body_clauses = &.{
                 // Comment Id
-                .{ .name = 40, .fields = &.{ 0, 1, 2 } },
+                .{ .hash = 40, .fields = &.{ 0, 1, 2 } },
                 // Comment Body
-                .{ .name = 50, .fields = &.{ 0, 1, 3 } },
+                .{ .hash = 50, .fields = &.{ 0, 1, 3 } },
                 // Comment Deleted
-                .{ .name = 60, .fields = &.{ 0, 1, 4 } },
+                .{ .hash = 60, .fields = &.{ 0, 1, 4 } },
             },
         },
     };
 
     var incremental_matcher = try init(allocator, for_loops);
+
+    {
+        var fact = try incremental_matcher.new_facts.create();
+        fact.body_clause = 10;
+
+        try fact.fields.append(.{ .session = 333 });
+        try fact.fields.append(.{ .id = 0 });
+    }
+
+    {
+        var fact = try incremental_matcher.new_facts.create();
+        fact.body_clause = 20;
+
+        try fact.fields.append(.{ .session = 333 });
+        try fact.fields.append(.{ .string = copyIntoBuiltinString("post-name") });
+    }
+
+    {
+        var fact = try incremental_matcher.new_facts.create();
+        fact.body_clause = 30;
+
+        try fact.fields.append(.{ .session = 333 });
+        try fact.fields.append(.{ .string = copyIntoBuiltinString("post-body") });
+    }
+
     try incremental_matcher.match();
 }

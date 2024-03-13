@@ -5,7 +5,7 @@ const std = @import("std");
 /// at startup
 pub fn DoubleSlice(comptime T: type, inner_max_used: usize) type {
     return struct {
-        buffer: []align(1) T,
+        buffer: []T,
         used: u32 = 0,
 
         pub const max_used = inner_max_used;
@@ -17,15 +17,15 @@ pub fn DoubleSlice(comptime T: type, inner_max_used: usize) type {
         };
 
         pub const RangedSlice = struct {
-            slice: []align(1) T,
+            slice: []T,
             range: Range,
         };
 
         pub const empty_range: Range = .{ .start = 0, .end = 0 };
 
         pub const CreateCloneRange = struct {
-            new_item: *align(1) T,
-            new_slice: []align(1) T,
+            new_item: *T,
+            new_slice: []T,
             range: Range,
         };
 
@@ -43,7 +43,7 @@ pub fn DoubleSlice(comptime T: type, inner_max_used: usize) type {
             }
         }
 
-        pub fn slicedRange(self: *@This(), range: Range) []align(1) T {
+        pub fn slicedRange(self: *@This(), range: Range) []T {
             return self.buffer[range.start..range.end];
         }
 
@@ -73,7 +73,7 @@ pub fn DoubleSlice(comptime T: type, inner_max_used: usize) type {
         //     };
         // }
 
-        pub fn slicedBuffer(self: @This()) []align(1) T {
+        pub fn slicedBuffer(self: @This()) []T {
             return self.buffer[0..self.used];
         }
 
@@ -81,7 +81,7 @@ pub fn DoubleSlice(comptime T: type, inner_max_used: usize) type {
             self.used = 0;
         }
 
-        pub fn consumeMultiple(self: *@This(), count: u32) ![]align(1) T {
+        pub fn consumeMultiple(self: *@This(), count: u32) ![]T {
             return (try self.consumeRangedSlice(count)).slice;
         }
 
@@ -95,7 +95,7 @@ pub fn DoubleSlice(comptime T: type, inner_max_used: usize) type {
             }
         }
 
-        pub fn create(self: *@This()) !*align(1) T {
+        pub fn create(self: *@This()) !*T {
             if (self.used == max_used) {
                 std.debug.print("DoubleSlice of '{s}' is over its memory limit of {} items\n", .{ @typeName(T), max_used });
                 return error.DoubleSliceOutOfMemory;

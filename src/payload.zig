@@ -93,7 +93,7 @@ pub fn deserialize(comptime T: type, payload_buffer: []u8) T {
         const buffer = payload_buffer[byte_offset .. byte_offset + additional_offset];
         const deserialized_items = std.mem.bytesAsSlice(item_type, buffer);
 
-        @field(deserialized, field.name).buffer = deserialized_items;
+        @field(deserialized, field.name).buffer = @alignCast(deserialized_items);
         @field(deserialized, field.name).used = used;
 
         byte_offset += additional_offset;

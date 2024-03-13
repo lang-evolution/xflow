@@ -52,7 +52,7 @@ pub const ForLoopField = struct {
 };
 
 pub const ForLoopBodyClause = struct {
-    name: u64,
+    hash: u64,
     fields: []const u8,
 };
 
