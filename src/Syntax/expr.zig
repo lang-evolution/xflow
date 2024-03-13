@@ -53,10 +53,20 @@ pub const Query = struct {
     _1: Terminal(V.RIGHT_CURLY_BRACE),
 };
 
+pub const SortExpr =struct {
+    
+};
+
+pub const PageExpr =struct {
+    
+};
+
 pub const ForExprPtr = struct {
     loop_var: Terminal(V.IDENTIFIER),
     _0: Terminal(V.KEYWORD_IN),
     query_expr: Query,
+    sort: Optional(SortExpr),
+    page: Optional(PageExpr),
 };
 
 pub const ForExpr = struct {

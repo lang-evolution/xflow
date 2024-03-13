@@ -279,6 +279,7 @@ fn scanToken(self: *Scanner) void {
                 self.appendToken(V.DOT);
             }
         },
+        '-' => self.appendToken(V.MINUS),
         '(' => self.appendToken(V.LEFT_BRACE),
         ')' => self.appendToken(V.RIGHT_BRACE),
         '{' => self.appendToken(V.LEFT_CURLY_BRACE),
@@ -320,6 +321,10 @@ fn scanToken(self: *Scanner) void {
                 self.appendToken(V.KEYWORD_TRUE);
             } else if (self.matchKeyword("false", false)) {
                 self.appendToken(V.KEYWORD_FALSE);
+            } else if (self.matchKeyword("sort", false)) {
+                self.appendToken(V.KEYWORD_SORT);
+            } else if (self.matchKeyword("page", false)) {
+                self.appendToken(V.KEYWORD_PAGE);
             } else if (validIntChar(c)) {
                 self.integer();
             } else if (validIdentifierFirstChar(c)) {

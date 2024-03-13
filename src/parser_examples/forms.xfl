@@ -1,7 +1,7 @@
-PostForm(session, id, deleted, page) :-
+PostForm(session, id, deleted, comment_page) :-
     PostId(@session: Session, @id: Id),
     PostDeleted(@session: Session, deleted: Bool),
-    PostCommentPage(@session: Session, page: Int). 
+    PostCommentPage(@session: Session, comment_page: Int). 
 
 AllPosts(id, name, body) :- Post(@id: Id, name: String, body: String).
 

@@ -8,6 +8,7 @@ pub const Variant = enum {
     DOT,
     EOF, // End of file
     IDENTIFIER,
+    MINUS,
     LEFT_BRACE,
     RIGHT_BRACE,
     LEFT_CURLY_BRACE,
@@ -37,6 +38,8 @@ pub const Variant = enum {
     KEYWORD_IN,
     KEYWORD_AND,
     KEYWORD_FROM,
+    KEYWORD_SORT,
+    KEYWORD_PAGE,
 
     KEYWORD_TRUE,
     KEYWORD_FALSE,
@@ -53,6 +56,7 @@ pub fn stringify(variant: Variant) []const u8 {
         .DOT => ".",
         .EOF => "end of file",
         .IDENTIFIER => "identifier",
+        .MINUS => "-",
         .LEFT_BRACE => "(",
         .RIGHT_BRACE => ")",
         .LEFT_CURLY_BRACE => "{",
@@ -80,6 +84,8 @@ pub fn stringify(variant: Variant) []const u8 {
         .KEYWORD_IN => "keyword in",
         .KEYWORD_AND => "keyword and",
         .KEYWORD_FROM => "keyword from",
+        .KEYWORD_SORT => "keyword sort",
+        .KEYWORD_PAGE => "keyword page",
         
         .KEYWORD_TRUE => "keyword true",
         .KEYWORD_FALSE => "keyword false",
