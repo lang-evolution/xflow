@@ -5,22 +5,39 @@ const ForLoop = Preprocessor.ForLoop;
 const BuiltinValueType = Preprocessor.BuiltinValueType;
 const BuiltinValue = Preprocessor.BuiltinValue;
 const copyIntoBuiltinString = Preprocessor.copyIntoBuiltinString;
+const DoubleSlice = @import("./double_slice.zig").DoubleSlice;
 
 const IncrementalMatcher = @This();
 
+const Diffs = DoubleSlice(ForLoopDiffs, 1024);
+const DiffItems = DoubleSlice(DiffItem, 128);
+const Facts = DoubleSlice(Fact, 1024);
+const FactFields = DoubleSlice(BuiltinValue, 32);
+const IndexedFacts = DoubleSlice(IndexedFact, 1024);
+
 for_loops: []const ForLoop,
+diffs: Diffs,
+new_facts: Facts,
+indexed_facts: IndexedFacts,
+new_indexed_facts: IndexedFacts,
+
+pub const IndexedFact = struct {
+    primary_keys_hash: u64 = 0,
+    body_clause: u64 = 0,
+    fields: FactFields,
+};
 
 pub const Fact = struct {
-    body_clause: []const u8,
-    fields: []const BuiltinValue,
+    body_clause: u64 = 0,
+    fields: FactFields,
 };
 
 pub const ForLoopDiffs = struct {
-    for_loop: u64,
-    diffs: []const Diff,
+    for_loop: u64 = 0,
+    diff_items: DiffItems,
 };
 
-pub const Diff = struct {
+pub const DiffItem = struct {
     hash: u64,
     operation: DiffOperation,
 };
@@ -31,18 +48,50 @@ pub const DiffOperation = union(enum) {
     remove: void,
 };
 
-pub fn match(self: *IncrementalMatcher, prev_facts: []const Fact, new_facts: []const Fact) []const ForLoopDiffs {
-    _ = self;
-    _ = new_facts;
-    _ = prev_facts;
+pub fn match(self: *IncrementalMatcher) !void {
 
-    return &.{};
+    // calculate new indexed facts
+
+    // 
+    
+    _ = self;
 }
 
 pub fn init(allocator: std.mem.Allocator, for_loops: []const ForLoop) !IncrementalMatcher {
-    _ = allocator;
+    const diffs = try Diffs.alloc(allocator);
+    for (diffs.buffer) |*inner_diffs| {
+        inner_diffs.* = .{
+            .diff_items = try DiffItems.alloc(allocator),
+        };
+    }
+
+    const new_facts = try Facts.alloc(allocator);
+    for (new_facts.buffer) |*new_fact| {
+        new_fact.* = .{
+            .fields = try FactFields.alloc(allocator),
+        };
+    }
+
+    const indexed_facts = try IndexedFacts.alloc(allocator);
+    for (indexed_facts.buffer) |*indexed_fact| {
+        indexed_fact.* = .{
+            .fields = try FactFields.alloc(allocator),
+        };
+    }
+
+    const new_indexed_facts = try IndexedFacts.alloc(allocator);
+    for (new_indexed_facts.buffer) |*indexed_fact| {
+        indexed_fact.* = .{
+            .fields = try FactFields.alloc(allocator),
+        };
+    }
+
     return .{
         .for_loops = for_loops,
+        .diffs = diffs,
+        .new_facts = new_facts,
+        .indexed_facts = indexed_facts,
+        .new_indexed_facts = new_indexed_facts,
     };
 }
 
@@ -55,7 +104,7 @@ test {
             // PostForm
             .fields = &.{
                 // Session
-                .{ .primary = true, .ty = .session, .binding = .{ .session = 333 } },
+                .{ .primary = true, .ty = .session, .binding = .none },
                 // Id
                 .{ .primary = true, .ty = .id, .binding = .none },
                 // Name
@@ -64,9 +113,12 @@ test {
                 .{ .primary = false, .ty = .string, .binding = .none },
             },
             .body_clauses = &.{
-                .{ .name = "PostId", .fields = &.{ 0, 1 } },
-                .{ .name = "PostName", .fields = &.{ 0, 2 } },
-                .{ .name = "PostBody", .fields = &.{ 0, 3 } },
+                // Post Id
+                .{ .name = 10, .fields = &.{ 0, 1 } },
+                // Post Name
+                .{ .name = 20, .fields = &.{ 0, 2 } },
+                // Post Body
+                .{ .name = 30, .fields = &.{ 0, 3 } },
             },
         },
         .{
@@ -85,27 +137,16 @@ test {
                 .{ .primary = false, .ty = .string, .binding = .{ .static_value = .{ .string = copyIntoBuiltinString("false") } } },
             },
             .body_clauses = &.{
-                .{ .name = "CommentId", .fields = &.{ 0, 1, 2 } },
-                .{ .name = "CommentBody", .fields = &.{ 0, 1, 3 } },
-                .{ .name = "CommentDeleted", .fields = &.{ 0, 1, 4 } },
+                // Comment Id
+                .{ .name = 40, .fields = &.{ 0, 1, 2 } },
+                // Comment Body
+                .{ .name = 50, .fields = &.{ 0, 1, 3 } },
+                // Comment Deleted
+                .{ .name = 60, .fields = &.{ 0, 1, 4 } },
             },
         },
     };
 
-    const prev_facts: []const Fact = &.{
-        .{
-            .body_clause = "",
-            .fields = &.{},
-        },
-    };
-
-    const new_facts: []const Fact = &.{
-        .{
-            .body_clause = "",
-            .fields = &.{},
-        },
-    };
-
     var incremental_matcher = try init(allocator, for_loops);
-    _ = incremental_matcher.match(prev_facts, new_facts);
+    try incremental_matcher.match();
 }
