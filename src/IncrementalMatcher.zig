@@ -172,7 +172,7 @@ test {
         .{
             .for_loop = 2000,
             .sort = &.{},
-            .pagination = .{ .page_index = .{ .for_loop_var = .{ .id = 1000, .field = 2 } }, .page_size = .{ .static_value = 10 } },
+            .pagination = .{ .page_index = .{ .for_loop_var = .{ .id = 1000, .field = 3 } }, .page_size = .{ .static_value = 10 } },
             // CommentForm
             .fields = &.{
                 // Session
