@@ -100,7 +100,7 @@ pub const BuiltinValueType = enum {
 
 pub const BuiltinString = [builtin_string_len]u8;
 
-pub const BuiltinValue = union {
+pub const BuiltinValue = union(BuiltinValueType) {
     session: u64,
     id: u64,
     string: BuiltinString,

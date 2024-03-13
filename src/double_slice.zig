@@ -35,6 +35,15 @@ pub fn DoubleSlice(comptime T: type, inner_max_used: usize) type {
                 .used = 0,
             };
         }
+        
+        pub fn allocDef(allocator: std.mem.Allocator, default: T) !@This() {
+            const buffer = try allocator.alloc(T, max_used);
+            @memset(buffer, default);
+            return .{
+                .buffer = buffer,
+                .used = 0,
+            };
+        }
 
         pub fn copyFromOther(self: *@This(), other: @This()) void {
             self.used = other.used;

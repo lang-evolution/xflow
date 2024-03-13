@@ -6,6 +6,7 @@ const BuiltinValueType = Preprocessor.BuiltinValueType;
 const BuiltinValue = Preprocessor.BuiltinValue;
 const copyIntoBuiltinString = Preprocessor.copyIntoBuiltinString;
 const DoubleSlice = @import("./double_slice.zig").DoubleSlice;
+const pretty = @import("pretty");
 
 const IncrementalMatcher = @This();
 
@@ -20,6 +21,7 @@ diffs: Diffs,
 new_facts: Facts,
 indexed_facts: IndexedFacts,
 new_indexed_facts: IndexedFacts,
+fact_fields: FactFields,
 
 pub const IndexedFact = struct {
     primary_keys_hash: u64 = 0,
@@ -38,8 +40,8 @@ pub const ForLoopDiffs = struct {
 };
 
 pub const DiffItem = struct {
-    hash: u64,
-    operation: DiffOperation,
+    hash: u64 = 0,
+    operation: DiffOperation = .remove,
 };
 
 pub const DiffOperation = union(enum) {
@@ -56,7 +58,30 @@ pub fn match(self: *IncrementalMatcher) !void {
     for (self.for_loops) |for_loop| {
         for (for_loop.body_clauses) |body_clause| {
             for (self.new_facts.slicedBuffer()) |new_fact| {
-                if (new_fact.body_clause == body_clause.hash) {}
+                if (new_fact.body_clause == body_clause.hash) {
+                    var hasher = std.hash.XxHash3.init(body_clause.hash);
+                    
+                    for (body_clause.fields, new_fact.fields.slicedBuffer()) |field_index, field_value| {
+                        const field = for_loop.fields[field_index];
+                        if (field.primary) {
+                            hasher.update(&std.mem.toBytes(field_value));
+                        }
+                    }
+
+                    var indexed_fact: ?*IndexedFact = null;
+
+                    const primary_keys_hash = hasher.final();
+                    for (self.new_indexed_facts.slicedBuffer()) |*new_indexed_fact| {
+                        if (new_indexed_fact.primary_keys_hash == primary_keys_hash) {
+                            indexed_fact = new_indexed_fact;
+                        }
+                    }
+
+                    const new_indexed_fact = indexed_fact orelse try self.new_indexed_facts.create();
+                    new_indexed_fact.primary_keys_hash = primary_keys_hash;
+                    new_indexed_fact.body_clause = body_clause.hash;
+                    new_indexed_fact.fields.copyFromOther(new_fact.fields);
+                }
             }
         }
     }
@@ -66,30 +91,32 @@ pub fn init(allocator: std.mem.Allocator, for_loops: []const ForLoop) !Increment
     const diffs = try Diffs.alloc(allocator);
     for (diffs.buffer) |*inner_diffs| {
         inner_diffs.* = .{
-            .diff_items = try DiffItems.alloc(allocator),
+            .diff_items = try DiffItems.allocDef(allocator, .{}),
         };
     }
 
     const new_facts = try Facts.alloc(allocator);
     for (new_facts.buffer) |*new_fact| {
         new_fact.* = .{
-            .fields = try FactFields.alloc(allocator),
+            .fields = try FactFields.allocDef(allocator, .{ .session = 0 }),
         };
     }
 
     const indexed_facts = try IndexedFacts.alloc(allocator);
     for (indexed_facts.buffer) |*indexed_fact| {
         indexed_fact.* = .{
-            .fields = try FactFields.alloc(allocator),
+            .fields = try FactFields.allocDef(allocator, .{ .session = 0 }),
         };
     }
 
     const new_indexed_facts = try IndexedFacts.alloc(allocator);
     for (new_indexed_facts.buffer) |*indexed_fact| {
         indexed_fact.* = .{
-            .fields = try FactFields.alloc(allocator),
+            .fields = try FactFields.allocDef(allocator, .{ .session = 0 }),
         };
     }
+
+    const fact_fields = try FactFields.alloc(allocator);
 
     return .{
         .for_loops = for_loops,
@@ -97,6 +124,7 @@ pub fn init(allocator: std.mem.Allocator, for_loops: []const ForLoop) !Increment
         .new_facts = new_facts,
         .indexed_facts = indexed_facts,
         .new_indexed_facts = new_indexed_facts,
+        .fact_fields = fact_fields,
     };
 }
 
@@ -177,6 +205,17 @@ test {
         try fact.fields.append(.{ .session = 333 });
         try fact.fields.append(.{ .string = copyIntoBuiltinString("post-body") });
     }
+    
+
+    {
+        var fact = try incremental_matcher.new_facts.create();
+        fact.body_clause = 30;
+
+        try fact.fields.append(.{ .session = 333 });
+        try fact.fields.append(.{ .string = copyIntoBuiltinString("33") });
+    }
+    
 
     try incremental_matcher.match();
+    _ = pretty.print(allocator, incremental_matcher.new_indexed_facts.slicedBuffer(), .{ .arr_max_len = 5 }) catch unreachable;
 }
