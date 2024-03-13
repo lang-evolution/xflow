@@ -31,9 +31,11 @@ pub const DiffOperation = union(enum) {
     remove: void,
 };
 
-pub fn match(self: *IncrementalMatcher, new_facts: []const Fact) []const ForLoopDiffs {
+pub fn match(self: *IncrementalMatcher, prev_facts: []const Fact, new_facts: []const Fact) []const ForLoopDiffs {
     _ = self;
     _ = new_facts;
+    _ = prev_facts;
+    
     return &.{};
 }
 
@@ -90,6 +92,13 @@ test {
         },
     };
 
+    const prev_facts: []const Fact = &.{
+        .{
+            .body_clause = "",
+            .fields = &.{},
+        },
+    };
+
     const new_facts: []const Fact = &.{
         .{
             .body_clause = "",
@@ -98,5 +107,5 @@ test {
     };
 
     var incremental_matcher = try init(allocator, for_loops);
-    _ = incremental_matcher.match(new_facts);
+    _ = incremental_matcher.match(prev_facts, new_facts);
 }

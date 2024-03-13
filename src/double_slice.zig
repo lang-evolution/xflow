@@ -59,19 +59,19 @@ pub fn DoubleSlice(comptime T: type, inner_max_used: usize) type {
             }
         }
 
-        pub fn createCloneRange(self: *@This(), range: Range) !CreateCloneRange {
-            const existing_slice = self.slicedRange(range);
-            const existing_len: u32 = @truncate(existing_slice.len);
-            const cloned_slice = try self.consumeRangedSlice(existing_len + 1);
-            for (existing_slice, 0..) |existing_item, existing_slice_index| {
-                cloned_slice.slice[existing_slice_index] = existing_item;
-            }
-            return .{
-                .new_item = @constCast(&cloned_slice.slice[cloned_slice.slice.len - 1]),
-                .new_slice = cloned_slice.slice,
-                .range = cloned_slice.range,
-            };
-        }
+        // pub fn createCloneRange(self: *@This(), range: Range) !CreateCloneRange {
+        //     const existing_slice = self.slicedRange(range);
+        //     const existing_len: u32 = @truncate(existing_slice.len);
+        //     const cloned_slice = try self.consumeRangedSlice(existing_len + 1);
+        //     for (existing_slice, 0..) |existing_item, existing_slice_index| {
+        //         cloned_slice.slice[existing_slice_index] = existing_item;
+        //     }
+        //     return .{
+        //         .new_item = @constCast(&cloned_slice.slice[cloned_slice.slice.len - 1]),
+        //         .new_slice = cloned_slice.slice,
+        //         .range = cloned_slice.range,
+        //     };
+        // }
 
         pub fn slicedBuffer(self: @This()) []align(1) T {
             return self.buffer[0..self.used];
