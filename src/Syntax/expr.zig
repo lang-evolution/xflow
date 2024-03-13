@@ -80,24 +80,24 @@ pub const SaveOrDeleteStruct = struct {
     _1: Terminal(V.RIGHT_BRACE),
 };
 
-pub const DeleteFromSections = Separated(V.KEYWORD_AND, Terminal(V.IDENTIFIER));
+// pub const DeleteFromSections = Separated(V.KEYWORD_AND, Terminal(V.IDENTIFIER));
 
-pub const DeleteFrom = struct {
-    sections: DeleteFromSections,
-    _0: Terminal(V.KEYWORD_FROM),
-    var_name: Terminal(V.IDENTIFIER),
-};
+// pub const DeleteFrom = struct {
+//     sections: DeleteFromSections,
+//     _0: Terminal(V.KEYWORD_FROM),
+//     var_name: Terminal(V.IDENTIFIER),
+// };
 
-pub const DeleteStructOrFrom = union(enum) {
-    str: SaveOrDeleteStruct,
-    from: DeleteFrom,
-};
+// pub const DeleteStructOrFrom = union(enum) {
+//     str: SaveOrDeleteStruct,
+//     from: DeleteFrom,
+// };
 
-pub const DeleteExprPtr = Separated(V.COMMA, DeleteStructOrFrom);
+// pub const DeleteExprPtr = Separated(V.COMMA, DeleteStructOrFrom);
 
-pub const DeleteExpr = struct {
-    ptr: *const DeleteExprPtr,
-};
+// pub const DeleteExpr = struct {
+//     ptr: *const DeleteExprPtr,
+// };
 
 pub const SaveStructOrQuery = union(enum) {
     ident: struct {
@@ -142,21 +142,21 @@ test "ForExpr" {
     _ = actual;
 }
 
-test "DeleteExpr" {
-    var arena = std.heap.ArenaAllocator.init(testing.allocator);
-    const alloc = arena.allocator();
-    defer arena.deinit();
+// test "DeleteExpr" {
+//     var arena = std.heap.ArenaAllocator.init(testing.allocator);
+//     const alloc = arena.allocator();
+//     defer arena.deinit();
 
-    const rule_src = "CommentId and CommentBody from comment_form";
-    const reporter = try Reporter.init(alloc, rule_src);
+//     const rule_src = "CommentId and CommentBody from comment_form";
+//     const reporter = try Reporter.init(alloc, rule_src);
 
-    const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
-    const actual = try Parser.parseLeaky(alloc, End(DeleteExpr), tokens.items, reporter);
+//     const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
+//     const actual = try Parser.parseLeaky(alloc, End(DeleteExpr), tokens.items, reporter);
 
-    // try pretty.print(alloc, actual, .{});
+//     // try pretty.print(alloc, actual, .{});
 
-    _ = actual;
-}
+//     _ = actual;
+// }
 
 test "InitExpr" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);

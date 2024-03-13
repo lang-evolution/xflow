@@ -94,7 +94,7 @@ pub const ForLoop = struct {
 
 pub const AssociatedAction = union(enum) {
     save_expr: *const expr.SaveExprPtr,
-    delete_expr: *const expr.DeleteExprPtr,
+    // delete_expr: *const expr.DeleteExprPtr,
 };
 
 pub const AssociatedForLoop = struct {

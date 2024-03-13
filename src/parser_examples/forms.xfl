@@ -45,9 +45,9 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
         <div class="text-2xl" asdf=[session]>"Session: " [session]</div>
         
         <div>
-            <div class="p-4" .for=[post_form in PostForm{ session }]>
+            <div class="p-4" .for=[post_form in PostForm{ session } sort(id, -page))]>
                 <div>"Post Form Id: " [post_form.id]</div>
-                <div class="p-4" .for=[comment_form in CommentForm{ deleted: 'false', post_id: post_form.id }]>
+                <div class="p-4" .for=[comment_form in CommentForm{ deleted: false, post_id: post_form.id } page(post_form.page, 10) ]>
                     <div>"Comment Form Id: " [comment_form.id]</div>
                 </div>
             </div>

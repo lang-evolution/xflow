@@ -147,7 +147,7 @@ test {
     const for_loops: []const ForLoop = &.{
         .{
             .for_loop = 1000,
-            .sort = &.{.{ .field = .{ .static_value = 2 }, .direction = .{ .static_value = .descending } }},
+            .sort = &.{.{ .field = .{ .static_value = 3 }, .direction = .{ .static_value = .descending } }},
             .pagination = null,
             // PostForm
             .fields = &.{
@@ -155,8 +155,8 @@ test {
                 .{ .primary = true, .ty = .session, .binding = .session },
                 // Id
                 .{ .primary = true, .ty = .id, .binding = .none },
-                // Name
-                .{ .primary = false, .ty = .string, .binding = .none },
+                // Deleted
+                .{ .primary = false, .ty = .boolean, .binding = .none },
                 // Comment Page
                 .{ .primary = false, .ty = .int, .binding = .none },
             },
