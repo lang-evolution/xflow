@@ -11,3 +11,7 @@ this store is global - for loops with the same values are shared across users
 * don't use id for rendering
 * remove delete
 * make render context vars part of a global pool
+* make a single primary key mandatory
+* pagination
+* order
+* add support for numbers

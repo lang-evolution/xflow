@@ -35,13 +35,15 @@ reporter: ?*Reporter,
 rules: std.ArrayList(rule.Rule),
 templates: std.ArrayList(template.Template),
 
+pub const LoopVarReference = struct {
+    id: u64,
+    field: u8,
+};
+
 pub const ForLoopBinding = union(enum) {
     static_value: ?BuiltinValue,
-    for_loop: struct {
-        id: u64,
-        field: u8,
-    },
-    session: u64,
+    for_loop_var: LoopVarReference,
+    session: void,
     none: void,
 };
 
@@ -51,13 +53,37 @@ pub const ForLoopField = struct {
     binding: ForLoopBinding,
 };
 
+pub const SortDirection = enum {
+    descending,
+    ascending,
+};
+
 pub const ForLoopBodyClause = struct {
     hash: u64,
     fields: []const u8,
 };
 
+pub const ForLoopSortField = struct {
+    field: StaticOrLoopVar(u8),
+    direction: StaticOrLoopVar(SortDirection),
+};
+
+pub fn StaticOrLoopVar(comptime T: type) type {
+    return union(enum) {
+        static_value: T,
+        for_loop_var: LoopVarReference,
+    };
+}
+
+pub const ForLoopPagination = struct {
+    page_index: StaticOrLoopVar(u64),
+    page_size: StaticOrLoopVar(u64),
+};
+
 pub const ForLoop = struct {
     for_loop: u64,
+    sort: []const ForLoopSortField,
+    pagination: ?ForLoopPagination,
     fields: []const ForLoopField,
     body_clauses: []const ForLoopBodyClause,
 };
@@ -95,6 +121,7 @@ pub const BuiltinValueType = enum {
     session,
     id,
     string,
+    int,
     html,
 };
 
@@ -104,6 +131,7 @@ pub const BuiltinValue = union(BuiltinValueType) {
     session: u64,
     id: u64,
     string: BuiltinString,
+    int,
     html: u64,
 };
 

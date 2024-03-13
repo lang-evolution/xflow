@@ -15,6 +15,8 @@ const DiffItems = DoubleSlice(DiffItem, 128);
 const Facts = DoubleSlice(Fact, 1024);
 const FactFields = DoubleSlice(BuiltinValue, 32);
 const IndexedFacts = DoubleSlice(IndexedFact, 1024);
+const Derivations = DoubleSlice(Derivation, 1024);
+// const FactSources = DoubleSlice(u64, 1024);
 
 for_loops: []const ForLoop,
 diffs: Diffs,
@@ -40,7 +42,7 @@ pub const ForLoopDiffs = struct {
 };
 
 pub const DiffItem = struct {
-    hash: u64 = 0,
+    primary_keys_hash: u64 = 0,
     operation: DiffOperation = .remove,
 };
 
@@ -50,8 +52,17 @@ pub const DiffOperation = union(enum) {
     remove: void,
 };
 
-pub fn match(self: *IncrementalMatcher) !void {
+pub const Derivation = struct {
+    rule: u64 = 0,
+    fields: FactFields,
+    // fact_sources: FactSources,
+};
+
+pub fn match(self: *IncrementalMatcher, derivations: *Derivations, session: u64) !void {
     self.new_indexed_facts.reset();
+
+    _ = session;
+    _ = derivations;
 
     // calculate new indexed facts
 
@@ -60,7 +71,7 @@ pub fn match(self: *IncrementalMatcher) !void {
             for (self.new_facts.slicedBuffer()) |new_fact| {
                 if (new_fact.body_clause == body_clause.hash) {
                     var hasher = std.hash.XxHash3.init(body_clause.hash);
-                    
+
                     for (body_clause.fields, new_fact.fields.slicedBuffer()) |field_index, field_value| {
                         const field = for_loop.fields[field_index];
                         if (field.primary) {
@@ -85,6 +96,8 @@ pub fn match(self: *IncrementalMatcher) !void {
             }
         }
     }
+
+    // for (self.indexed_facts
 }
 
 pub fn init(allocator: std.mem.Allocator, for_loops: []const ForLoop) !IncrementalMatcher {
@@ -134,34 +147,38 @@ test {
     const for_loops: []const ForLoop = &.{
         .{
             .for_loop = 1000,
+            .sort = &.{.{ .field = .{ .static_value = 2 }, .direction = .{ .static_value = .descending } }},
+            .pagination = null,
             // PostForm
             .fields = &.{
                 // Session
-                .{ .primary = true, .ty = .session, .binding = .{ .session = 333 } },
+                .{ .primary = true, .ty = .session, .binding = .session },
                 // Id
                 .{ .primary = true, .ty = .id, .binding = .none },
                 // Name
                 .{ .primary = false, .ty = .string, .binding = .none },
-                // Body
-                .{ .primary = false, .ty = .string, .binding = .none },
+                // Comment Page
+                .{ .primary = false, .ty = .int, .binding = .none },
             },
             .body_clauses = &.{
                 // Post Id
                 .{ .hash = 10, .fields = &.{ 0, 1 } },
                 // Post Name
                 .{ .hash = 20, .fields = &.{ 0, 2 } },
-                // Post Body
+                // Post Comment Page
                 .{ .hash = 30, .fields = &.{ 0, 3 } },
             },
         },
         .{
             .for_loop = 2000,
+            .sort = &.{},
+            .pagination = .{ .page_index = .{ .for_loop_var = .{ .id = 1000, .field = 2 } }, .page_size = .{ .static_value = 10 } },
             // CommentForm
             .fields = &.{
                 // Session
                 .{ .primary = true, .ty = .session, .binding = .none },
                 // Post Id
-                .{ .primary = true, .ty = .id, .binding = .{ .for_loop = .{ .id = 1000, .field = 1 } } },
+                .{ .primary = true, .ty = .id, .binding = .{ .for_loop_var = .{ .id = 1000, .field = 1 } } },
                 // Id
                 .{ .primary = true, .ty = .id, .binding = .none },
                 // Body
@@ -205,7 +222,6 @@ test {
         try fact.fields.append(.{ .session = 333 });
         try fact.fields.append(.{ .string = copyIntoBuiltinString("post-body") });
     }
-    
 
     {
         var fact = try incremental_matcher.new_facts.create();
@@ -214,8 +230,7 @@ test {
         try fact.fields.append(.{ .session = 333 });
         try fact.fields.append(.{ .string = copyIntoBuiltinString("33") });
     }
-    
 
-    try incremental_matcher.match();
-    _ = pretty.print(allocator, incremental_matcher.new_indexed_facts.slicedBuffer(), .{ .arr_max_len = 5 }) catch unreachable;
+    try incremental_matcher.match(undefined, 333);
+    // _ = pretty.print(allocator, incremental_matcher.new_indexed_facts.slicedBuffer(), .{ .arr_max_len = 5 }) catch unreachable;
 }
