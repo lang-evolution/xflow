@@ -855,15 +855,15 @@ fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute
                                     try bind_attributes.append(bind_attribute._0.location);
                                 }
                             },
-                            .init_attr => |init_attribute| {
-                                for (init_attribute.bind_expr.sep_items) |init_as| {
-                                    const ty = try self.validateValue(init_as.value, new_variables.items);
-                                    try new_variables.append(.{
-                                        .name = init_as.var_name,
-                                        .ty = ty,
-                                    });
-                                }
-                            },
+                            // .init_attr => |init_attribute| {
+                            //     for (init_attribute.bind_expr.sep_items) |init_as| {
+                            //         const ty = try self.validateValue(init_as.value, new_variables.items);
+                            //         try new_variables.append(.{
+                            //             .name = init_as.var_name,
+                            //             .ty = ty,
+                            //         });
+                            //     }
+                            // },
                             .for_attr => |for_attribute| {
                                 const item_type = try self.validateQuery(for_attribute.bind_expr.ptr.query_expr, new_variables.items);
                                 try new_variables.append(.{
