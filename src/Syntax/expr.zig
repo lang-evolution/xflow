@@ -14,11 +14,17 @@ pub const Property = Separated(V.DOT, Terminal(V.IDENTIFIER));
 
 pub const Values = Separated(V.COMMA, Value);
 
+pub const Boolean = union(enum) {
+    value_true: Terminal(V.KEYWORD_TRUE),
+    value_false: Terminal(V.KEYWORD_FALSE),
+};
+
 pub const Value = union(enum) {
     quote: Terminal(V.QUOTED_TEXT),
     int: Terminal(V.INTEGER),
     id_instance: Terminal(V.ID_INSTANCE),
     non_quote_value: NonQuoteValue,
+    boolean: Boolean,
 };
 
 pub const NonQuoteValue = struct {

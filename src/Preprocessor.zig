@@ -118,6 +118,7 @@ pub const IdInstanceScan = struct {
 };
 
 pub const BuiltinValueType = enum {
+    boolean,
     session,
     id,
     string,
@@ -128,6 +129,7 @@ pub const BuiltinValueType = enum {
 pub const BuiltinString = [builtin_string_len]u8;
 
 pub const BuiltinValue = union(BuiltinValueType) {
+    boolean: bool,
     session: u64,
     id: u64,
     string: BuiltinString,
@@ -341,6 +343,8 @@ fn validateType(self: *Preprocessor, ty: expr.Property) !Type {
             return .{ .builtin = .string };
         } else if (std.mem.eql(u8, term_value, "Session")) {
             return .{ .builtin = .session };
+        } else if (std.mem.eql(u8, term_value, "Bool")) {
+            return .{ .builtin = .boolean };
         } else if (std.mem.eql(u8, term_value, "Id")) {
             return .{ .builtin = .id };
         } else if (std.mem.eql(u8, term_value, "HTML")) {
@@ -431,6 +435,9 @@ fn validateDotProperty(self: *Preprocessor, base: Terminal(V.IDENTIFIER), proper
 
 fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Variable) !Type {
     switch (value) {
+        .boolean => {
+            return .{ .builtin = .boolean };
+        },
         .int => {
             return .{ .builtin = .int };
         },
@@ -528,6 +535,12 @@ fn stringHashMapToSlice(allocator: std.mem.Allocator, hash_map: std.StringHashMa
 
 pub fn calcValueLocation(value: expr.Value) Location {
     switch (value) {
+        .boolean => |boolean| {
+            switch (boolean) {
+                .value_true => |inner_value| return inner_value.location,
+                .value_false => |inner_value| return inner_value.location,
+            }
+        },
         .int => |int| {
             return int.location;
         },
@@ -557,6 +570,7 @@ pub fn typeToString(allocator: std.mem.Allocator, ty: Type) ![]const u8 {
     switch (ty) {
         .builtin => |builtin| {
             return switch (builtin) {
+                .boolean => "Bool",
                 .html => "HTML",
                 .id => "Id",
                 .session => "Session",
@@ -1076,14 +1090,27 @@ fn validateTemplates(self: *Preprocessor) !void {
 }
 
 fn isValidClauseType(value: []const u8) bool {
-    return std.mem.eql(u8, value, "String") or std.mem.eql(u8, value, "Session") or std.mem.eql(u8, value, "Id") or std.mem.eql(u8, value, "Int");
+    const valid_types: []const []const u8 = &.{
+        "String",
+        "Session",
+        "Id",
+        "Int",
+        "Bool",
+    };
+
+    for (valid_types) |valid_type| {
+        if (std.mem.eql(u8, value, valid_type)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 fn validateClauseType(self: *Preprocessor, ty: Terminal(V.IDENTIFIER)) !void {
     const value = ty.term_value.?;
     if (!isValidClauseType(value)) {
         if (self.reporter) |reporter| {
-            try reporter.preprocessorInvalidClauseType(ty, "'Id', 'Session', 'Int' or 'String'");
+            try reporter.preprocessorInvalidClauseType(ty, "'Id', 'Session', 'Int', 'Bool' or 'String'");
             return error.PreprocessorInvalidClauseType;
         }
     }

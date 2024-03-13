@@ -166,16 +166,16 @@ fn matchKeyword(self: *Scanner, keyword: []const u8, dot: bool) bool {
         }
     } else {
         while (!self.reachedEnd() and self.input[self.offset] == keyword[count]) {
-            self.advanceToNextChar();
-            count += 1;
-
-            if (count == keyword.len) {
-                if (!self.reachedEnd() and validIdentifierTailChar(self.input[self.offset])) {
+            if (count == keyword.len - 1) {
+                if (!self.reachedPeekEnd() and validIdentifierTailChar(self.input[self.offset + 1])) {
                     break;
                 } else {
                     return true;
                 }
             }
+
+            self.advanceToNextChar();
+            count += 1;
         }
     }
 
@@ -201,8 +201,6 @@ fn quotedText(self: *Scanner, quote_char: u8) void {
         .location = self.currentLocation(),
     }) catch null;
 }
-
-
 
 fn idInstanceText(self: *Scanner) void {
     while (!self.reachedPeekEnd() and validIdentifierTailChar(self.input[self.offset + 1])) {
@@ -628,23 +626,23 @@ test "Keyword" {
         .lexeme = null,
         .location = .{
             .offset_start = 0,
-            .offset_end = 3,
+            .offset_end = 2,
             .line_start = 0,
             .line_end = 0,
             .column_start = 0,
-            .column_end = 3,
+            .column_end = 2,
         },
     });
     try expected.append(.{
         .variant = V.EOF,
         .lexeme = null,
         .location = .{
-            .offset_start = 3,
-            .offset_end = 4,
+            .offset_start = 2,
+            .offset_end = 3,
             .line_start = 0,
             .line_end = 0,
-            .column_start = 3,
-            .column_end = 4,
+            .column_start = 2,
+            .column_end = 3,
         },
     });
 

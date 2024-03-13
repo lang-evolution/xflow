@@ -15,3 +15,4 @@ this store is global - for loops with the same values are shared across users
 * pagination
 * order
 * add support for numbers
+* add support for booleans
