@@ -431,6 +431,9 @@ fn validateDotProperty(self: *Preprocessor, base: Terminal(V.IDENTIFIER), proper
 
 fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Variable) !Type {
     switch (value) {
+        .int => {
+            return .{ .builtin = .int };
+        },
         .quote => {
             return .{ .builtin = .string };
         },
@@ -525,6 +528,9 @@ fn stringHashMapToSlice(allocator: std.mem.Allocator, hash_map: std.StringHashMa
 
 pub fn calcValueLocation(value: expr.Value) Location {
     switch (value) {
+        .int => |int| {
+            return int.location;
+        },
         .quote => |quote| {
             return quote.location;
         },

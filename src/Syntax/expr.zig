@@ -16,6 +16,7 @@ pub const Values = Separated(V.COMMA, Value);
 
 pub const Value = union(enum) {
     quote: Terminal(V.QUOTED_TEXT),
+    int: Terminal(V.INTEGER),
     id_instance: Terminal(V.ID_INSTANCE),
     non_quote_value: NonQuoteValue,
 };

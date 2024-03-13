@@ -117,6 +117,13 @@ pub fn validIdentifierTailChar(c: u8) bool {
     };
 }
 
+pub fn validIntChar(c: u8) bool {
+    return switch (c) {
+        '0'...'9' => true,
+        else => false,
+    };
+}
+
 fn identifier(self: *Scanner) void {
     while (!self.reachedPeekEnd() and validIdentifierTailChar(self.input[self.offset + 1])) {
         self.advanceToNextChar();
@@ -124,6 +131,18 @@ fn identifier(self: *Scanner) void {
 
     _ = self.tokens.append(.{
         .variant = V.IDENTIFIER,
+        .lexeme = self.input[self.offset_start .. self.offset + 1],
+        .location = self.currentLocation(),
+    }) catch null;
+}
+
+fn integer(self: *Scanner) void {
+    while (!self.reachedPeekEnd() and validIntChar(self.input[self.offset + 1])) {
+        self.advanceToNextChar();
+    }
+
+    _ = self.tokens.append(.{
+        .variant = V.INTEGER,
         .lexeme = self.input[self.offset_start .. self.offset + 1],
         .location = self.currentLocation(),
     }) catch null;
@@ -299,6 +318,8 @@ fn scanToken(self: *Scanner) void {
                 self.appendToken(V.KEYWORD_AND);
             } else if (self.matchKeyword("from", false)) {
                 self.appendToken(V.KEYWORD_FROM);
+            } else if (validIntChar(c)) {
+                self.integer();
             } else if (validIdentifierFirstChar(c)) {
                 self.identifier();
             } else {

@@ -35,7 +35,7 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 
 ```Home()
 <div>
-    <form class="p-8" .save=[PostForm{ session } as Post]>
+    <form class="p-8" .save=[PostForm{ session } as Post] .init=[20 as asdf]>
         // <input type="hidden" .save=[PostId(session,  &post_id)] />
         <input class="p-4 border border-zinc-400 mr-2" placeholder="Id" .save=[PostId(session, &post_id)] />
         <input class="p-4 border border-zinc-400 mr-2" placeholder="Name" .save=[PostName(session, save_string)] />
