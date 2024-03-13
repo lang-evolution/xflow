@@ -43,10 +43,12 @@ pub const ForLoopDiffs = struct {
 
 pub const DiffItem = struct {
     primary_keys_hash: u64 = 0,
+    append_after: ?u64 = 0,
     operation: DiffOperation = .remove,
 };
 
 pub const DiffOperation = union(enum) {
+    // TODO append after
     add: []const BuiltinValue,
     update: []const ?BuiltinValue,
     remove: void,
@@ -160,6 +162,12 @@ test {
                 // Comment Page
                 .{ .primary = false, .ty = .int, .binding = .none },
             },
+            .field_usages = &.{
+                .{ .field = 0 },
+                .{ .field = 1 },
+                .{ .field = 2 },
+                .{ .field = 3 },
+            },
             .body_clauses = &.{
                 // Post Id
                 .{ .hash = 10, .fields = &.{ 0, 1 } },
@@ -186,6 +194,13 @@ test {
                 // Deleted
                 .{ .primary = false, .ty = .string, .binding = .{ .static_value = .{ .string = copyIntoBuiltinString("false") } } },
             },
+            .field_usages = &.{
+                .{ .field = 0 },
+                .{ .field = 1 },
+                .{ .field = 2 },
+                .{ .field = 3 },
+                .{ .field = 4 },
+            },
             .body_clauses = &.{
                 // Comment Id
                 .{ .hash = 40, .fields = &.{ 0, 1, 2 } },
@@ -193,6 +208,29 @@ test {
                 .{ .hash = 50, .fields = &.{ 0, 1, 3 } },
                 // Comment Deleted
                 .{ .hash = 60, .fields = &.{ 0, 1, 4 } },
+            },
+        },
+        .{
+            .for_loop = 3000,
+            .sort = &.{},
+            .pagination = null,
+            // PostCommentCount
+            .fields = &.{
+                // Session
+                .{ .primary = true, .ty = .session, .binding = .none },
+                // Post Id
+                .{ .primary = true, .ty = .id, .binding = .none },
+                // Id
+                .{ .primary = true, .ty = .id, .binding = .none },
+            },
+            .field_usages = &.{
+                .{ .field = 0 },
+                .{ .field = 1 },
+                .{ .field = 2, .aggregation_function = .count },
+            },
+            .body_clauses = &.{
+                // Comment Id
+                .{ .hash = 40, .fields = &.{ 0, 1, 2 } },
             },
         },
     };

@@ -10,7 +10,28 @@ const Token = @import("../Token.zig");
 const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
 
-pub const HeadAttributes = Separated(V.COMMA, Terminal(V.IDENTIFIER));
+
+pub const HeadAttributeFunctionName = union(enum) {
+    count: Terminal(V.KEYWORD_COUNT),
+    sum: Terminal(V.KEYWORD_SUM),
+    min: Terminal(V.KEYWORD_MIN),
+    max: Terminal(V.KEYWORD_MAX),
+    avg: Terminal(V.KEYWORD_AVG),
+};
+
+pub const HeadAttributeFunction = struct {
+    name: HeadAttributeFunctionName,
+    _0: Terminal(V.LEFT_BRACE),
+    argument: Terminal(V.IDENTIFIER),
+    _1: Terminal(V.RIGHT_BRACE),
+};
+
+pub const HeadAttribute = union(enum) {
+    variable: Terminal(V.IDENTIFIER),
+    function: HeadAttributeFunction,
+};
+
+pub const HeadAttributes = Separated(V.COMMA, HeadAttribute);
 
 pub const HeadClause = struct {
     name: Terminal(V.IDENTIFIER),

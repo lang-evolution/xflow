@@ -12,6 +12,10 @@ CommentForm(session, post_id, id, body, deleted) :-
 
 AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 
+PostCommentCount(session, post_id, count(id)) :- CommentId(@session: Session, @post_id: Id, @id: Id).
+
+RandomSum(session, id, sum(value)) :- SumInput(@session: Session, @id: Id, value: Int).
+
 
 ```Post(children: HTML, post: AllPosts.Item)
 <div>

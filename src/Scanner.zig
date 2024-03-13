@@ -325,6 +325,16 @@ fn scanToken(self: *Scanner) void {
                 self.appendToken(V.KEYWORD_SORT);
             } else if (self.matchKeyword("page", false)) {
                 self.appendToken(V.KEYWORD_PAGE);
+            } else if (self.matchKeyword("count", false)) {
+                self.appendToken(V.KEYWORD_COUNT);
+            } else if (self.matchKeyword("sum", false)) {
+                self.appendToken(V.KEYWORD_SUM);
+            } else if (self.matchKeyword("min", false)) {
+                self.appendToken(V.KEYWORD_MIN);
+            } else if (self.matchKeyword("max", false)) {
+                self.appendToken(V.KEYWORD_MAX);
+            } else if (self.matchKeyword("avg", false)) {
+                self.appendToken(V.KEYWORD_AVG);
             } else if (validIntChar(c)) {
                 self.integer();
             } else if (validIdentifierFirstChar(c)) {

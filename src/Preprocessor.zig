@@ -20,7 +20,7 @@ pub const max_fields = 128;
 
 allocator: std.mem.Allocator,
 
-hashed_rules: std.ArrayList(HashedRule),
+// hashed_rules: std.ArrayList(HashedRule),
 body_clauses: std.ArrayList(BodyClause),
 check_body_fields: std.ArrayList(CheckBodyField),
 id_instances: std.ArrayList(IdInstanceScan),
@@ -51,6 +51,19 @@ pub const ForLoopField = struct {
     primary: bool,
     ty: BuiltinValueType,
     binding: ForLoopBinding,
+};
+
+pub const AggregationFunction = enum {
+    count,
+    sum,
+    min,
+    max,
+    avg,
+};
+
+pub const ForLoopFieldUsage = struct {
+    field: u8,
+    aggregation_function: ?AggregationFunction = null,
 };
 
 pub const SortDirection = enum {
@@ -85,6 +98,7 @@ pub const ForLoop = struct {
     sort: []const ForLoopSortField,
     pagination: ?ForLoopPagination,
     fields: []const ForLoopField,
+    field_usages: []const ForLoopFieldUsage,
     body_clauses: []const ForLoopBodyClause,
 };
 
@@ -210,45 +224,45 @@ pub fn hash(src: []const u8) Hash {
     };
 }
 
-pub fn initHashedRules(allocator: std.mem.Allocator, rules: std.ArrayList(rule.Rule)) !std.ArrayList(HashedRule) {
-    var hashed_rules = std.ArrayList(HashedRule).init(allocator);
+// pub fn initHashedRules(allocator: std.mem.Allocator, rules: std.ArrayList(rule.Rule)) !std.ArrayList(HashedRule) {
+//     var hashed_rules = std.ArrayList(HashedRule).init(allocator);
 
-    for (rules.items) |inner_rule| {
-        const head = inner_rule.head;
-        const name = head.name;
+//     for (rules.items) |inner_rule| {
+//         const head = inner_rule.head;
+//         const name = head.name;
 
-        const head_name_hash = hash(name.term_value.?);
+//         const head_name_hash = hash(name.term_value.?);
 
-        var head_attribute_hashes = std.ArrayList(Hash).init(allocator);
-        var head_attributes = std.ArrayList([]const u8).init(allocator);
-        for (head.attributes.sep_items) |attribute| {
-            const attribute_name = attribute.term_value.?;
-            const attribute_name_hash = hash(attribute_name);
-            try head_attribute_hashes.append(attribute_name_hash);
-            try head_attributes.append(attribute_name);
-        }
+//         var head_attribute_hashes = std.ArrayList(Hash).init(allocator);
+//         var head_attributes = std.ArrayList([]const u8).init(allocator);
+//         for (head.attributes.sep_items) |attribute| {
+//             const attribute_name = attribute.term_value.?;
+//             const attribute_name_hash = hash(attribute_name);
+//             try head_attribute_hashes.append(attribute_name_hash);
+//             try head_attributes.append(attribute_name);
+//         }
 
-        var body_clause_hashes = std.ArrayList(Hash).init(allocator);
-        var body_clauses = std.ArrayList([]const u8).init(allocator);
-        for (inner_rule.body.sep_items) |body_clause| {
-            const body_clause_name = body_clause.name.term_value.?;
-            const body_clause_name_hash = hash(body_clause_name);
-            try body_clause_hashes.append(body_clause_name_hash);
-            try body_clauses.append(body_clause_name);
-        }
+//         var body_clause_hashes = std.ArrayList(Hash).init(allocator);
+//         var body_clauses = std.ArrayList([]const u8).init(allocator);
+//         for (inner_rule.body.sep_items) |body_clause| {
+//             const body_clause_name = body_clause.name.term_value.?;
+//             const body_clause_name_hash = hash(body_clause_name);
+//             try body_clause_hashes.append(body_clause_name_hash);
+//             try body_clauses.append(body_clause_name);
+//         }
 
-        try hashed_rules.append(.{
-            .head_name_hash = head_name_hash,
-            .head_name = name.term_value.?,
-            .head_attribute_hashes = head_attribute_hashes.items,
-            .head_attributes = head_attributes.items,
-            .body_clause_hashes = body_clause_hashes.items,
-            .body_clauses = body_clauses.items,
-        });
-    }
+//         try hashed_rules.append(.{
+//             .head_name_hash = head_name_hash,
+//             .head_name = name.term_value.?,
+//             .head_attribute_hashes = head_attribute_hashes.items,
+//             .head_attributes = head_attributes.items,
+//             .body_clause_hashes = body_clause_hashes.items,
+//             .body_clauses = body_clauses.items,
+//         });
+//     }
 
-    return hashed_rules;
-}
+//     return hashed_rules;
+// }
 
 pub fn initBodyClauses(allocator: std.mem.Allocator, rules: std.ArrayList(rule.Rule)) !std.ArrayList(BodyClause) {
     var body_clauses = std.ArrayList(BodyClause).init(allocator);
@@ -1121,25 +1135,26 @@ fn validateRules(self: *Preprocessor) !void {
     // for a rule, all attributes need to be declared
 
     for (self.rules.items) |inner_rule| {
-        for (inner_rule.head.attributes.sep_items) |head_attribute| {
-            var is_used = false;
+        _ = inner_rule;
+        // for (inner_rule.head.attributes.sep_items) |head_attribute| {
+        //     var is_used = false;
 
-            for (self.check_body_fields.items) |field| {
-                if (std.mem.eql(u8, field.rule.term_value.?, inner_rule.head.name.term_value.?) and
-                    std.mem.eql(u8, field.field.term_value.?, head_attribute.term_value.?))
-                {
-                    is_used = true;
-                }
-            }
+        //     for (self.check_body_fields.items) |field| {
+        //         if (std.mem.eql(u8, field.rule.term_value.?, inner_rule.head.name.term_value.?) and
+        //             std.mem.eql(u8, field.field.term_value.?, head_attribute.term_value.?))
+        //         {
+        //             is_used = true;
+        //         }
+        //     }
 
-            if (!is_used) {
-                if (self.reporter) |reporter| {
-                    try reporter.preprocessorUndeclaredAttribute(head_attribute);
-                }
+        //     if (!is_used) {
+        //         if (self.reporter) |reporter| {
+        //             try reporter.preprocessorUndeclaredAttribute(head_attribute);
+        //         }
 
-                return error.PreprocessorUndeclaredAttribute;
-            }
-        }
+        //         return error.PreprocessorUndeclaredAttribute;
+        //     }
+        // }
     }
 
     for (self.rules.items) |inner_rule| {
@@ -1299,7 +1314,7 @@ pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, reporter
         .templates = templates,
         .reporter = reporter,
         .xflow_file = xflow_file,
-        .hashed_rules = try initHashedRules(allocator, rules),
+        // .hashed_rules = try initHashedRules(allocator, rules),
         .body_clauses = try initBodyClauses(allocator, rules),
         .check_body_fields = try initCheckBodyField(allocator, rules),
         .id_instances = std.ArrayList(IdInstanceScan).init(allocator),
