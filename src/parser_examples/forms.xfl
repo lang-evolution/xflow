@@ -8,7 +8,7 @@ AllPosts(id, name, body) :- Post(@id: Id, name: String, body: String).
 CommentForm(session, post_id, id, body, deleted) :-
     CommentId(@session: Session, @post_id: Id, @id: Id),
     CommentBody(@session: Session, @post_id: Id, body: String), 
-    CommentDeleted(@session: Session, @post_id: Id, deleted: String).
+    CommentDeleted(@session: Session, @post_id: Id, deleted: Bool).
 
 AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 
@@ -45,25 +45,25 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
         <div class="text-2xl" asdf=[session]>"Session: " [session]</div>
         
         <div>
-            <div class="p-4" .for=[post_form in PostForm{ session } sort(id, -page))]>
+            <div class="p-4" .for=[post_form in PostForm{ session } sort(id, -comment_page)]>
                 <div>"Post Form Id: " [post_form.id]</div>
-                <div class="p-4" .for=[comment_form in CommentForm{ deleted: false, post_id: post_form.id } page(post_form.page, 10) ]>
+                <div class="p-4" .for=[comment_form in CommentForm{ deleted: false, post_id: post_form.id } page(post_form.comment_page, 10) ]>
                     <div>"Comment Form Id: " [comment_form.id]</div>
                 </div>
             </div>
         </div>
         
-        <form .save=[CommentId(session, &post_id, &comment_id), CommentBody(session, &post_id, ''), CommentDeleted(session, &post_id, 'false')]>
+        <form .save=[CommentId(session, &post_id, &comment_id), CommentBody(session, &post_id, ''), CommentDeleted(session, &post_id, false)]>
             <button class="p-4 bg-amber-300 mt-2" type="submit">"New Comment"</button>
         </form>
 
-        <div .for=[comment_form in CommentForm{ deleted: 'false' }]>
+        <div .for=[comment_form in CommentForm{ deleted: false }]>
             <div>"Something Instance Id: " [&something]</div>
             <div class="text-2xl text-amber-300">"Comment Form Id: " [comment_form.id]</div>
             <form .save=[comment_form as Comment]>
                 <input class="p-4 border border-zinc-400" placeholder="Body" .save=[CommentBody(session, comment_form.post_id, save_string)] />
             </form>
-            <form .save=[CommentDeleted(session, comment_form.post_id, "true")]>
+            <form .save=[CommentDeleted(session, comment_form.post_id, true)]>
                 <button type="submit" class="p-4 bg-amber-300 mt-2" type="submit">"Delete Comment"</button>
             </form>
         </div>

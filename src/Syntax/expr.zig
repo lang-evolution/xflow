@@ -53,12 +53,27 @@ pub const Query = struct {
     _1: Terminal(V.RIGHT_CURLY_BRACE),
 };
 
-pub const SortExpr =struct {
-    
+pub const SortVal = struct {
+    op_minus: Optional(Terminal(V.MINUS)),
+    sort_by: Terminal(V.IDENTIFIER),
 };
 
-pub const PageExpr =struct {
-    
+pub const SortVals = Separated(V.COMMA, SortVal);
+
+pub const SortExpr = struct {
+    _0: Terminal(V.KEYWORD_SORT),
+    _1: Terminal(V.LEFT_BRACE),
+    sort_vals: SortVals,
+    _2: Terminal(V.RIGHT_BRACE),
+};
+
+pub const PageVals = Separated(V.COMMA, Value);
+
+pub const PageExpr = struct {
+    _0: Terminal(V.KEYWORD_PAGE),
+    _1: Terminal(V.LEFT_BRACE),
+    page_vals: PageVals,
+    _2: Terminal(V.RIGHT_BRACE),
 };
 
 pub const ForExprPtr = struct {
