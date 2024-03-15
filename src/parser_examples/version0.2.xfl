@@ -28,7 +28,9 @@ NotDeleted(session, id) :-
     PostDeleted(@session: Session, false).
 
 fn count(prev: Int, _next: Void): Int {
-    var result = add(prev, 1);
+    var result: Int = add(prev, 1);
+    var something: String;
+    something = "asdf";
     return result;
 }
 
