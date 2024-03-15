@@ -29,13 +29,14 @@ NotDeleted(session, id) :-
 
 fn count(prev: Int, _next: Void): Int {
     var result: Int = add(prev, 1);
-    var something: String;
+    var something: String = "";
     something = "asdf";
     return result;
 }
 
 fn sum(prev: Int, next: Int): Int {
-    return add(prev, next);
+    // return add(prev, next);
+    return "asdf";
 }
 
 fn max(prev: Int, next: Int): Int {

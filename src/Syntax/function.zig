@@ -17,10 +17,8 @@ pub const VarInitStatement = struct {
     _1: Terminal(V.COLON),
     ty: Terminal(V.IDENTIFIER),
 
-    op_value: Optional(struct {
-        _2: Terminal(V.EQUALS),
-        value: expr.Value,
-    }),
+    _2: Terminal(V.EQUALS),
+    value: expr.Value,
 
     _3: Terminal(V.SEMICOLON),
 };

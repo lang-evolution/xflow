@@ -104,7 +104,7 @@ pub fn preprocessorUndeclaredAttribute(self: *Reporter, attribute: Terminal(V.ID
 }
 
 pub fn preprocessorInvalidType(self: *Reporter, location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "type must be 'Bool', 'Int', 'String', 'Id', 'Session', 'HTML' or <HeadClause>.Item", .{}), location);
+    try self.reportAtLocation(try allocPrint(self.allocator, "type must be 'Bool', 'Int', 'String', 'Void', 'Id', 'Session', 'HTML' or <HeadClause>.Item", .{}), location);
 }
 
 pub fn preprocessorInvalidItemType(self: *Reporter, location: Location, valid_item_types: []const []const u8) !void {

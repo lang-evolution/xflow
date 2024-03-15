@@ -9,6 +9,7 @@ const Parser = @import("./Parser.zig");
 const Token = @import("./Token.zig");
 const Location = @import("./Location.zig");
 const template = @import("./Syntax/template.zig");
+const function = @import("./Syntax/function.zig");
 const V = Token.Variant;
 const Terminal = Parser.Terminal;
 const Optional = Parser.Optional;
@@ -34,6 +35,7 @@ xflow_file: Syntax.XFlowFile,
 reporter: ?*Reporter,
 rules: std.ArrayList(rule.Rule),
 templates: std.ArrayList(template.Template),
+functions: std.ArrayList(function.Function),
 
 pub const LoopVarReference = struct {
     id: u64,
@@ -137,6 +139,7 @@ pub const BuiltinValueType = enum {
     id,
     string,
     int,
+    void,
     html,
 };
 
@@ -365,6 +368,8 @@ fn validateType(self: *Preprocessor, ty: expr.Property) !Type {
 
         if (std.mem.eql(u8, term_value, "String")) {
             return .{ .builtin = .string };
+        } else if (std.mem.eql(u8, term_value, "Void")) {
+            return .{ .builtin = .void };
         } else if (std.mem.eql(u8, term_value, "Session")) {
             return .{ .builtin = .session };
         } else if (std.mem.eql(u8, term_value, "Bool")) {
@@ -433,8 +438,7 @@ fn validateDotProperty(self: *Preprocessor, base: Terminal(V.IDENTIFIER), proper
                     try valid_attribute_names.put(check_body_field.field.term_value.?, {});
 
                     if (std.mem.eql(u8, property.term_value.?, check_body_field.field.term_value.?)) {
-                        const sep_items = try self.allocator.dupe(Terminal(V.IDENTIFIER), &.{check_body_field.ty});
-                        return try self.validateType(.{ .sep_items = sep_items });
+                        return try self.validateTypeIdentifier(check_body_field.ty);
                     }
                 }
             }
@@ -602,6 +606,7 @@ pub fn typeToString(allocator: std.mem.Allocator, ty: Type) ![]const u8 {
         .builtin => |builtin| {
             return switch (builtin) {
                 .boolean => "Bool",
+                .void => "Void",
                 .html => "HTML",
                 .id => "Id",
                 .session => "Session",
@@ -774,8 +779,7 @@ fn validateSaveOrDeleteStruct(self: *Preprocessor, save_struct_expr: expr.SaveOr
                 if (std.mem.eql(u8, save_struct_expr.name.term_value.?, inner_check_body_field.clause_name.term_value.?) and
                     value_index == inner_check_body_field.index)
                 {
-                    const sep_items = try self.allocator.dupe(Terminal(V.IDENTIFIER), &.{inner_check_body_field.ty});
-                    const other_ty = try self.validateType(.{ .sep_items = sep_items });
+                    const other_ty = try self.validateTypeIdentifier(inner_check_body_field.ty);
                     const other_ty_to_str = try typeToString(self.allocator, other_ty);
                     actual_type_str = other_ty_to_str;
 
@@ -1265,6 +1269,63 @@ fn validateRules(self: *Preprocessor) !void {
     }
 }
 
+pub fn validateTypeIdentifier(self: *Preprocessor, identifier: Terminal(V.IDENTIFIER)) !Type {
+    const sep_items = try self.allocator.dupe(Terminal(V.IDENTIFIER), &.{identifier});
+    return try self.validateType(.{ .sep_items = sep_items });
+}
+
+pub fn validateStatements(self: *Preprocessor, statements: []const function.Statement, variables: []const Variable, return_ty: Type) !void {
+    var updated_variables = std.ArrayList(Variable).init(self.allocator);
+    try updated_variables.appendSlice(variables);
+    
+    for (statements) |statement| {
+        switch (statement) {
+            .if_statement => |if_statement| {
+                _ = if_statement;
+            },
+            .return_statement => |return_statement| {
+                const ty = try self.validateValue(return_statement.value, updated_variables.items);
+                if (!std.meta.eql(ty, return_ty)) {
+                    if (self.reporter) |reporter| {
+                        try reporter.preprocessorWrongQueryPropType(try typeToString(self.allocator, ty), try typeToString(self.allocator, return_ty), calcValueLocation(return_statement.value));
+                    }
+                    return error.PreprocessorWrongQueryPropType;
+                }
+            },
+            .var_init_statement => |var_init_statement| {
+                const ty = try self.validateTypeIdentifier(var_init_statement.ty);
+                try updated_variables.append(.{
+                    .name = var_init_statement.name,
+                    .ty = ty,
+                });
+            },
+            .var_assign_statement => |var_assign_statement| {
+                // nothing to do here
+                _ = var_assign_statement;
+            },
+        }
+    }
+}
+
+pub fn validateFunctions(self: *Preprocessor) !void {
+    for (self.functions.items) |inner_function| {
+        var variables = std.ArrayList(Variable).init(self.allocator);
+
+        if (optToOpt(inner_function.args)) |args| {
+            for (args.sep_items) |arg| {
+                const ty = try self.validateTypeIdentifier(arg.ty);
+                try variables.append(.{
+                    .name = arg.name,
+                    .ty = ty,
+                });
+            }
+        }
+        const return_ty = try self.validateTypeIdentifier(inner_function.return_type);
+
+        try self.validateStatements(inner_function.statements, variables.items, return_ty);
+    }
+}
+
 pub fn initSingleSaveIdInstances(self: *Preprocessor) !std.ArrayList([]const u8) {
     var single_save_id_instances = std.ArrayList([]const u8).init(self.allocator);
     outer: for (self.id_instances.items, 0..) |id_instance, id_instance_index| {
@@ -1314,11 +1375,11 @@ pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, reporter
 
     var rules = std.ArrayList(rule.Rule).init(allocator);
     var templates = std.ArrayList(template.Template).init(allocator);
+    var functions = std.ArrayList(function.Function).init(allocator);
     for (xflow_file.items) |item| {
         switch (item) {
-            .function => |function| {
-                // TODO validate function
-                _ = function;
+            .function => |inner_function| {
+                try functions.append(inner_function);
             },
             .import => |import| {
                 // TODO validate import
@@ -1337,9 +1398,9 @@ pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, reporter
         .allocator = allocator,
         .rules = rules,
         .templates = templates,
+        .functions = functions,
         .reporter = reporter,
         .xflow_file = xflow_file,
-        // .hashed_rules = try initHashedRules(allocator, rules),
         .body_clauses = try initBodyClauses(allocator, rules),
         .check_body_fields = try initCheckBodyField(allocator, rules),
         .id_instances = std.ArrayList(IdInstanceScan).init(allocator),
@@ -1349,6 +1410,7 @@ pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, reporter
         .action_scans = std.ArrayList(ActionScan).init(allocator),
         .inside_save = null,
     };
+    try preprocessor.validateFunctions();
     try preprocessor.validateRules();
     try preprocessor.validateTemplates();
 
