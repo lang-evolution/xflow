@@ -20,12 +20,12 @@ PostCommentCount(session, post_id, count()) :- CommentId(@session: Session, @pos
 RandomSum(session, id, sum(value)) :- SumInput(@session: Session, @id: Id, value: Int).
 
 DeletedMessage(session, id, deletedMessage(deleted)) :-
-    PostId(@session, @id),
+    PostId(@session: Session, @id: Id),
     PostDeleted(@session: Session, deleted: Bool).
 
 NotDeleted(session, id) :-
-    PostId(@session, @id),
-    PostDeleted(@session, false).
+    PostId(@session: Session, @id: Id),
+    PostDeleted(@session: Session, false).
 
 fn count(prev: Int, _next: Void): Int {
     return add(prev, 1);

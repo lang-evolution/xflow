@@ -19,21 +19,25 @@ pub const Boolean = union(enum) {
     value_false: Terminal(V.KEYWORD_FALSE),
 };
 
-pub const Value = union(enum) {
-    quote: Terminal(V.QUOTED_TEXT),
+pub const LiteralValue = union(enum) {
+    string: Terminal(V.QUOTED_TEXT),
     int: Terminal(V.INTEGER),
-    id_instance: Terminal(V.ID_INSTANCE),
-    non_quote_value: NonQuoteValue,
     boolean: Boolean,
 };
 
-pub const NonQuoteValue = struct {
+pub const Value = union(enum) {
+    id_instance: Terminal(V.ID_INSTANCE),
+    prop_or_call: PropOrCallValue,
+    literal: LiteralValue,
+};
+
+pub const PropOrCallValue = struct {
     property: Property,
-    // call_w_braces: Optional(struct {
-    //     _0: Terminal(V.LEFT_BRACE),
-    //     call: Optional(*const Values),
-    //     _1: Terminal(V.RIGHT_BRACE),
-    // }),
+    call_w_braces: Optional(struct {
+        _0: Terminal(V.LEFT_BRACE),
+        call: Optional(*const Values),
+        _1: Terminal(V.RIGHT_BRACE),
+    }),
 };
 
 pub const QueryVal = struct {

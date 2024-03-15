@@ -271,27 +271,32 @@ pub fn initBodyClauses(allocator: std.mem.Allocator, rules: std.ArrayList(rule.R
         for (inner_rule.body.sep_items) |body_item| {
             var body_fields = std.ArrayList(BodyField).init(allocator);
             const name_hash = hash(body_item.name.term_value.?);
-            for (body_item.attributes.sep_items) |attribute| {
-                var primary_key = false;
-                const field_hash = hash(attribute.name.term_value.?);
-                switch (attribute.primary_key) {
-                    .some => {
-                        primary_key = true;
+            for (body_item.attributes.sep_items) |var_or_literal| {
+                switch (var_or_literal) {
+                    .literal => {},
+                    .variable => |attribute| {
+                        var primary_key = false;
+                        const field_hash = hash(attribute.name.term_value.?);
+                        switch (attribute.primary_key) {
+                            .some => {
+                                primary_key = true;
+                            },
+                            else => {},
+                        }
+
+                        var ty: u8 = 0;
+                        const ty_str = attribute.ty.term_value.?;
+                        if (std.mem.eql(u8, "Session", ty_str)) {
+                            ty = 0;
+                        } else if (std.mem.eql(u8, "Id", ty_str)) {
+                            ty = 1;
+                        } else if (std.mem.eql(u8, "String", ty_str)) {
+                            ty = 2;
+                        }
+
+                        try body_fields.append(.{ .primary_key = primary_key, .field = field_hash, .ty = ty });
                     },
-                    else => {},
                 }
-
-                var ty: u8 = 0;
-                const ty_str = attribute.ty.term_value.?;
-                if (std.mem.eql(u8, "Session", ty_str)) {
-                    ty = 0;
-                } else if (std.mem.eql(u8, "Id", ty_str)) {
-                    ty = 1;
-                } else if (std.mem.eql(u8, "String", ty_str)) {
-                    ty = 2;
-                }
-
-                try body_fields.append(.{ .primary_key = primary_key, .field = field_hash, .ty = ty });
             }
 
             try body_clauses.append(.{ .name = name_hash, .fields = body_fields });
@@ -319,27 +324,32 @@ fn initCheckBodyField(allocator: std.mem.Allocator, rules: std.ArrayList(Syntax.
 
     for (rules.items) |inner_rule| {
         for (inner_rule.body.sep_items) |body_item| {
-            for (body_item.attributes.sep_items, 0..) |attribute, attribute_index| {
-                var primary_key: ?Terminal(V.AT) = null;
-                switch (attribute.primary_key) {
-                    .some => |inner_primary_key| {
-                        primary_key = inner_primary_key;
-                    },
-                    else => {},
-                }
+            for (body_item.attributes.sep_items, 0..) |var_or_literal, attribute_index| {
+                switch (var_or_literal) {
+                    .literal => {},
+                    .variable => |attribute| {
+                        var primary_key: ?Terminal(V.AT) = null;
+                        switch (attribute.primary_key) {
+                            .some => |inner_primary_key| {
+                                primary_key = inner_primary_key;
+                            },
+                            else => {},
+                        }
 
-                try check_body_fields.append(.{
-                    .rule = inner_rule.head.name,
-                    .rule_hash = hash(inner_rule.head.name.term_value.?),
-                    .clause_name = body_item.name,
-                    .clause_hash = hash(body_item.name.term_value.?),
-                    .primary_key = primary_key,
-                    .field = attribute.name,
-                    .field_hash = hash(attribute.name.term_value.?),
-                    .ty = attribute.ty,
-                    .index = attribute_index,
-                    .attribute_len = body_item.attributes.sep_items.len,
-                });
+                        try check_body_fields.append(.{
+                            .rule = inner_rule.head.name,
+                            .rule_hash = hash(inner_rule.head.name.term_value.?),
+                            .clause_name = body_item.name,
+                            .clause_hash = hash(body_item.name.term_value.?),
+                            .primary_key = primary_key,
+                            .field = attribute.name,
+                            .field_hash = hash(attribute.name.term_value.?),
+                            .ty = attribute.ty,
+                            .index = attribute_index,
+                            .attribute_len = body_item.attributes.sep_items.len,
+                        });
+                    },
+                }
             }
         }
     }
@@ -449,21 +459,25 @@ fn validateDotProperty(self: *Preprocessor, base: Terminal(V.IDENTIFIER), proper
 
 fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Variable) !Type {
     switch (value) {
-        .boolean => {
-            return .{ .builtin = .boolean };
-        },
-        .int => {
-            return .{ .builtin = .int };
-        },
-        .quote => {
-            return .{ .builtin = .string };
+        .literal => |literal| {
+            switch (literal) {
+                .boolean => {
+                    return .{ .builtin = .boolean };
+                },
+                .int => {
+                    return .{ .builtin = .int };
+                },
+                .string => {
+                    return .{ .builtin = .string };
+                },
+            }
         },
         .id_instance => |id_instance| {
             try self.id_instances.append(.{ .name = id_instance.term_value.?, .inside_save = self.inside_save });
             return .{ .builtin = .id };
         },
-        .non_quote_value => |non_quote_value| {
-            const items = non_quote_value.property.sep_items;
+        .prop_or_call => |prop_or_call| {
+            const items = prop_or_call.property.sep_items;
 
             // disable gen_id() function for now
 
@@ -534,8 +548,7 @@ fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Vari
 fn terminalToValue(allocator: std.mem.Allocator, terminal: Terminal(V.IDENTIFIER)) !expr.Value {
     const sep_items: []const Terminal(V.IDENTIFIER) = try allocator.dupe(Terminal(V.IDENTIFIER), &.{terminal});
     const property: expr.Property = .{ .sep_items = @constCast(sep_items) };
-    // return .{ .non_quote_value = .{ .property = property, .call_w_braces = .none } };
-    return .{ .non_quote_value = .{ .property = property } };
+    return .{ .prop_or_call = .{ .property = property, .call_w_braces = .none } };
 }
 
 fn stringHashMapToSlice(allocator: std.mem.Allocator, hash_map: std.StringHashMap(void)) ![]const []const u8 {
@@ -549,24 +562,28 @@ fn stringHashMapToSlice(allocator: std.mem.Allocator, hash_map: std.StringHashMa
 
 pub fn calcValueLocation(value: expr.Value) Location {
     switch (value) {
-        .boolean => |boolean| {
-            switch (boolean) {
-                .value_true => |inner_value| return inner_value.location,
-                .value_false => |inner_value| return inner_value.location,
+        .literal => |literal| {
+            switch (literal) {
+                .boolean => |boolean| {
+                    switch (boolean) {
+                        .value_true => |inner_value| return inner_value.location,
+                        .value_false => |inner_value| return inner_value.location,
+                    }
+                },
+                .int => |int| {
+                    return int.location;
+                },
+                .string => |string| {
+                    return string.location;
+                },
             }
-        },
-        .int => |int| {
-            return int.location;
-        },
-        .quote => |quote| {
-            return quote.location;
         },
         .id_instance => |id_instance| {
             return id_instance.location;
         },
-        .non_quote_value => |non_quote_value| {
-            const start = non_quote_value.property.sep_items[0].location;
-            const end = non_quote_value.property.sep_items[non_quote_value.property.sep_items.len - 1].location;
+        .prop_or_call => |prop_or_call| {
+            const start = prop_or_call.property.sep_items[0].location;
+            const end = prop_or_call.property.sep_items[prop_or_call.property.sep_items.len - 1].location;
 
             // switch (non_quote_value.call_w_braces) {
             //     .some => |call_w_braces| {

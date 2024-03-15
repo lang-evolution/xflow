@@ -9,17 +9,20 @@ const Reporter = @import("../Reporter.zig");
 const Token = @import("../Token.zig");
 const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
+const expr = @import("./expr.zig");
+
+pub const FunctionArguments = Separated(V.COMMA, Terminal(V.IDENTIFIER));
 
 pub const HeadAttributeFunction = struct {
     name: Terminal(V.IDENTIFIER),
     _0: Terminal(V.LEFT_BRACE),
-    argument: Terminal(V.IDENTIFIER),
+    argument: Optional(FunctionArguments),
     _1: Terminal(V.RIGHT_BRACE),
 };
 
 pub const HeadAttribute = union(enum) {
-    variable: Terminal(V.IDENTIFIER),
     function: HeadAttributeFunction,
+    variable: Terminal(V.IDENTIFIER),
 };
 
 pub const HeadAttributes = Separated(V.COMMA, HeadAttribute);
@@ -31,11 +34,16 @@ pub const HeadClause = struct {
     _1: Terminal(V.RIGHT_BRACE),
 };
 
-pub const BodyAttribute = struct {
+pub const BodyAttributeVar = struct {
     primary_key: Optional(Terminal(V.AT)),
     name: Terminal(V.IDENTIFIER),
     _0: Terminal(V.COLON),
     ty: Terminal(V.IDENTIFIER),
+};
+
+pub const BodyAttribute = union(enum) {
+    variable: BodyAttributeVar,
+    literal: expr.LiteralValue,
 };
 
 pub const BodyAttributes = Separated(V.COMMA, BodyAttribute);
