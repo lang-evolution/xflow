@@ -1274,22 +1274,53 @@ pub fn validateTypeIdentifier(self: *Preprocessor, identifier: Terminal(V.IDENTI
     return try self.validateType(.{ .sep_items = sep_items });
 }
 
-pub fn validateStatements(self: *Preprocessor, statements: []const function.Statement, variables: []const Variable, return_ty: Type) !void {
+pub fn validateStatements(self: *Preprocessor, statements: []const function.Statement, variables: []const Variable, return_ty: Type, return_ty_location: Location) !void {
     var updated_variables = std.ArrayList(Variable).init(self.allocator);
     try updated_variables.appendSlice(variables);
-    
+
     for (statements) |statement| {
         switch (statement) {
             .if_statement => |if_statement| {
-                _ = if_statement;
+                var inner_values = std.ArrayList(expr.Value).init(self.allocator);
+                var inner_statements = std.ArrayList(function.Statement).init(self.allocator);
+
+                try inner_values.append(if_statement.body.value);
+                try inner_statements.appendSlice(if_statement.body.inner_statements);
+
+                for (if_statement.if_else_statements) |if_else_statement| {
+                    try inner_values.append(if_else_statement.body.value);
+                    try inner_statements.appendSlice(if_else_statement.body.inner_statements);
+                }
+
+                if (optToOpt(if_statement.else_statement)) |else_statement| {
+                    try inner_statements.appendSlice(else_statement.inner_statements);
+                }
+
+                for (inner_values.items) |inner_value| {
+                    const ty = try self.validateValue(inner_value, updated_variables.items);
+                    const expected_type = .{ .builtin = .boolean };
+
+                    if (!std.meta.eql(ty, expected_type)) {
+                        if (self.reporter) |reporter| {
+                            try reporter.preprocessorIfStatementValueNotBool(try typeToString(self.allocator, ty), calcValueLocation(inner_value));
+                        }
+                        return error.PreprocessorIfStatementValueNotBool;
+                    }
+                }
+
+                // const ty = try self.validateValue(if_statement.value, updated_variables.items);
+                // const expected_type = .{ .builtin = .boolean };
+
+                // if (!std.meta.eql(ty, expected_type)) {
+                // }
             },
             .return_statement => |return_statement| {
                 const ty = try self.validateValue(return_statement.value, updated_variables.items);
                 if (!std.meta.eql(ty, return_ty)) {
                     if (self.reporter) |reporter| {
-                        try reporter.preprocessorWrongQueryPropType(try typeToString(self.allocator, ty), try typeToString(self.allocator, return_ty), calcValueLocation(return_statement.value));
+                        try reporter.preprocessorWrongReturnType(try typeToString(self.allocator, ty), try typeToString(self.allocator, return_ty), calcValueLocation(return_statement.value), return_ty_location);
                     }
-                    return error.PreprocessorWrongQueryPropType;
+                    return error.PreprocessorWrongReturnType;
                 }
             },
             .var_init_statement => |var_init_statement| {
@@ -1298,9 +1329,11 @@ pub fn validateStatements(self: *Preprocessor, statements: []const function.Stat
                     .name = var_init_statement.name,
                     .ty = ty,
                 });
+
+                // TODO validate that value matches type
             },
             .var_assign_statement => |var_assign_statement| {
-                // nothing to do here
+                // TODO validate that type is correct
                 _ = var_assign_statement;
             },
         }
@@ -1322,7 +1355,7 @@ pub fn validateFunctions(self: *Preprocessor) !void {
         }
         const return_ty = try self.validateTypeIdentifier(inner_function.return_type);
 
-        try self.validateStatements(inner_function.statements, variables.items, return_ty);
+        try self.validateStatements(inner_function.statements, variables.items, return_ty, inner_function.return_type.location);
     }
 }
 

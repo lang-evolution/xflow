@@ -222,6 +222,16 @@ pub fn preprocessorDuplicateBodyClause(self: *Reporter, name0: Terminal(V.IDENTI
     try self.reportAtLocation(try allocPrint(self.allocator, "duplicate here", .{}), name1.location);
 }
 
+pub fn preprocessorWrongReturnType(self: *Reporter, wrong_type: []const u8, correct_type: []const u8, return_location: Location, return_ty_location: Location) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "return value has type '{s}' but it should have type '{s}'", .{ wrong_type, correct_type }), return_location);
+    
+    try self.reportAtLocation(try allocPrint(self.allocator, "return type was defined here", .{ }), return_ty_location);
+}
+
+pub fn preprocessorIfStatementValueNotBool(self: *Reporter, wrong_type: []const u8, location: Location) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "if statements can only accept 'Bool' types but a '{s}' type was found", .{wrong_type}), location);
+}
+
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;

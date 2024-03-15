@@ -36,14 +36,15 @@ fn count(prev: Int, _next: Void): Int {
 
 fn sum(prev: Int, next: Int): Int {
     // return add(prev, next);
-    return "asdf";
+    return 0;
 }
 
 fn max(prev: Int, next: Int): Int {
-    if (greaterThan(next, current)) {
+    if (1) {
         return next;
     } else if (false) {
         // ignore this
+        var a: String = asdf();
     } else {
         return current;
     }
