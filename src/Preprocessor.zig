@@ -1322,7 +1322,7 @@ pub fn validateStatements(self: *Preprocessor, statements: []const function.Stat
             },
             .var_init_statement => |var_init_statement| {
                 const value_ty = try self.validateValue(var_init_statement.value, updated_variables.items);
-                
+
                 const ty = try self.validateTypeIdentifier(var_init_statement.ty);
                 try updated_variables.append(.{
                     .name = var_init_statement.name,
@@ -1338,8 +1338,37 @@ pub fn validateStatements(self: *Preprocessor, statements: []const function.Stat
                 }
             },
             .var_assign_statement => |var_assign_statement| {
-                // TODO validate that type is correct
-                _ = var_assign_statement;
+                const value_ty = try self.validateValue(var_assign_statement.value, updated_variables.items);
+
+                var variable_index: usize = updated_variables.items.len;
+
+                var var_found = false;
+                while (variable_index > 0) {
+                    variable_index -= 1;
+                    const variable = updated_variables.items[variable_index];
+                    if (std.mem.eql(u8, var_assign_statement.name.term_value.?, variable.name.term_value.?)) {
+                        if (!variable.mutable) {
+                            if (self.reporter) |reporter| {
+                                try reporter.preprocessorIdentifierIsNotMutable(var_assign_statement.name.term_value.?, var_assign_statement.name.location);
+                            }
+                            return error.PreprocessorIdentifierIsNotMutable;
+                        } else if (!std.meta.eql(value_ty, variable.ty)) {
+                            if (self.reporter) |reporter| {
+                                try reporter.preprocessorExistingAssignNotMatchingType(try typeToString(self.allocator, variable.ty), calcValueLocation(var_assign_statement.value), variable.name.location);
+                            }
+                            return error.PreprocessorExistingAssignNotMatchingType;
+                        } else {
+                            var_found = true;
+                        }
+                    }
+                }
+
+                if (!var_found) {
+                    if (self.reporter) |reporter| {
+                        try reporter.preprocessorVariableNotDefined(var_assign_statement.name.location);
+                    }
+                    return error.PreprocessorVariableNotDefined;
+                }
             },
         }
     }

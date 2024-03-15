@@ -236,6 +236,20 @@ pub fn preprocessorAssignNotMatchingType(self: *Reporter, correct_type: []const 
     try self.reportAtLocation(try allocPrint(self.allocator, "assigned value should have type '{s}'", .{correct_type}), location);
 }
 
+pub fn preprocessorIdentifierIsNotMutable(self: *Reporter, identifier_name: []const u8, location: Location) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "identifier '{s}' is not mutable", .{identifier_name}), location);
+}
+
+pub fn preprocessorExistingAssignNotMatchingType(self: *Reporter, correct_type: []const u8, location: Location, variable_location: Location) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "assigned value should have type '{s}'", .{correct_type}), location);
+    
+    try self.reportAtLocation(try allocPrint(self.allocator, "variable was defined here", .{}), variable_location);
+}
+
+pub fn preprocessorVariableNotDefined(self: *Reporter, location: Location) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "undefined variable (variable needs to be initialized with 'var ..')", .{}), location);
+}
+
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;
@@ -261,7 +275,7 @@ pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !v
             }
         }
 
-        try self.reportAtLocation(try allocPrint(self.allocator, "expected {s}, found {s}", .{ expected_message, found_var }), location);
+        try self.reportAtLocation(try allocPrint(self.allocator, "parser expected {s}, found {s}", .{ expected_message, found_var }), location);
     } else {
         std.debug.print("Strange parser error - no EOF given", .{});
     }

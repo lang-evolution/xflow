@@ -44,7 +44,7 @@ fn max(prev: Int, next: Int): Int {
         return next;
     } else if (false) {
         // ignore this
-        var a: String = 1;
+        var a: String = "";
     } else {
         return 0;
     }
