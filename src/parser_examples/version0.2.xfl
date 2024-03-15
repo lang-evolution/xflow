@@ -15,9 +15,9 @@ CommentForm(session, post_id, id, body, deleted) :-
 
 AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 
-PostCommentCount(session, post_id, count()) :- CommentId(@session: Session, @post_id: Id, @id: Id).
+PostCommentCount(session, post_id, $count()) :- CommentId(@session: Session, @post_id: Id, @id: Id).
 
-RandomSum(session, id, sum(value)) :- SumInput(@session: Session, @id: Id, value: Int).
+RandomSum(session, id, $sum(value)) :- SumInput(@session: Session, @id: Id, value: Int).
 
 DeletedMessage(session, id, deletedMessage(deleted)) :-
     PostId(@session: Session, @id: Id),
@@ -28,7 +28,8 @@ NotDeleted(session, id) :-
     PostDeleted(@session: Session, false).
 
 fn count(prev: Int, _next: Void): Int {
-    return add(prev, 1);
+    var result = add(prev, 1);
+    return result;
 }
 
 fn sum(prev: Int, next: Int): Int {
@@ -77,7 +78,7 @@ fn deletedMessage(deleted: Bool): String {
 <div>
     <form class="p-8" .save=[PostForm{ session } as Post]>
         // <input type="hidden" .save=[PostId(session,  &post_id)] />
-        <input class=["p-4 border border-zinc-400 mr-2", keep(false, " border-amber-500"), keep(true, " p-6")] placeholder="Id" .save=[PostId(session, &post_id)] />
+        <input class=[concat("p-4 border border-zinc-400 mr-2", keep(false, ""))] placeholder="Id" .save=[PostId(session, &post_id)] />
         <input class="p-4 border border-zinc-400 mr-2" placeholder="SetDeletedFalse" .save=[PostDeleted(session, false)] />
         <input class="p-4 border border-zinc-400" placeholder="Comment Page" .save=[PostCommentPage(session, save_int)] />
 

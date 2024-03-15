@@ -14,6 +14,7 @@ const expr = @import("./expr.zig");
 pub const FunctionArguments = Separated(V.COMMA, Terminal(V.IDENTIFIER));
 
 pub const HeadAttributeFunction = struct {
+    reduce: Optional(Terminal(V.DOLLAR)),
     name: Terminal(V.IDENTIFIER),
     _0: Terminal(V.LEFT_BRACE),
     argument: Optional(FunctionArguments),

@@ -308,6 +308,7 @@ fn scanToken(self: *Scanner) void {
             }
         },
         '=' => self.appendToken(V.EQUALS),
+        '$' => self.appendToken(V.DOLLAR),
         ' ', '\r', '\t', '\n' => {},
         else => {
             if (self.matchKeyword("as", false)) {
@@ -336,6 +337,8 @@ fn scanToken(self: *Scanner) void {
                 self.appendToken(V.KEYWORD_IF);
             } else if (self.matchKeyword("else", false)) {
                 self.appendToken(V.KEYWORD_ELSE);
+            } else if (self.matchKeyword("var", false)) {
+                self.appendToken(V.KEYWORD_VAR);
             } else if (validIntChar(c)) {
                 self.integer();
             } else if (validIdentifierFirstChar(c)) {

@@ -11,6 +11,14 @@ const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
 const expr = @import("./expr.zig");
 
+pub const VarStatement = struct {
+    _0: Terminal(V.KEYWORD_VAR),
+    name: Terminal(V.IDENTIFIER),
+    _1: Terminal(V.EQUALS),
+    value: expr.Value,
+    _2: Terminal(V.SEMICOLON),
+};
+
 pub const ReturnStatement = struct {
     _0: Terminal(V.KEYWORD_RETURN),
     value: expr.Value,
@@ -49,6 +57,7 @@ pub const IfStatement = struct {
 pub const Statement = union(enum) {
     if_statement: IfStatement,
     return_statement: ReturnStatement,
+    var_statement: VarStatement,
 };
 
 pub const FunctionArg = struct {

@@ -22,6 +22,7 @@ pub const Variant = enum {
     QUOTED_TEXT,
     TEMPLATE_DELIMITER,
     EQUALS,
+    DOLLAR,
 
     TEMPLATE_REF, // in the format: .Post
 
@@ -46,6 +47,7 @@ pub const Variant = enum {
     KEYWORD_RETURN,
     KEYWORD_IF,
     KEYWORD_ELSE,
+    KEYWORD_VAR,
 
     KEYWORD_TRUE,
     KEYWORD_FALSE,
@@ -76,6 +78,7 @@ pub fn stringify(variant: Variant) []const u8 {
         .QUOTED_TEXT => "quoted text",
         .TEMPLATE_DELIMITER => "```",
         .EQUALS => "=",
+        .DOLLAR => "$",
 
         .TEMPLATE_REF => "template reference",
 
@@ -98,6 +101,7 @@ pub fn stringify(variant: Variant) []const u8 {
         .KEYWORD_RETURN => "keyword return",
         .KEYWORD_IF => "keyword if",
         .KEYWORD_ELSE => "keyword else",
+        .KEYWORD_VAR => "keyword var",
 
         .KEYWORD_TRUE => "keyword true",
         .KEYWORD_FALSE => "keyword false",
