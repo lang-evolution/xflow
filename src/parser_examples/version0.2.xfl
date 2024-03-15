@@ -1,4 +1,4 @@
-import std from "std"
+import { count, sum } from "std"
 import other from "./other.xfl"
 
 PostForm(session, id, deleted, comment_page) :-
