@@ -37,27 +37,39 @@ pub const Fact = struct {
 };
 
 pub const ForLoopDiffs = struct {
-    for_loop: u64 = 0,
+    for_loop_hash: u64 = 0,
     diff_items: DiffItems,
 };
 
 pub const DiffItem = struct {
     primary_keys_hash: u64 = 0,
-    append_after: ?u64 = 0,
     operation: DiffOperation = .remove,
 };
 
+pub const AddPosition = union(enum) {
+    first: void,
+    after: u64,
+};
+
+pub const DiffAdd = struct {
+    values: []const BuiltinValue,
+    position: AddPosition,
+};
+
+pub const DiffUpate = struct {
+    values: []const ?BuiltinValue,
+    position: u64,
+};
+
 pub const DiffOperation = union(enum) {
-    // TODO append after
-    add: []const BuiltinValue,
-    update: []const ?BuiltinValue,
+    add: DiffAdd,
+    update: DiffUpate,
     remove: void,
 };
 
 pub const Derivation = struct {
     rule: u64 = 0,
     fields: FactFields,
-    // fact_sources: FactSources,
 };
 
 pub fn match(self: *IncrementalMatcher, derivations: *Derivations, session: u64) !void {
