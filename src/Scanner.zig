@@ -332,6 +332,10 @@ fn scanToken(self: *Scanner) void {
                 self.appendToken(V.KEYWORD_FN);
             } else if (self.matchKeyword("return", false)) {
                 self.appendToken(V.KEYWORD_RETURN);
+            } else if (self.matchKeyword("if", false)) {
+                self.appendToken(V.KEYWORD_IF);
+            } else if (self.matchKeyword("else", false)) {
+                self.appendToken(V.KEYWORD_ELSE);
             } else if (validIntChar(c)) {
                 self.integer();
             } else if (validIdentifierFirstChar(c)) {

@@ -44,6 +44,8 @@ pub const Variant = enum {
     KEYWORD_IMPORT,
     KEYWORD_FN,
     KEYWORD_RETURN,
+    KEYWORD_IF,
+    KEYWORD_ELSE,
 
     KEYWORD_TRUE,
     KEYWORD_FALSE,
@@ -94,6 +96,8 @@ pub fn stringify(variant: Variant) []const u8 {
         .KEYWORD_IMPORT => "keyword import",
         .KEYWORD_FN => "keyword fn",
         .KEYWORD_RETURN => "keyword return",
+        .KEYWORD_IF => "keyword if",
+        .KEYWORD_ELSE => "keyword else",
 
         .KEYWORD_TRUE => "keyword true",
         .KEYWORD_FALSE => "keyword false",

@@ -38,6 +38,8 @@ fn sum(prev: Int, next: Int): Int {
 fn max(prev: Int, next: Int): Int {
     if (greaterThan(next, current)) {
         return next;
+    } else if (false) {
+        // ignore this
     } else {
         return current;
     }

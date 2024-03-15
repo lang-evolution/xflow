@@ -17,8 +17,38 @@ pub const ReturnStatement = struct {
     _1: Terminal(V.SEMICOLON),
 };
 
+pub const IfBody = struct {
+    _1: Terminal(V.LEFT_BRACE),
+    value: expr.Value,
+    _2: Terminal(V.RIGHT_BRACE),
+    _3: Terminal(V.LEFT_CURLY_BRACE),
+    inner_statements: []const Statement,
+    _4: Terminal(V.RIGHT_CURLY_BRACE),
+};
+
+pub const ElseIfStatement = struct {
+    _0: Terminal(V.KEYWORD_ELSE),
+    _1: Terminal(V.KEYWORD_IF),
+    body: IfBody,
+};
+
+pub const ElseStatement = struct {
+    _0: Terminal(V.KEYWORD_ELSE),
+    _1: Terminal(V.LEFT_CURLY_BRACE),
+    inner_statements: []const Statement,
+    _2: Terminal(V.RIGHT_CURLY_BRACE),
+};
+
+pub const IfStatement = struct {
+    _0: Terminal(V.KEYWORD_IF),
+    body: IfBody,
+    if_else_statements: []ElseIfStatement,
+    else_statement: Optional(ElseStatement),
+};
+
 pub const Statement = union(enum) {
-    ret: ReturnStatement,
+    if_statement: IfStatement,
+    return_statement: ReturnStatement,
 };
 
 pub const FunctionArg = struct {
