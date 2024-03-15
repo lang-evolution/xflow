@@ -328,6 +328,10 @@ fn scanToken(self: *Scanner) void {
                 self.appendToken(V.KEYWORD_PAGE);
             } else if (self.matchKeyword("import", false)) {
                 self.appendToken(V.KEYWORD_IMPORT);
+            } else if (self.matchKeyword("fn", false)) {
+                self.appendToken(V.KEYWORD_FN);
+            } else if (self.matchKeyword("return", false)) {
+                self.appendToken(V.KEYWORD_RETURN);
             } else if (validIntChar(c)) {
                 self.integer();
             } else if (validIdentifierFirstChar(c)) {

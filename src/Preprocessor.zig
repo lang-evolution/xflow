@@ -1316,6 +1316,10 @@ pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, reporter
     var templates = std.ArrayList(template.Template).init(allocator);
     for (xflow_file.items) |item| {
         switch (item) {
+            .function => |function| {
+                // TODO validate function
+                _ = function;
+            },
             .import => |import| {
                 // TODO validate import
                 _ = import;

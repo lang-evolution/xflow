@@ -42,6 +42,8 @@ pub const Variant = enum {
     KEYWORD_SORT,
     KEYWORD_PAGE,
     KEYWORD_IMPORT,
+    KEYWORD_FN,
+    KEYWORD_RETURN,
 
     KEYWORD_TRUE,
     KEYWORD_FALSE,
@@ -90,6 +92,8 @@ pub fn stringify(variant: Variant) []const u8 {
         .KEYWORD_SORT => "keyword sort",
         .KEYWORD_PAGE => "keyword page",
         .KEYWORD_IMPORT => "keyword import",
+        .KEYWORD_FN => "keyword fn",
+        .KEYWORD_RETURN => "keyword return",
 
         .KEYWORD_TRUE => "keyword true",
         .KEYWORD_FALSE => "keyword false",
