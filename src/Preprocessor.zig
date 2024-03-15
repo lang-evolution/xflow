@@ -192,6 +192,7 @@ pub const NameAndLocation = struct {
 const Variable = struct {
     name: Terminal(V.IDENTIFIER),
     ty: Type,
+    mutable: bool = false,
 };
 
 pub fn copyIntoBuiltinString(str: []const u8) BuiltinString {
@@ -1308,11 +1309,7 @@ pub fn validateStatements(self: *Preprocessor, statements: []const function.Stat
                     }
                 }
 
-                // const ty = try self.validateValue(if_statement.value, updated_variables.items);
-                // const expected_type = .{ .builtin = .boolean };
-
-                // if (!std.meta.eql(ty, expected_type)) {
-                // }
+                try self.validateStatements(inner_statements.items, updated_variables.items, return_ty, return_ty_location);
             },
             .return_statement => |return_statement| {
                 const ty = try self.validateValue(return_statement.value, updated_variables.items);
@@ -1324,13 +1321,21 @@ pub fn validateStatements(self: *Preprocessor, statements: []const function.Stat
                 }
             },
             .var_init_statement => |var_init_statement| {
+                const value_ty = try self.validateValue(var_init_statement.value, updated_variables.items);
+                
                 const ty = try self.validateTypeIdentifier(var_init_statement.ty);
                 try updated_variables.append(.{
                     .name = var_init_statement.name,
                     .ty = ty,
+                    .mutable = true,
                 });
 
-                // TODO validate that value matches type
+                if (!std.meta.eql(value_ty, ty)) {
+                    if (self.reporter) |reporter| {
+                        try reporter.preprocessorAssignNotMatchingType(try typeToString(self.allocator, ty), calcValueLocation(var_init_statement.value));
+                    }
+                    return error.PreprocessorAssignNotMatchingType;
+                }
             },
             .var_assign_statement => |var_assign_statement| {
                 // TODO validate that type is correct

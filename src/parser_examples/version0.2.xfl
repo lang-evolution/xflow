@@ -28,7 +28,7 @@ NotDeleted(session, id) :-
     PostDeleted(@session: Session, false).
 
 fn count(prev: Int, _next: Void): Int {
-    var result: Int = add(prev, 1);
+    var result: Int = 1;
     var something: String = "";
     something = "asdf";
     return result;
@@ -40,13 +40,13 @@ fn sum(prev: Int, next: Int): Int {
 }
 
 fn max(prev: Int, next: Int): Int {
-    if (1) {
+    if (false) {
         return next;
     } else if (false) {
         // ignore this
-        var a: String = asdf();
+        var a: String = 1;
     } else {
-        return current;
+        return 0;
     }
 }
 
