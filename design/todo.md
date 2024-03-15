@@ -18,3 +18,9 @@ this store is global - for loops with the same values are shared across users
 * add support for booleans
 * add aggregate functions
 * add SQL functions: https://www.techonthenet.com/sql_server/functions/index.php
+* add floats
+* add date
+* add boolean functions - if(something, a, b)
+* add functions
+* add 128 bit integers
+* add variable length strings
