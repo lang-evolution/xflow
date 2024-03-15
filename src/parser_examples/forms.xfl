@@ -49,7 +49,7 @@ RandomSum(session, id, sum(value)) :- SumInput(@session: Session, @id: Id, value
         <div class="text-2xl" asdf=[session]>"Session: " [session]</div>
         
         <div>
-            <div class="p-4" .for=[post_form in PostForm{ session } sort(id, -comment_page)]>
+            <div class="p-4" .for=[post_form in PostForm{ session } sort(id, comment_page true)]>
                 <div>"Post Form Id: " [post_form.id]</div>
                 <div class="p-4" .for=[comment_form in CommentForm{ deleted: false, post_id: post_form.id } page(post_form.comment_page, 10) ]>
                     <div>"Comment Form Id: " [comment_form.id]</div>

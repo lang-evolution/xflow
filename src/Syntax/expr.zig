@@ -54,8 +54,8 @@ pub const Query = struct {
 };
 
 pub const SortVal = struct {
-    op_minus: Optional(Terminal(V.MINUS)),
     sort_by: Terminal(V.IDENTIFIER),
+    invert: Optional(Value),
 };
 
 pub const SortVals = Separated(V.COMMA, SortVal);
