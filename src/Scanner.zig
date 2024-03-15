@@ -280,6 +280,7 @@ fn scanToken(self: *Scanner) void {
             }
         },
         '-' => self.appendToken(V.MINUS),
+        ';' => self.appendToken(V.SEMICOLON),
         '(' => self.appendToken(V.LEFT_BRACE),
         ')' => self.appendToken(V.RIGHT_BRACE),
         '{' => self.appendToken(V.LEFT_CURLY_BRACE),

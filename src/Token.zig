@@ -8,6 +8,7 @@ pub const Variant = enum {
     DOT,
     EOF, // End of file
     IDENTIFIER,
+    SEMICOLON,
     MINUS,
     LEFT_BRACE,
     RIGHT_BRACE,
@@ -63,6 +64,7 @@ pub fn stringify(variant: Variant) []const u8 {
         .EOF => "end of file",
         .IDENTIFIER => "identifier",
         .MINUS => "-",
+        .SEMICOLON => ";",
         .LEFT_BRACE => "(",
         .RIGHT_BRACE => ")",
         .LEFT_CURLY_BRACE => "{",
