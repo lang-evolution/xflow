@@ -41,12 +41,7 @@ pub const Variant = enum {
     KEYWORD_FROM,
     KEYWORD_SORT,
     KEYWORD_PAGE,
-
-    KEYWORD_COUNT,
-    KEYWORD_SUM,
-    KEYWORD_MIN,
-    KEYWORD_MAX,
-    KEYWORD_AVG,
+    KEYWORD_IMPORT,
 
     KEYWORD_TRUE,
     KEYWORD_FALSE,
@@ -94,12 +89,7 @@ pub fn stringify(variant: Variant) []const u8 {
         .KEYWORD_FROM => "keyword from",
         .KEYWORD_SORT => "keyword sort",
         .KEYWORD_PAGE => "keyword page",
-
-        .KEYWORD_COUNT => "keyword count",
-        .KEYWORD_SUM => "keyword sum",
-        .KEYWORD_MIN => "keyword min",
-        .KEYWORD_MAX => "keyword max",
-        .KEYWORD_AVG => "keyword avg",
+        .KEYWORD_IMPORT => "keyword import",
 
         .KEYWORD_TRUE => "keyword true",
         .KEYWORD_FALSE => "keyword false",

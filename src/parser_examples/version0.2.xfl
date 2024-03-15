@@ -1,3 +1,6 @@
+import std from "std"
+import other from "./other.xfl"
+
 PostForm(session, id, deleted, comment_page) :-
     PostId(@session: Session, @id: Id),
     PostDeleted(@session: Session, deleted: Bool),
@@ -16,41 +19,36 @@ PostCommentCount(session, post_id, count()) :- CommentId(@session: Session, @pos
 
 RandomSum(session, id, sum(value)) :- SumInput(@session: Session, @id: Id, value: Int).
 
-fn count(query: Query): Int {
-    var total = 0;
+DeletedMessage(session, id, deletedMessage(deleted)) :-
+    PostId(@session, @id),
+    PostDeleted(@session: Session, deleted: Bool).
 
-    for (_item in query) {
-        total = add(total, 1);
-    }
+NotDeleted(session, id) :-
+    PostId(@session, @id),
+    PostDeleted(@session, false).
 
-    return total;
+fn count(prev: Int, _next: Void): Int {
+    return add(prev, 1);
 }
 
-fn sum(query: Query, field: FieldOf<query>): Int {
-    var total = 0;
-
-    for (item in query) {
-        total = add(total, item[field]);
-    }
-
-    return total;
+fn sum(prev: Int, next: Int): Int {
+    return add(prev, next);
 }
 
-fn comment_forms_with_deleted_as(deleted: Bool): CommentForm {
-    var comment_forms = CommentForm { deleted };
-    return commment_forms;
+fn max(prev: Int, next: Int): Int {
+    if (greaterThan(next, current)) {
+        return next;
+    } else {
+        return current;
+    }
 }
 
-fn count_deleted_comment_forms(): Int {
-    var total = 0;
-    
-    var deleted_comment_forms = CommentForm { deleted };
-    
-    for (_item in deleted_comment_forms) {
-        total = add(total, 1);
+fn deletedMessage(deleted: Bool): String {
+    if(deleted) {
+        return "It was deleted";
+    } else {
+        return "It ws not deleted";
     }
-
-    return total;
 }
 
 ```Post(children: HTML, post: AllPosts.Item)

@@ -10,17 +10,20 @@ const Scanner = @import("./Scanner.zig");
 const rule = @import("./Syntax/rule.zig");
 const template = @import("./Syntax/template.zig");
 const html = @import("./Syntax/html.zig");
+const import = @import("./Syntax/import.zig");
 const Reporter = @import("./Reporter.zig");
 pub const Rule = rule.Rule;
 pub const Template = template.Template;
+pub const Import = import.Import;
 
-pub const Definition = union(enum) {
+pub const Item = union(enum) {
+    import: Import,
     rule: Rule,
     template: Template,
 };
 
 pub const XFlowFile = struct {
-    definitions: []const Definition,
+    items: []const Item,
     end_of_file: Terminal(V.EOF),
 };
 

@@ -1297,8 +1297,12 @@ pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, reporter
 
     var rules = std.ArrayList(rule.Rule).init(allocator);
     var templates = std.ArrayList(template.Template).init(allocator);
-    for (xflow_file.definitions) |definition| {
-        switch (definition) {
+    for (xflow_file.items) |item| {
+        switch (item) {
+            .import => |import| {
+                // TODO validate import
+                _ = import;
+            },
             .rule => |inner_rule| {
                 try rules.append(inner_rule);
             },
