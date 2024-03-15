@@ -1,0 +1,122 @@
+PostForm(session, id, deleted, comment_page) :-
+    PostId(@session: Session, @id: Id),
+    PostDeleted(@session: Session, deleted: Bool),
+    PostCommentPage(@session: Session, comment_page: Int). 
+
+AllPosts(id, name, body) :- Post(@id: Id, name: String, body: String).
+
+CommentForm(session, post_id, id, body, deleted) :-
+    CommentId(@session: Session, @post_id: Id, @id: Id),
+    CommentBody(@session: Session, @post_id: Id, body: String), 
+    CommentDeleted(@session: Session, @post_id: Id, deleted: Bool).
+
+AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
+
+PostCommentCount(session, post_id, count()) :- CommentId(@session: Session, @post_id: Id, @id: Id).
+
+RandomSum(session, id, sum(value)) :- SumInput(@session: Session, @id: Id, value: Int).
+
+fn count(query: Query): Int {
+    var total = 0;
+
+    for (_item in query) {
+        total = add(total, 1);
+    }
+
+    return total;
+}
+
+fn sum(query: Query, field: FieldOf<query>): Int {
+    var total = 0;
+
+    for (item in query) {
+        total = add(total, item[field]);
+    }
+
+    return total;
+}
+
+fn comment_forms_with_deleted_as(deleted: Bool): CommentForm {
+    var comment_forms = CommentForm { deleted };
+    return commment_forms;
+}
+
+fn count_deleted_comment_forms(): Int {
+    var total = 0;
+    
+    var deleted_comment_forms = CommentForm { deleted };
+    
+    for (_item in deleted_comment_forms) {
+        total = add(total, 1);
+    }
+
+    return total;
+}
+
+```Post(children: HTML, post: AllPosts.Item)
+<div>
+    // <div .init=['asdf' as something]>
+    //     <div>[something]</div>
+    // </div>
+    <div>[children]</div>
+    <div>[post.name]</div>
+    <div .bind=[post.body]>
+    </div>
+    <div>
+        "Comments:"
+        <div .for=[comment in AllComments{ post_id: post.id }]>
+            <div>[comment.body]</div>
+        </div>
+    </div>
+</div>
+```
+
+// Comment
+
+```Home()
+<div>
+    <form class="p-8" .save=[PostForm{ session } as Post]>
+        // <input type="hidden" .save=[PostId(session,  &post_id)] />
+        <input class=["p-4 border border-zinc-400 mr-2", keep(false, " border-amber-500"), keep(true, " p-6")] placeholder="Id" .save=[PostId(session, &post_id)] />
+        <input class="p-4 border border-zinc-400 mr-2" placeholder="SetDeletedFalse" .save=[PostDeleted(session, false)] />
+        <input class="p-4 border border-zinc-400" placeholder="Comment Page" .save=[PostCommentPage(session, save_int)] />
+
+        <div class="text-2xl">"Post Id: " [&post_id]</div>
+        <div class="text-2xl" asdf=[session]>"Session: " [session]</div>
+        
+        <div>
+            <div class="p-4" .for=[post_form in PostForm{ session } sort(id, comment_page true)]>
+                <div>"Post Form Id: " [post_form.id]</div>
+                <div class="p-4" .for=[comment_form in CommentForm{ deleted: false, post_id: post_form.id } page(post_form.comment_page, 10) ]>
+                    <div>"Comment Form Id: " [comment_form.id]</div>
+                </div>
+            </div>
+        </div>
+        
+        <form .save=[CommentId(session, &post_id, &comment_id), CommentBody(session, &post_id, ''), CommentDeleted(session, &post_id, false)]>
+            <button class="p-4 bg-amber-300 mt-2" type="submit">"New Comment"</button>
+        </form>
+
+        <div .for=[comment_form in CommentForm{ deleted: false }]>
+            <div>"Something Instance Id: " [&something]</div>
+            <div class="text-2xl text-amber-300">"Comment Form Id: " [comment_form.id]</div>
+            <form .save=[comment_form as Comment]>
+                <input class="p-4 border border-zinc-400" placeholder="Body" .save=[CommentBody(session, comment_form.post_id, save_string)] />
+            </form>
+            <form .save=[CommentDeleted(session, comment_form.post_id, true)]>
+                <button type="submit" class="p-4 bg-amber-300 mt-2" type="submit">"Delete Comment"</button>
+            </form>
+        </div>
+
+        <button class="p-4 bg-slate-400 mt-2" type="submit">"Create Post"</button>
+    </form>
+
+    // <div .for=[post in AllPosts{}]>
+    //     <.Post(post)>
+    //         "stuff"
+    //     </.Post>
+
+    //     <.Post2('asdf')/>
+    // </div>
+</div>
+```
