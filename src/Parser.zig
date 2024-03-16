@@ -5,6 +5,7 @@ const V = Token.Variant;
 const Location = @import("./Location.zig");
 const pretty = @import("pretty");
 const Reporter = @import("./Reporter.zig");
+const Pointer = std.builtin.Type.Pointer;
 
 allocator: std.mem.Allocator,
 tokens: []const Token,
@@ -12,8 +13,14 @@ token_offset: usize = 0,
 depth: usize = 0,
 reporter: ?*Reporter,
 last_between_scan: usize = 0,
+const_scan_positions: std.StringHashMap(ScanPosition),
 
 const Parser = @This();
+
+pub const ScanPosition = struct {
+    offset: usize,
+    depth: usize,
+};
 
 pub const Failure = struct {
     expected: V,
@@ -169,7 +176,7 @@ const ParserErrors = error{
     B_match_open_missing,
 };
 
-fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) {
+fn parseInner(self: *Parser, comptime T: type, depth: usize) ParserErrors!InnerParseResult(T) {
     if (comptime getBetweenOperators(T)) |between_operators| {
         var results = std.ArrayList(T.BetweenItem).init(self.allocator);
 
@@ -179,12 +186,12 @@ fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) 
         if (self.last_between_scan == self.token_offset) {
             return .{ .failures = prev_failures };
         }
-        self.last_between_scan = self.token_offset;
+        // self.last_between_scan = self.token_offset;
 
         outer: while (true) {
             var prev_offset = self.token_offset;
 
-            switch (try self.parseInner(T.Item)) {
+            switch (try self.parseInner(T.Item, depth + 1)) {
                 .success => |success| {
                     const result = success.result;
                     try prev_failures.appendSlice(success.prev_failures.items);
@@ -197,11 +204,11 @@ fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) 
                     break;
                 },
             }
-            
+
             prev_offset = self.token_offset;
 
             inline for (between_operators) |between_operator| {
-                switch (try self.parseInner(Terminal(between_operator))) {
+                switch (try self.parseInner(Terminal(between_operator), depth + 1)) {
                     .success => |success| {
                         try prev_failures.appendSlice(success.prev_failures.items);
                         try results.append(.{ .operator = between_operator });
@@ -236,7 +243,7 @@ fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) 
 
         while (true) {
             const prev_offset = self.token_offset;
-            switch (try self.parseInner(item_type)) {
+            switch (try self.parseInner(item_type, depth + 1)) {
                 .success => |success| {
                     const result = success.result;
                     try prev_failures.appendSlice(success.prev_failures.items);
@@ -249,7 +256,7 @@ fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) 
                     break;
                 },
             }
-            switch (try self.parseInner(Terminal(separator))) {
+            switch (try self.parseInner(Terminal(separator), depth + 1)) {
                 .success => |success| {
                     try prev_failures.appendSlice(success.prev_failures.items);
                 },
@@ -310,7 +317,7 @@ fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) 
                 var matching_field_location: ?Location = null;
 
                 inline for (str.fields) |field| {
-                    switch (try self.parseInner(field.type)) {
+                    switch (try self.parseInner(field.type, depth + 1)) {
                         .success => |success| {
                             const field_value = success.result;
                             try prev_failures.appendSlice(success.prev_failures.items);
@@ -344,10 +351,26 @@ fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) 
             .Pointer => |pointer| {
                 const C = pointer.child;
                 if (pointer.size == .One) {
-                    switch (try self.parseInner(pointer.child)) {
+                    const pointer_name = try std.fmt.allocPrint(self.allocator, "{}", .{C});
+
+                    const default: ScanPosition = .{ .offset = 0, .depth = 0 };
+                    const old_scan_position = self.const_scan_positions.get(pointer_name) orelse default;
+                    const new_scan_position = .{ .offset = self.token_offset, .depth = 0 };
+                    
+                    try self.const_scan_positions.put(pointer_name, new_scan_position);
+
+                    // std.debug.print("offset {} - token offset - {} - depth {}\n", .{ offset, self.token_offset, depth });
+
+                    if (std.meta.eql(old_scan_position, new_scan_position)) {
+                        // self.const_scan_positions = std.StringHashMap(usize).init(self.allocator);
+                        return .{ .failures = std.ArrayList(Failure).init(self.allocator) };
+                    }
+
+                    switch (try self.parseInner(pointer.child, depth + 1)) {
                         .success => |success| {
                             const result = success.result;
                             const copy = try self.allocator.dupe(@TypeOf(result), &.{result});
+                            self.const_scan_positions = std.StringHashMap(ScanPosition).init(self.allocator);
                             return .{ .success = .{ .result = &copy[0], .prev_failures = success.prev_failures } };
                         },
                         .failures => |failures| {
@@ -361,7 +384,7 @@ fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) 
 
                     while (true) {
                         const prev_offset = self.token_offset;
-                        switch (try self.parseInner(C)) {
+                        switch (try self.parseInner(C, depth + 1)) {
                             .success => |success| {
                                 const result = success.result;
                                 try prev_failures.appendSlice(success.prev_failures.items);
@@ -388,7 +411,7 @@ fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) 
 
                 inline for (un.fields) |field| {
                     const prev_offset = self.token_offset;
-                    switch (try self.parseInner(field.type)) {
+                    switch (try self.parseInner(field.type, depth + 1)) {
                         .success => |success| {
                             try prev_failures.appendSlice(success.prev_failures.items);
                             const result = success.result;
@@ -417,8 +440,9 @@ fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) 
 }
 
 pub fn parseLeaky(allocator: std.mem.Allocator, comptime T: type, tokens: []const Token, reporter: ?*Reporter) !T {
-    var parser = Parser{ .allocator = allocator, .tokens = tokens, .reporter = reporter };
-    switch (try parser.parseInner(T)) {
+    const const_scan_positions = std.StringHashMap(ScanPosition).init(allocator);
+    var parser = Parser{ .allocator = allocator, .tokens = tokens, .reporter = reporter, .const_scan_positions = const_scan_positions };
+    switch (try parser.parseInner(T, 0)) {
         .success => |success| {
             return success.result;
         },

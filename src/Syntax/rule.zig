@@ -29,8 +29,21 @@ pub const HeadAttributeFunction = struct {
 
 pub const MathOp = Between(expr.MathOperators, HeadAttribute);
 
+pub const MathOps = union(enum) {
+    divide: struct {
+        left: HeadAttribute,
+        _0: Terminal(V.FORWARD_SLASH),
+        right: HeadAttribute,
+    },
+    add: struct {
+        left: HeadAttribute,
+        _0: Terminal(V.PLUS),
+        right: HeadAttribute,
+    },
+};
+
 pub const HeadAttribute = union(enum) {
-    math_op: *const MathOp,
+    math_op: *const MathOps,
     function: HeadAttributeFunction,
     variable: Terminal(V.IDENTIFIER),
 };

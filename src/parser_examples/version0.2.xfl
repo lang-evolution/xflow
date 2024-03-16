@@ -19,7 +19,7 @@ PostCommentCount(session, post_id, $count()) :- CommentId(@session: Session, @po
 
 Sum(session, id, $sum(value)) :- SumInput(@session: Session, @id: Id, value: Int).
 
-Average(session, id, left() + right() / something()) :- SumInput(@session: Session, @id: Id, value: Int).
+Average(session, id, left() + right(asdf() + asdf()) / something()) :- SumInput(@session: Session, @id: Id, value: Int).
 
 DeletedMessage(session, id, deletedMessage(deleted)) :-
     PostId(@session: Session, @id: Id),
