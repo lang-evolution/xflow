@@ -23,6 +23,9 @@ pub const Variant = enum {
     TEMPLATE_DELIMITER,
     EQUALS,
     DOLLAR,
+    PLUS,
+    STAR,
+    PERCENT,
 
     TEMPLATE_REF, // in the format: .Post
 
@@ -79,6 +82,9 @@ pub fn stringify(variant: Variant) []const u8 {
         .TEMPLATE_DELIMITER => "```",
         .EQUALS => "=",
         .DOLLAR => "$",
+        .PLUS => "+",
+        .STAR => "*",
+        .PERCENT => "%",
 
         .TEMPLATE_REF => "template reference",
 

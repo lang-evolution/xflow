@@ -5,10 +5,18 @@ const pretty = @import("pretty");
 const Terminal = Parser.Terminal;
 const Optional = Parser.Optional;
 const Separated = Parser.Separated;
+const Between = Parser.Between;
 const Reporter = @import("../Reporter.zig");
 const Token = @import("../Token.zig");
 const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
+
+pub const MathOperators: []const V = &.{
+    .FORWARD_SLASH,
+    .PLUS,
+    .STAR,
+    .PERCENT,
+};
 
 pub const Property = Separated(V.DOT, Terminal(V.IDENTIFIER));
 
@@ -24,6 +32,8 @@ pub const LiteralValue = union(enum) {
     int: Terminal(V.INTEGER),
     boolean: Boolean,
 };
+
+// pub const MathOp = Between(expr.MathOperators, HeadAttribute);
 
 pub const Value = union(enum) {
     id_instance: Terminal(V.ID_INSTANCE),

@@ -5,13 +5,19 @@ const pretty = @import("pretty");
 const Terminal = Parser.Terminal;
 const Optional = Parser.Optional;
 const Separated = Parser.Separated;
+const Between = Parser.Between;
 const Reporter = @import("../Reporter.zig");
 const Token = @import("../Token.zig");
 const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
 const expr = @import("./expr.zig");
 
-pub const FunctionArguments = Separated(V.COMMA, Terminal(V.IDENTIFIER));
+pub const FunctionArgumentOrIdentifier = union(enum) {
+    function: HeadAttributeFunction,
+    identifier: Terminal(V.IDENTIFIER),
+};
+
+pub const FunctionArguments = Separated(V.COMMA, FunctionArgumentOrIdentifier);
 
 pub const HeadAttributeFunction = struct {
     reduce: Optional(Terminal(V.DOLLAR)),
@@ -21,7 +27,10 @@ pub const HeadAttributeFunction = struct {
     _1: Terminal(V.RIGHT_BRACE),
 };
 
+pub const MathOp = Between(expr.MathOperators, HeadAttribute);
+
 pub const HeadAttribute = union(enum) {
+    math_op: *const MathOp,
     function: HeadAttributeFunction,
     variable: Terminal(V.IDENTIFIER),
 };

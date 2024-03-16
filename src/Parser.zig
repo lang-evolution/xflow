@@ -11,6 +11,7 @@ tokens: []const Token,
 token_offset: usize = 0,
 depth: usize = 0,
 reporter: ?*Reporter,
+last_between_scan: usize = 0,
 
 const Parser = @This();
 
@@ -97,6 +98,33 @@ pub fn getSeparator(comptime T: type) ?V {
     return null;
 }
 
+pub fn Between(comptime operators: []const V, comptime T: type) type {
+    return struct {
+        pub const BetweenItem = union(enum) {
+            value: T,
+            operator: V,
+        };
+
+        between_items: []BetweenItem,
+
+        pub const Item = T;
+        pub const between_operators = operators;
+    };
+}
+
+pub fn getBetweenOperators(comptime T: type) ?[]const V {
+    switch (@typeInfo(T)) {
+        .Struct => {
+            if (@hasDecl(T, "between_operators")) {
+                return T.between_operators;
+            }
+        },
+        else => {},
+    }
+
+    return null;
+}
+
 fn getFailureOptions(allocator: std.mem.Allocator, failures: std.ArrayList(Failure)) !FailureOptions {
     var max_offset: usize = 0;
 
@@ -142,7 +170,62 @@ const ParserErrors = error{
 };
 
 fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) {
-    if (comptime getSeparator(T)) |separator| {
+    if (comptime getBetweenOperators(T)) |between_operators| {
+        var results = std.ArrayList(T.BetweenItem).init(self.allocator);
+
+        var prev_failures = std.ArrayList(Failure).init(self.allocator);
+        var got_at_least_one = false;
+
+        if (self.last_between_scan == self.token_offset) {
+            return .{ .failures = prev_failures };
+        }
+        self.last_between_scan = self.token_offset;
+
+        outer: while (true) {
+            var prev_offset = self.token_offset;
+
+            switch (try self.parseInner(T.Item)) {
+                .success => |success| {
+                    const result = success.result;
+                    try prev_failures.appendSlice(success.prev_failures.items);
+                    try results.append(.{ .value = result });
+                    got_at_least_one = true;
+                },
+                .failures => |failures| {
+                    try prev_failures.appendSlice(failures.items);
+                    self.token_offset = prev_offset;
+                    break;
+                },
+            }
+            
+            prev_offset = self.token_offset;
+
+            inline for (between_operators) |between_operator| {
+                switch (try self.parseInner(Terminal(between_operator))) {
+                    .success => |success| {
+                        try prev_failures.appendSlice(success.prev_failures.items);
+                        try results.append(.{ .operator = between_operator });
+                        continue :outer;
+                    },
+                    .failures => |failures| {
+                        try prev_failures.appendSlice(failures.items);
+                        self.token_offset = prev_offset;
+                    },
+                }
+            }
+        }
+
+        if (got_at_least_one) {
+            return .{
+                .success = .{
+                    .result = .{ .between_items = results.items },
+                    .prev_failures = prev_failures,
+                },
+            };
+        } else {
+            return .{ .failures = prev_failures };
+        }
+    } else if (comptime getSeparator(T)) |separator| {
         const arr_type = @typeInfo(T).Struct.fields[0].type;
         const item_type = @typeInfo(arr_type).Pointer.child;
 

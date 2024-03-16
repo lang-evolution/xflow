@@ -17,7 +17,9 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 
 PostCommentCount(session, post_id, $count()) :- CommentId(@session: Session, @post_id: Id, @id: Id).
 
-RandomSum(session, id, $sum(value)) :- SumInput(@session: Session, @id: Id, value: Int).
+Sum(session, id, $sum(value)) :- SumInput(@session: Session, @id: Id, value: Int).
+
+Average(session, id, left() + right() / something()) :- SumInput(@session: Session, @id: Id, value: Int).
 
 DeletedMessage(session, id, deletedMessage(deleted)) :-
     PostId(@session: Session, @id: Id),

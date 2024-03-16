@@ -309,6 +309,9 @@ fn scanToken(self: *Scanner) void {
         },
         '=' => self.appendToken(V.EQUALS),
         '$' => self.appendToken(V.DOLLAR),
+        '+' => self.appendToken(V.PLUS),
+        '*' => self.appendToken(V.STAR),
+        '%' => self.appendToken(V.PERCENT),
         ' ', '\r', '\t', '\n' => {},
         else => {
             if (self.matchKeyword("as", false)) {
