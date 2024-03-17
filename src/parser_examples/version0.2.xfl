@@ -30,7 +30,8 @@ NotDeleted(session, id) :-
     PostDeleted(@session: Session, false).
 
 fn count(prev: Int, _next: Void): Int {
-    var result: Int = (1 + 1) + right(asdf() + asdf());
+    // var result: Int = (1 + 1.0) + right(asdf() + asdf());
+    var result: Int = 0;
     var something: String = "";
     something = "asdf";
     return result;
@@ -122,12 +123,10 @@ fn deletedMessage(deleted: Bool): String {
         <button class="p-4 bg-slate-400 mt-2" type="submit">"Create Post"</button>
     </form>
 
-    // <div .for=[post in AllPosts{}]>
-    //     <.Post(post)>
-    //         "stuff"
-    //     </.Post>
-
-    //     <.Post2('asdf')/>
-    // </div>
+    <div .for=[post in AllPosts{}]>
+        <.Post(post)>
+            "stuff"
+        </.Post>
+    </div>
 </div>
 ```

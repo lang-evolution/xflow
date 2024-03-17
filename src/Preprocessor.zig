@@ -196,6 +196,21 @@ const Variable = struct {
     mutable: bool = false,
 };
 
+pub fn compareTypes(ty0: Type, ty1: Type) bool {
+    if (@intFromEnum(ty0) != @intFromEnum(ty1)) {
+        return false;
+    } else {
+        switch (ty0) {
+            .builtin => |builtin| {
+                return std.meta.eql(builtin, ty1.builtin);
+            },
+            .item => |item| {
+                return std.mem.eql(u8, item.name, ty1.item.name);
+            },
+        }
+    }
+}
+
 pub fn copyIntoBuiltinString(str: []const u8) BuiltinString {
     var buffer: [builtin_string_len]u8 = [_]u8{0} ** builtin_string_len;
     for (0..builtin_string_len) |index| {
@@ -494,32 +509,33 @@ fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Vari
     switch (value) {
         .math_op => |outer_math_op| {
             const math_op = outer_math_op.anti_loop_inner;
-            // const math_op = rethere: {
-            //     switch(math_op_maybe_braces.anti_loop_inner) {
-            //         .with_braces => |with_braces| {
-            //             break :rethere with_braces.math_op;
-            //         },
-            //         .without_braces => |math_op| {
-            //             break :rethere math_op;
-            //         },
-            //     }
-            // };
-            
-            const left_value = math_op.left;
-            const right_value = math_op.right;
+
+            const left_value = rethere: {
+                switch (math_op.left) {
+                    .braces => |inner| break :rethere inner.value,
+                    .no_braces => |inner| break :rethere inner,
+                }
+            };
+            const right_value = rethere: {
+                switch (math_op.right) {
+                    .braces => |inner| break :rethere inner.value,
+                    .no_braces => |inner| break :rethere inner,
+                }
+            };
+
             const left_ty = try self.validateValue(left_value, variables);
             const right_ty = try self.validateValue(right_value, variables);
             const left_ty_name = try typeToString(self.allocator, left_ty);
             const right_ty_name = try typeToString(self.allocator, right_ty);
             const math_op_name_and_location = mathOpNameAndLocation(math_op.op);
 
-            if (std.meta.eql(left_ty, right_ty)) {
-                if (std.meta.eql(left_ty, .{ .builtin = .int }) or std.meta.eql(left_ty, .{ .builtin = .float })) {
+            if (compareTypes(left_ty, right_ty)) {
+                if (compareTypes(left_ty, .{ .builtin = .int }) or compareTypes(left_ty, .{ .builtin = .float })) {
                     return left_ty;
                 } else {
                     switch (math_op.op) {
                         .add => {
-                            if (std.meta.eql(left_ty, .{ .builtin = .string })) {
+                            if (compareTypes(left_ty, .{ .builtin = .string })) {
                                 return left_ty;
                             }
                         },
@@ -640,18 +656,21 @@ pub fn calcValueLocation(value: expr.Value) Location {
     switch (value) {
         .math_op => |outer_math_op| {
             const math_op = outer_math_op.anti_loop_inner;
-            // const math_op = rethere: {
-            //     switch(math_op_maybe_braces.anti_loop_inner) {
-            //         .with_braces => |with_braces| {
-            //             break :rethere with_braces.math_op;
-            //         },
-            //         .without_braces => |math_op| {
-            //             break :rethere math_op;
-            //         },
-            //     }
-            // };
-            
-            return Location.range(calcValueLocation(math_op.left), calcValueLocation(math_op.right));
+
+            const left_value = rethere: {
+                switch (math_op.left) {
+                    .braces => |inner| break :rethere inner.value,
+                    .no_braces => |inner| break :rethere inner,
+                }
+            };
+            const right_value = rethere: {
+                switch (math_op.right) {
+                    .braces => |inner| break :rethere inner.value,
+                    .no_braces => |inner| break :rethere inner,
+                }
+            };
+
+            return Location.range(calcValueLocation(left_value), calcValueLocation(right_value));
         },
         .literal => |literal| {
             switch (literal) {
@@ -874,7 +893,7 @@ fn validateSaveOrDeleteStruct(self: *Preprocessor, save_struct_expr: expr.SaveOr
                     const other_ty_to_str = try typeToString(self.allocator, other_ty);
                     actual_type_str = other_ty_to_str;
 
-                    if (std.meta.eql(ty, other_ty)) {
+                    if (compareTypes(ty, other_ty)) {
                         type_is_valid = true;
                     }
                 }
@@ -1124,7 +1143,7 @@ fn validateRef(self: *Preprocessor, ref: Terminal(V.TEMPLATE_REF), args: Optiona
                 const template_arg_ty = try self.validateType(template_arg.ty);
                 const template_arg_ty_str = try typeToString(self.allocator, template_arg_ty);
 
-                if (!std.meta.eql(call_arg_ty, template_arg_ty)) {
+                if (!compareTypes(call_arg_ty, template_arg_ty)) {
                     if (self.reporter) |reporter| {
                         try reporter.preprocessorWrongQueryPropType(call_arg_ty_str, template_arg_ty_str, calcValueLocation(call_arg));
                     }
