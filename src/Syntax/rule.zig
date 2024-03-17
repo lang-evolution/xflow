@@ -27,8 +27,6 @@ pub const HeadAttributeFunction = struct {
     _1: Terminal(V.RIGHT_BRACE),
 };
 
-pub const MathOp = Between(expr.MathOperators, HeadAttribute);
-
 pub const MathOps = union(enum) {
     divide: struct {
         left: HeadAttribute,
