@@ -56,6 +56,7 @@ pub const Variant = enum {
     KEYWORD_FALSE,
 
     INTEGER,
+    FLOAT,
 };
 
 pub fn stringify(variant: Variant) []const u8 {
@@ -113,6 +114,7 @@ pub fn stringify(variant: Variant) []const u8 {
         .KEYWORD_FALSE => "keyword false",
 
         .INTEGER => "int",
+        .FLOAT => "float",
     };
 }
 

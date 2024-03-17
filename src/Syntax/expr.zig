@@ -12,33 +12,20 @@ const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
 const AntiLoop = Parser.AntiLoop;
 
+pub const Operation =
+    union(enum) {
+    divide: Terminal(V.FORWARD_SLASH),
+    multiply: Terminal(V.STAR),
+    add: Terminal(V.PLUS),
+    subtract: Terminal(V.MINUS),
+    modulus: Terminal(V.PERCENT),
+};
+
 pub fn MathOps(comptime T: type) type {
-    return AntiLoop(union(enum) {
-        divide: struct {
-            left: T,
-            _0: Terminal(V.FORWARD_SLASH),
-            right: T,
-        },
-        multiply: struct {
-            left: T,
-            _0: Terminal(V.STAR),
-            right: T,
-        },
-        add: struct {
-            left: T,
-            _0: Terminal(V.PLUS),
-            right: T,
-        },
-        subtraction: struct {
-            left: T,
-            _0: Terminal(V.MINUS),
-            right: T,
-        },
-        modulus: struct {
-            left: T,
-            _0: Terminal(V.PERCENT),
-            right: T,
-        },
+    return AntiLoop(struct {
+        left: T,
+        op: Operation,
+        right: T,
     });
 }
 
@@ -55,6 +42,7 @@ pub const LiteralValue = union(enum) {
     string: Terminal(V.QUOTED_TEXT),
     int: Terminal(V.INTEGER),
     boolean: Boolean,
+    float: Terminal(V.FLOAT),
 };
 
 // pub const MathOp = Between(expr.MathOperators, HeadAttribute);

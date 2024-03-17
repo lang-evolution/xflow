@@ -104,7 +104,7 @@ pub fn preprocessorUndeclaredAttribute(self: *Reporter, attribute: Terminal(V.ID
 }
 
 pub fn preprocessorInvalidType(self: *Reporter, location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "type must be 'Bool', 'Int', 'String', 'Void', 'Id', 'Session', 'HTML' or <HeadClause>.Item", .{}), location);
+    try self.reportAtLocation(try allocPrint(self.allocator, "type must be 'Bool', 'Int', 'Float', 'String', 'Void', 'Id', 'Session', 'HTML' or <HeadClause>.Item", .{}), location);
 }
 
 pub fn preprocessorInvalidItemType(self: *Reporter, location: Location, valid_item_types: []const []const u8) !void {
@@ -248,6 +248,10 @@ pub fn preprocessorExistingAssignNotMatchingType(self: *Reporter, correct_type: 
 
 pub fn preprocessorVariableNotDefined(self: *Reporter, location: Location) !void {
     try self.reportAtLocation(try allocPrint(self.allocator, "undefined variable (variable needs to be initialized with 'var ..')", .{}), location);
+}
+
+pub fn preprocessorUnsupportedMathOp(self: *Reporter, operation_name: []const u8, first_type: []const u8, second_type: []const u8, location: Location) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "cannot {s} two values of type '{s}' and '{s}'", .{operation_name, first_type, second_type}), location);
 }
 
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {

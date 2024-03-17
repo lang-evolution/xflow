@@ -117,7 +117,14 @@ pub fn validIdentifierTailChar(c: u8) bool {
     };
 }
 
-pub fn validIntChar(c: u8) bool {
+pub fn validNumberChar(c: u8) bool {
+    return switch (c) {
+        '0'...'9', '.' => true,
+        else => false,
+    };
+}
+
+pub fn validNumberStartingChar(c: u8) bool {
     return switch (c) {
         '0'...'9' => true,
         else => false,
@@ -136,14 +143,22 @@ fn identifier(self: *Scanner) void {
     }) catch null;
 }
 
-fn integer(self: *Scanner) void {
-    while (!self.reachedPeekEnd() and validIntChar(self.input[self.offset + 1])) {
+fn number(self: *Scanner) void {
+    while (!self.reachedPeekEnd() and validNumberChar(self.input[self.offset + 1])) {
         self.advanceToNextChar();
     }
 
+    const lexeme = self.input[self.offset_start .. self.offset + 1];
+
+    var variant = V.INTEGER;
+    
+    if (std.mem.containsAtLeast(u8, lexeme, 1, ".")) {
+        variant = V.FLOAT;
+    }
+
     _ = self.tokens.append(.{
-        .variant = V.INTEGER,
-        .lexeme = self.input[self.offset_start .. self.offset + 1],
+        .variant = variant,
+        .lexeme = lexeme,
         .location = self.currentLocation(),
     }) catch null;
 }
@@ -342,8 +357,8 @@ fn scanToken(self: *Scanner) void {
                 self.appendToken(V.KEYWORD_ELSE);
             } else if (self.matchKeyword("var", false)) {
                 self.appendToken(V.KEYWORD_VAR);
-            } else if (validIntChar(c)) {
-                self.integer();
+            } else if (validNumberStartingChar(c)) {
+                self.number();
             } else if (validIdentifierFirstChar(c)) {
                 self.identifier();
             } else {

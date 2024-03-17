@@ -139,6 +139,7 @@ pub const BuiltinValueType = enum {
     id,
     string,
     int,
+    float,
     void,
     html,
 };
@@ -381,6 +382,8 @@ fn validateType(self: *Preprocessor, ty: expr.Property) !Type {
             return .{ .builtin = .html };
         } else if (std.mem.eql(u8, term_value, "Int")) {
             return .{ .builtin = .int };
+        } else if (std.mem.eql(u8, term_value, "Float")) {
+            return .{ .builtin = .float };
         } else {
             if (self.reporter) |reporter| {
                 try reporter.preprocessorInvalidType(ty.sep_items[0].location);
@@ -462,11 +465,60 @@ fn validateDotProperty(self: *Preprocessor, base: Terminal(V.IDENTIFIER), proper
     }
 }
 
+pub const OpNameAndLocation = struct {
+    name: []const u8,
+    location: Location,
+};
+
+pub fn mathOpNameAndLocation(outer_op: expr.Operation) OpNameAndLocation {
+    switch (outer_op) {
+        .add => |op| {
+            return .{ .name = "add", .location = op.location };
+        },
+        .divide => |op| {
+            return .{ .name = "divide", .location = op.location };
+        },
+        .multiply => |op| {
+            return .{ .name = "multiply", .location = op.location };
+        },
+        .subtract => |op| {
+            return .{ .name = "subtract", .location = op.location };
+        },
+        .modulus => |op| {
+            return .{ .name = "modulus", .location = op.location };
+        },
+    }
+}
+
 fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Variable) !Type {
     switch (value) {
         .math_op => |math_op| {
-            _ = math_op;
-            return .{ .builtin = .int };
+            const left_value = math_op.anti_loop_inner.left;
+            const right_value = math_op.anti_loop_inner.right;
+            const left_ty = try self.validateValue(left_value, variables);
+            const right_ty = try self.validateValue(right_value, variables);
+            const left_ty_name = try typeToString(self.allocator, left_ty);
+            const right_ty_name = try typeToString(self.allocator, right_ty);
+            const math_op_name_and_location = mathOpNameAndLocation(math_op.anti_loop_inner.op);
+
+            if (std.meta.eql(left_ty, right_ty)) {
+                if (std.meta.eql(left_ty, .{ .builtin = .int }) or std.meta.eql(left_ty, .{ .builtin = .float })) {
+                    return left_ty;
+                } else {
+                    switch (math_op.anti_loop_inner.op) {
+                        .add => {
+                            if (std.meta.eql(left_ty, .{ .builtin = .string })) {
+                                return left_ty;
+                            }
+                        },
+                        else => {},
+                    }
+                }
+            }
+            if (self.reporter) |reporter| {
+                try reporter.preprocessorUnsupportedMathOp(math_op_name_and_location.name, left_ty_name, right_ty_name, math_op_name_and_location.location);
+            }
+            return error.PreprocessorUnsupportedMathOp;
         },
         .literal => |literal| {
             switch (literal) {
@@ -478,6 +530,9 @@ fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Vari
                 },
                 .string => {
                     return .{ .builtin = .string };
+                },
+                .float => {
+                    return .{ .builtin = .float };
                 },
             }
         },
@@ -571,9 +626,8 @@ fn stringHashMapToSlice(allocator: std.mem.Allocator, hash_map: std.StringHashMa
 
 pub fn calcValueLocation(value: expr.Value) Location {
     switch (value) {
-        .math_op => {
-            // TODO
-            return Location.zero;
+        .math_op => |math_op| {
+            return Location.range(calcValueLocation(math_op.anti_loop_inner.left), calcValueLocation(math_op.anti_loop_inner.right));
         },
         .literal => |literal| {
             switch (literal) {
@@ -588,6 +642,9 @@ pub fn calcValueLocation(value: expr.Value) Location {
                 },
                 .string => |string| {
                     return string.location;
+                },
+                .float => |float| {
+                    return float.location;
                 },
             }
         },
@@ -621,6 +678,7 @@ pub fn typeToString(allocator: std.mem.Allocator, ty: Type) ![]const u8 {
                 .session => "Session",
                 .string => "String",
                 .int => "Int",
+                .float => "Float",
             };
         },
         .item => |item| {
@@ -1140,6 +1198,7 @@ fn isValidClauseType(value: []const u8) bool {
         "Id",
         "Int",
         "Bool",
+        "Float",
     };
 
     for (valid_types) |valid_type| {
@@ -1154,7 +1213,7 @@ fn validateClauseType(self: *Preprocessor, ty: Terminal(V.IDENTIFIER)) !void {
     const value = ty.term_value.?;
     if (!isValidClauseType(value)) {
         if (self.reporter) |reporter| {
-            try reporter.preprocessorInvalidClauseType(ty, "'Id', 'Session', 'Int', 'Bool' or 'String'");
+            try reporter.preprocessorInvalidClauseType(ty, "'Id', 'Session', 'Int', 'Float', 'Bool' or 'String'");
             return error.PreprocessorInvalidClauseType;
         }
     }

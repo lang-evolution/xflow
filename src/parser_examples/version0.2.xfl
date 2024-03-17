@@ -17,9 +17,9 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 
 PostCommentCount(session, post_id, $count()) :- CommentId(@session: Session, @post_id: Id, @id: Id).
 
-Sum(session, id, $sum(value)) :- SumInput(@session: Session, @id: Id, value: Int).
+Sum(session, id, $sum(value)) :- SumInput(@session: Session, @id: Id, value: Float).
 
-Average(session, id, left() + right(asdf() + asdf()) / something()) :- SumInput(@session: Session, @id: Id, value: Int).
+Average(session, id, left() + right(asdf() + asdf()) / something()) :- SumInput(@session: Session, @id: Id, value: Float).
 
 DeletedMessage(session, id, deletedMessage(deleted)) :-
     PostId(@session: Session, @id: Id),
@@ -30,10 +30,14 @@ NotDeleted(session, id) :-
     PostDeleted(@session: Session, false).
 
 fn count(prev: Int, _next: Void): Int {
-    var result: Int = 1 + 1 * 1;
+    var result: Int = 1 + 1 * 1.0;
     var something: String = "";
     something = "asdf";
     return result;
+}
+
+fn addOneToFloat(float: Float): Float {
+    return float + 1.0;
 }
 
 fn sum(prev: Int, next: Int): Int {
