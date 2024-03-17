@@ -13,14 +13,9 @@ token_offset: usize = 0,
 depth: usize = 0,
 reporter: ?*Reporter,
 last_between_scan: usize = 0,
-const_scan_positions: std.AutoHashMap(ScanPositionKey, usize),
+anti_loop_offsets: std.AutoHashMap(usize, bool),
 
 const Parser = @This();
-
-pub const ScanPositionKey = struct {
-    pointer_hash: u64,
-    offset: usize,
-};
 
 pub const Failure = struct {
     expected: V,
@@ -60,6 +55,23 @@ pub fn getTerminalVariant(comptime T: type) ?V {
     }
 
     return null;
+}
+
+pub fn AntiLoop(comptime T: type) type {
+    return *const struct {
+        anti_loop_inner: T,
+    };
+}
+
+pub fn isAntiLoop(comptime T: type) bool {
+    switch (@typeInfo(T)) {
+        .Pointer => |pointer| {
+            return @hasField(pointer.child, "anti_loop_inner");
+        },
+        else => {},
+    }
+
+    return false;
 }
 
 pub fn Optional(T: anytype) type {
@@ -284,23 +296,15 @@ fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) 
             .Pointer => |pointer| {
                 const C = pointer.child;
                 if (pointer.size == .One) {
-                    const pointer_name = try std.fmt.allocPrint(self.allocator, "{}", .{C});
-                    const pointer_hash = std.hash.Wyhash.hash(0, pointer_name);
+                    if (comptime isAntiLoop(T)) {
+                        const key = self.token_offset;
 
-                    const key = .{ .pointer_hash = pointer_hash, .offset = self.token_offset };
-                    const times_already_scanned = self.const_scan_positions.get(key) orelse 0;
+                        if (self.anti_loop_offsets.get(key) orelse false) {
+                            return .{ .failures = std.ArrayList(Failure).init(self.allocator) };
+                        }
 
-                    // std.debug.print("pointer: {s}, offset: {}, token: {}\n", .{ pointer_name, self.token_offset, self.tokens[self.token_offset].variant });
-
-                    if (times_already_scanned > 60) {
-                        return .{ .failures = std.ArrayList(Failure).init(self.allocator) };
+                        try self.anti_loop_offsets.put(key, true);
                     }
-                    
-                    try self.reporter.?.reportAtLocation("here", self.tokens[self.token_offset].location);
-
-                    try self.const_scan_positions.put(.{ .pointer_hash = pointer_hash, .offset = self.token_offset }, times_already_scanned + 1);
-
-                    // std.debug.print("offset {} - token offset - {} - depth {}\n", .{ offset, self.token_offset, depth });
 
                     switch (try self.parseInner(pointer.child)) {
                         .success => |success| {
@@ -353,6 +357,7 @@ fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) 
                             const result_type = InnerParseResult(T);
                             const result_union_loc = @typeInfo(result_type).Union.fields[0].type;
                             const result_union = @typeInfo(result_union_loc).Struct.fields[0].type;
+
                             return .{ .success = .{
                                 .result = @unionInit(result_union, field.name, result),
                                 .prev_failures = prev_failures,
@@ -375,8 +380,8 @@ fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) 
 }
 
 pub fn parseLeaky(allocator: std.mem.Allocator, comptime T: type, tokens: []const Token, reporter: ?*Reporter) !T {
-    const const_scan_positions = std.AutoHashMap(ScanPositionKey, usize).init(allocator);
-    var parser = Parser{ .allocator = allocator, .tokens = tokens, .reporter = reporter, .const_scan_positions = const_scan_positions };
+    const anti_loop_offsets = std.AutoHashMap(usize, bool).init(allocator);
+    var parser = Parser{ .allocator = allocator, .tokens = tokens, .reporter = reporter, .anti_loop_offsets = anti_loop_offsets };
     switch (try parser.parseInner(T)) {
         .success => |success| {
             return success.result;

@@ -62,7 +62,7 @@ pub const DelayedEl = struct {
     attributes: Optional([]Attribute),
     _1: Terminal(V.GREATER_THAN),
 
-    children: []*const HTML,
+    children: []HTML,
 
     _2: Terminal(V.LESS_THAN),
     _3: Terminal(V.FORWARD_SLASH),
@@ -90,7 +90,7 @@ pub const DelayedRef = struct {
     _2: Terminal(V.RIGHT_BRACE),
     _3: Terminal(V.GREATER_THAN),
 
-    children: []*const HTML,
+    children: []HTML,
 
     _4: Terminal(V.LESS_THAN),
     _5: Terminal(V.FORWARD_SLASH),

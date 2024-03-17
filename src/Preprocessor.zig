@@ -1058,7 +1058,7 @@ fn validateHtml(self: *Preprocessor, inner_html: html.HTML, variables: []const V
         .delayed_el => |delayed_el| {
             const updated_variables = try self.validateAttributes(delayed_el.attributes, variables, delayed_el.children.len > 0);
             for (delayed_el.children) |child| {
-                try self.validateHtml(child.*, updated_variables);
+                try self.validateHtml(child, updated_variables);
             }
         },
         .embedded_value => |embedded_value| {
@@ -1073,7 +1073,7 @@ fn validateHtml(self: *Preprocessor, inner_html: html.HTML, variables: []const V
             const template_call_args_location = Location.range(delayed_ref._1.location, delayed_ref._2.location);
             try self.validateRef(delayed_ref.B_match_open, delayed_ref.args, variables, true, template_call_args_location);
             for (delayed_ref.children) |child| {
-                try self.validateHtml(child.*, variables);
+                try self.validateHtml(child, variables);
             }
         },
     }

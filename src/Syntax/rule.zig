@@ -6,18 +6,14 @@ const Terminal = Parser.Terminal;
 const Optional = Parser.Optional;
 const Separated = Parser.Separated;
 const Between = Parser.Between;
+const AntiLoop = Parser.AntiLoop;
 const Reporter = @import("../Reporter.zig");
 const Token = @import("../Token.zig");
 const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
 const expr = @import("./expr.zig");
 
-pub const FunctionArgumentOrIdentifier = union(enum) {
-    function: HeadAttributeFunction,
-    identifier: Terminal(V.IDENTIFIER),
-};
-
-pub const FunctionArguments = Separated(V.COMMA, FunctionArgumentOrIdentifier);
+pub const FunctionArguments = Separated(V.COMMA, HeadAttribute);
 
 pub const HeadAttributeFunction = struct {
     reduce: Optional(Terminal(V.DOLLAR)),
@@ -41,7 +37,7 @@ pub const MathOps = union(enum) {
 };
 
 pub const HeadAttribute = union(enum) {
-    math_op: *const MathOps,
+    math_op: AntiLoop(MathOps),
     function: HeadAttributeFunction,
     variable: Terminal(V.IDENTIFIER),
 };
