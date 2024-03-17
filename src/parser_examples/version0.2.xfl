@@ -30,14 +30,14 @@ NotDeleted(session, id) :-
     PostDeleted(@session: Session, false).
 
 fn count(prev: Int, _next: Void): Int {
-    var result: Int = 1 + 1 * 1.0;
+    var result: Int = (1 + 1) + right(asdf() + asdf());
     var something: String = "";
     something = "asdf";
     return result;
 }
 
 fn addOneToFloat(float: Float): Float {
-    return float + 1.0;
+    return (float + 1.0) * 1.0;
 }
 
 fn sum(prev: Int, next: Int): Int {

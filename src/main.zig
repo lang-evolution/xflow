@@ -26,13 +26,15 @@ pub fn main() !void {
         std.os.exit(1);
     };
 
-    const preprocessor = Preprocessor.init(alloc, xflow_file, reporter) catch {
-        std.os.exit(1);
-    };
-    _ = preprocessor;
+    _ = xflow_file;
+
+    // const preprocessor = Preprocessor.init(alloc, xflow_file, reporter) catch {
+    //     std.os.exit(1);
+    // };
+    // _ = preprocessor;
     
-    Server.serve(alloc) catch |err| {
-        std.log.warn("Server error: {}", .{err});
-        std.os.exit(1);
-    };
+    // Server.serve(alloc) catch |err| {
+    //     std.log.warn("Server error: {}", .{err});
+    //     std.os.exit(1);
+    // };
 }

@@ -310,6 +310,7 @@ fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) 
                         .success => |success| {
                             const result = success.result;
                             const copy = try self.allocator.dupe(@TypeOf(result), &.{result});
+                            self.anti_loop_offsets.clearAndFree();
                             return .{ .success = .{ .result = &copy[0], .prev_failures = success.prev_failures } };
                         },
                         .failures => |failures| {

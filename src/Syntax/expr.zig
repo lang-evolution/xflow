@@ -12,8 +12,7 @@ const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
 const AntiLoop = Parser.AntiLoop;
 
-pub const Operation =
-    union(enum) {
+pub const Operation = union(enum) {
     divide: Terminal(V.FORWARD_SLASH),
     multiply: Terminal(V.STAR),
     add: Terminal(V.PLUS),
@@ -22,11 +21,22 @@ pub const Operation =
 };
 
 pub fn MathOps(comptime T: type) type {
-    return AntiLoop(struct {
-        left: T,
+    const MaybeBraces = union(enum) {
+        braces: struct {
+            _0: Terminal(V.LEFT_BRACE),
+            value: T,
+            _1: Terminal(V.RIGHT_BRACE),
+        },
+        no_braces: T,
+    };
+
+    const MathOp = struct {
+        left: MaybeBraces,
         op: Operation,
-        right: T,
-    });
+        right: MaybeBraces,
+    };
+
+    return AntiLoop(MathOp);
 }
 
 pub const Property = Separated(V.DOT, Terminal(V.IDENTIFIER));
@@ -44,8 +54,6 @@ pub const LiteralValue = union(enum) {
     boolean: Boolean,
     float: Terminal(V.FLOAT),
 };
-
-// pub const MathOp = Between(expr.MathOperators, HeadAttribute);
 
 pub const Value = union(enum) {
     math_op: MathOps(Value),

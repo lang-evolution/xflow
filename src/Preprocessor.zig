@@ -492,20 +492,32 @@ pub fn mathOpNameAndLocation(outer_op: expr.Operation) OpNameAndLocation {
 
 fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Variable) !Type {
     switch (value) {
-        .math_op => |math_op| {
-            const left_value = math_op.anti_loop_inner.left;
-            const right_value = math_op.anti_loop_inner.right;
+        .math_op => |outer_math_op| {
+            const math_op = outer_math_op.anti_loop_inner;
+            // const math_op = rethere: {
+            //     switch(math_op_maybe_braces.anti_loop_inner) {
+            //         .with_braces => |with_braces| {
+            //             break :rethere with_braces.math_op;
+            //         },
+            //         .without_braces => |math_op| {
+            //             break :rethere math_op;
+            //         },
+            //     }
+            // };
+            
+            const left_value = math_op.left;
+            const right_value = math_op.right;
             const left_ty = try self.validateValue(left_value, variables);
             const right_ty = try self.validateValue(right_value, variables);
             const left_ty_name = try typeToString(self.allocator, left_ty);
             const right_ty_name = try typeToString(self.allocator, right_ty);
-            const math_op_name_and_location = mathOpNameAndLocation(math_op.anti_loop_inner.op);
+            const math_op_name_and_location = mathOpNameAndLocation(math_op.op);
 
             if (std.meta.eql(left_ty, right_ty)) {
                 if (std.meta.eql(left_ty, .{ .builtin = .int }) or std.meta.eql(left_ty, .{ .builtin = .float })) {
                     return left_ty;
                 } else {
-                    switch (math_op.anti_loop_inner.op) {
+                    switch (math_op.op) {
                         .add => {
                             if (std.meta.eql(left_ty, .{ .builtin = .string })) {
                                 return left_ty;
@@ -626,8 +638,20 @@ fn stringHashMapToSlice(allocator: std.mem.Allocator, hash_map: std.StringHashMa
 
 pub fn calcValueLocation(value: expr.Value) Location {
     switch (value) {
-        .math_op => |math_op| {
-            return Location.range(calcValueLocation(math_op.anti_loop_inner.left), calcValueLocation(math_op.anti_loop_inner.right));
+        .math_op => |outer_math_op| {
+            const math_op = outer_math_op.anti_loop_inner;
+            // const math_op = rethere: {
+            //     switch(math_op_maybe_braces.anti_loop_inner) {
+            //         .with_braces => |with_braces| {
+            //             break :rethere with_braces.math_op;
+            //         },
+            //         .without_braces => |math_op| {
+            //             break :rethere math_op;
+            //         },
+            //     }
+            // };
+            
+            return Location.range(calcValueLocation(math_op.left), calcValueLocation(math_op.right));
         },
         .literal => |literal| {
             switch (literal) {
