@@ -464,6 +464,10 @@ fn validateDotProperty(self: *Preprocessor, base: Terminal(V.IDENTIFIER), proper
 
 fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Variable) !Type {
     switch (value) {
+        .math_op => |math_op| {
+            _ = math_op;
+            return .{ .builtin = .int };
+        },
         .literal => |literal| {
             switch (literal) {
                 .boolean => {
@@ -567,6 +571,10 @@ fn stringHashMapToSlice(allocator: std.mem.Allocator, hash_map: std.StringHashMa
 
 pub fn calcValueLocation(value: expr.Value) Location {
     switch (value) {
+        .math_op => {
+            // TODO
+            return Location.zero;
+        },
         .literal => |literal| {
             switch (literal) {
                 .boolean => |boolean| {

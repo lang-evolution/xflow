@@ -6,7 +6,6 @@ const Terminal = Parser.Terminal;
 const Optional = Parser.Optional;
 const Separated = Parser.Separated;
 const Between = Parser.Between;
-const AntiLoop = Parser.AntiLoop;
 const Reporter = @import("../Reporter.zig");
 const Token = @import("../Token.zig");
 const V = Token.Variant;
@@ -23,21 +22,8 @@ pub const HeadAttributeFunction = struct {
     _1: Terminal(V.RIGHT_BRACE),
 };
 
-pub const MathOps = union(enum) {
-    divide: struct {
-        left: HeadAttribute,
-        _0: Terminal(V.FORWARD_SLASH),
-        right: HeadAttribute,
-    },
-    add: struct {
-        left: HeadAttribute,
-        _0: Terminal(V.PLUS),
-        right: HeadAttribute,
-    },
-};
-
 pub const HeadAttribute = union(enum) {
-    math_op: AntiLoop(MathOps),
+    math_op: expr.MathOps(HeadAttribute),
     function: HeadAttributeFunction,
     variable: Terminal(V.IDENTIFIER),
 };
