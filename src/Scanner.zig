@@ -151,7 +151,7 @@ fn number(self: *Scanner) void {
     const lexeme = self.input[self.offset_start .. self.offset + 1];
 
     var variant = V.INTEGER;
-    
+
     if (std.mem.containsAtLeast(u8, lexeme, 1, ".")) {
         variant = V.FLOAT;
     }
@@ -303,8 +303,20 @@ fn scanToken(self: *Scanner) void {
         '[' => self.appendToken(V.LEFT_BRACKET),
         ']' => self.appendToken(V.RIGHT_BRACKET),
         ',' => self.appendToken(V.COMMA),
-        '<' => self.appendToken(V.LESS_THAN),
-        '>' => self.appendToken(V.GREATER_THAN),
+        '<' => {
+            if (self.matchNext('=')) {
+                self.appendToken(V.LESS_THAN_OR_EQ);
+            } else {
+                self.appendToken(V.LESS_THAN);
+            }
+        },
+        '>' => {
+            if (self.matchNext('=')) {
+                self.appendToken(V.GREATER_THAN_OR_EQ);
+            } else {
+                self.appendToken(V.GREATER_THAN);
+            }
+        },
         '/' => {
             if (self.matchNext('/')) {
                 self.skipLine();
@@ -322,7 +334,13 @@ fn scanToken(self: *Scanner) void {
                 self.appendError(c);
             }
         },
-        '=' => self.appendToken(V.EQUALS),
+        '=' => {
+            if (self.matchNext('=')) {
+                self.appendToken(V.DOUBLE_EQUALS);
+            } else {
+                self.appendToken(V.EQUALS);
+            }
+        },
         '$' => self.appendToken(V.DOLLAR),
         '+' => self.appendToken(V.PLUS),
         '*' => self.appendToken(V.STAR),

@@ -13,6 +13,12 @@ const Scanner = @import("../Scanner.zig");
 const AntiLoop = Parser.AntiLoop;
 
 pub const Operation = union(enum) {
+    double_equals: Terminal(V.DOUBLE_EQUALS),
+    less_than: Terminal(V.LESS_THAN),
+    less_than_or_eq: Terminal(V.LESS_THAN_OR_EQ),
+    greater_than: Terminal(V.GREATER_THAN),
+    greater_than_or_eq: Terminal(V.GREATER_THAN_OR_EQ),
+    
     divide: Terminal(V.FORWARD_SLASH),
     multiply: Terminal(V.STAR),
     add: Terminal(V.PLUS),

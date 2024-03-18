@@ -487,21 +487,17 @@ pub const OpNameAndLocation = struct {
 
 pub fn mathOpNameAndLocation(outer_op: expr.Operation) OpNameAndLocation {
     switch (outer_op) {
-        .add => |op| {
-            return .{ .name = "add", .location = op.location };
-        },
-        .divide => |op| {
-            return .{ .name = "divide", .location = op.location };
-        },
-        .multiply => |op| {
-            return .{ .name = "multiply", .location = op.location };
-        },
-        .subtract => |op| {
-            return .{ .name = "subtract", .location = op.location };
-        },
-        .modulus => |op| {
-            return .{ .name = "modulus", .location = op.location };
-        },
+        .double_equals => |op|  return .{ .name = "equals", .location = op.location },
+        .less_than => |op|  return .{ .name = "less than", .location = op.location },
+        .less_than_or_eq => |op|  return .{ .name = "less than or equal", .location = op.location },
+        .greater_than => |op|  return .{ .name = "greater than", .location = op.location },
+        .greater_than_or_eq => |op|  return .{ .name = "greater than or equal", .location = op.location },
+        
+        .add => |op| return .{ .name = "add", .location = op.location },
+        .divide => |op| return .{ .name = "divide", .location = op.location },
+        .multiply => |op| return .{ .name = "multiply", .location = op.location },
+        .subtract => |op| return .{ .name = "subtract", .location = op.location },
+        .modulus => |op| return .{ .name = "modulus", .location = op.location },
     }
 }
 

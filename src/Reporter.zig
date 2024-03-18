@@ -263,7 +263,7 @@ pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !v
         const location = found.location;
         var found_var = Token.stringify(found.variant);
 
-        if (found_var.len == 1) {
+        if (found_var.len <= 2) {
             found_var = try concat(self.allocator, u8, &.{ "'", found_var, "'" });
         }
 
@@ -272,7 +272,7 @@ pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !v
         for (failure_options.expected.items, 0..) |expected_var, expected_var_index| {
             var stringified_var = Token.stringify(expected_var);
 
-            if (stringified_var.len == 1) {
+            if (stringified_var.len <= 2) {
                 stringified_var = try concat(self.allocator, u8, &.{ "'", stringified_var, "'" });
             }
 
