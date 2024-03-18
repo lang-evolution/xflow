@@ -1,5 +1,5 @@
-import { count, sum, expect_equal } from "std"
-import other from "./other.xfl"
+import { count, sum, expectEqual } from "std"
+import { asdf } from "./other.xfl"
 
 PostForm(session, id, deleted, comment_page) :-
     PostId(@session: Session, @id: Id),
@@ -39,7 +39,7 @@ migrate {
 fn_test "basic" {
     var a: String = "";
     var a: Bool = 1 >= 2;
-    expect_equal(alwaysTrue(), true);
+    expectEqual(alwaysTrue(), true);
 }
 
 query_test "query" {
@@ -60,7 +60,7 @@ fn alwaysTrue() Bool {
 
 fn count(prev: Int) Int {
     // var result: Int = (1 + 1.0) + right(asdf() + asdf());
-    var result: Int = 0;
+    var result: Int = 0 + 1;
     var something: String = "";
     something = "asdf";
     return result;

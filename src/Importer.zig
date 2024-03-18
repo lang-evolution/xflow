@@ -27,7 +27,9 @@ fn errorExit(path: []const u8) noreturn {
 }
 
 fn importSource(self: *Importer, src: []const u8, reporter_path: []const u8, abs_path: []const u8) !void {
-    const reporter = try Reporter.init(self.allocator, src, reporter_path);
+    var reporter = try Reporter.init(self.allocator);
+    reporter.xflow_file_src = src;
+    reporter.src_path = reporter_path;
 
     const scan = Scanner.scan(self.allocator, src, reporter) catch {
         std.os.exit(1);

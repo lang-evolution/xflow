@@ -16,12 +16,12 @@ allocator: std.mem.Allocator,
 xflow_file_src: []const u8,
 src_path: []const u8,
 
-pub fn init(allocator: std.mem.Allocator, xflow_file_src: []const u8, src_path: []const u8) !*Reporter {
+pub fn init(allocator: std.mem.Allocator) !*Reporter {
     const reporter = try allocator.create(Reporter);
     reporter.* = .{
         .allocator = allocator,
-        .xflow_file_src = xflow_file_src,
-        .src_path = src_path,
+        .xflow_file_src = "",
+        .src_path = "",
     };
     return reporter;
 }

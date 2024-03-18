@@ -1504,8 +1504,7 @@ pub fn validateStatements(self: *Preprocessor, statements: []const function.Stat
                 }
             },
             .value_statement => |value_statement| {
-                // TODO
-                _ = value_statement;
+                _ = try self.validateValue(value_statement.value, updated_variables.items);
             },
         }
     }
@@ -1580,6 +1579,8 @@ pub fn init(allocator: std.mem.Allocator, items: std.ArrayList(Importer.Imported
     var rules = std.ArrayList(rule.Rule).init(allocator);
     var templates = std.ArrayList(template.Template).init(allocator);
     var functions = std.ArrayList(function.Function).init(allocator);
+    // var tests = std.ArrayList(Test).init(allocator);
+    
     for (items.items) |item| {
         if (reporter) |inner_reporter| {
             inner_reporter.xflow_file_src = item.reporter_src;

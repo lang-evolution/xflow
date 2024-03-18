@@ -21,21 +21,22 @@ pub fn main() !void {
     }
     const main_import_path = args[1];
     var importer = Importer.init(alloc);
-    
+
     try importer.import(main_import_path);
 
-    const reporter = try Reporter.init(alloc, "", "");
-    
+    const reporter = try Reporter.init(alloc);
     const preprocessor = Preprocessor.init(alloc, importer.imported_items, reporter) catch {
         std.os.exit(1);
     };
     _ = preprocessor;
 
+    std.debug.print("Preprocessor succeeded!\n", .{});
+
     // const preprocessor = Preprocessor.init(alloc, importer.xflow_files, reporter) catch {
     //     std.os.exit(1);
     // };
     // _ = preprocessor;
-    
+
     // Server.serve(alloc) catch |err| {
     //     std.log.warn("Server error: {}", .{err});
     //     std.os.exit(1);
