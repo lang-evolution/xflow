@@ -15,4 +15,4 @@ this store is global - for loops with the same values are shared across users
 * add variable length strings
 * migrations
 * persistence
-* state branching - preview / migration preview
+* state branching - preview / migration preview - (in memory only)
