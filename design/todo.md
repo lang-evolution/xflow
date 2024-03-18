@@ -16,3 +16,4 @@ this store is global - for loops with the same values are shared across users
 * migrations
 * persistence
 * state branching - preview / migration preview - (in memory only)
+* greater than etc..
