@@ -6,7 +6,7 @@ const Reporter = @import("./Reporter.zig");
 const Preprocessor = @import("./Preprocessor.zig");
 
 allocator: std.mem.Allocator,
-xflow_files: std.ArrayList(Syntax.XFlowFile),
+imported_items: std.ArrayList(ImportedItem),
 existing_imports: std.StringHashMap(void),
 
 const Importer = @This();
@@ -15,9 +15,45 @@ const ImporterErrors = error{
     OutOfMemory,
 };
 
+pub const ImportedItem = struct {
+    item: Syntax.Item,
+    reporter_path: []const u8,
+    reporter_src: []const u8,
+};
+
 fn errorExit(path: []const u8) noreturn {
     std.debug.print("unable to open file at path: \"{s}\"\n", .{path});
     std.os.exit(1);
+}
+
+fn importSource(self: *Importer, src: []const u8, reporter_path: []const u8, abs_path: []const u8) !void {
+    const reporter = try Reporter.init(self.allocator, src, reporter_path);
+
+    const scan = Scanner.scan(self.allocator, src, reporter) catch {
+        std.os.exit(1);
+    };
+
+    const xflow_file = Parser.parseLeaky(self.allocator, Syntax.XFlowFile, scan.tokens.items, reporter) catch {
+        std.os.exit(1);
+    };
+
+    for (xflow_file.items) |item| {
+        switch(item) {
+            .import => |inner_import| {
+                const inner_path = inner_import.path.term_value.?;
+                if (std.mem.eql(u8, inner_path, "std")) {
+                    const std_source = @embedFile("./std.xfl");
+                    try self.importSource(std_source, "std", "/std/should/never/import/a");
+                } else {
+                    const prev_dir = std.fs.path.dirname(abs_path) orelse "/";
+                    try self.import(try std.fs.path.resolve(self.allocator, &.{ prev_dir, inner_path }));
+                }
+            },
+            else => {
+                try self.imported_items.append(.{ .item = item, .reporter_path = reporter_path, .reporter_src = src });
+            },
+        }
+    }
 }
 
 pub fn import(self: *Importer, path: []const u8) ImporterErrors!void {
@@ -47,28 +83,14 @@ pub fn import(self: *Importer, path: []const u8) ImporterErrors!void {
     const relative_path = std.fs.path.relative(self.allocator, cwd_path, abs_path) catch {
         errorExit(abs_path);
     };
-    const reporter = try Reporter.init(self.allocator, src, relative_path);
 
-    const scan = Scanner.scan(self.allocator, src, reporter) catch {
-        std.os.exit(1);
-    };
-
-    const xflow_file = Parser.parseLeaky(self.allocator, Syntax.XFlowFile, scan.tokens.items, reporter) catch {
-        std.os.exit(1);
-    };
-
-    try self.xflow_files.append(xflow_file);
-
-    const preprocessor = Preprocessor.init(self.allocator, xflow_file, reporter, self, abs_path) catch {
-        std.os.exit(1);
-    };
-    _ = preprocessor;
+    try self.importSource(src, relative_path, abs_path);
 }
 
 pub fn init(allocator: std.mem.Allocator) Importer {
     return .{
         .allocator = allocator,
-        .xflow_files = std.ArrayList(Syntax.XFlowFile).init(allocator),
+        .imported_items = std.ArrayList(ImportedItem).init(allocator),
         .existing_imports = std.StringHashMap(void).init(allocator),
     };
 }

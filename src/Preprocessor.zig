@@ -32,12 +32,10 @@ for_loop_associated_actions: std.ArrayList(AssociatedForLoop),
 for_loop_scans: std.ArrayList(ForLoopScan),
 action_scans: std.ArrayList(ActionScan),
 
-xflow_file: Syntax.XFlowFile,
 reporter: ?*Reporter,
 rules: std.ArrayList(rule.Rule),
 templates: std.ArrayList(template.Template),
 functions: std.ArrayList(function.Function),
-file_path: []const u8,
 
 pub const LoopVarReference = struct {
     id: u64,
@@ -1576,23 +1574,23 @@ pub fn initForLoopAssociatedActions(self: *Preprocessor) !std.ArrayList(Associat
     return for_loop_associated_actions;
 }
 
-pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, reporter: ?*Reporter, importer: *Importer, file_path: []const u8) !*Preprocessor {
+pub fn init(allocator: std.mem.Allocator, items: std.ArrayList(Importer.ImportedItem), reporter: ?*Reporter) !*Preprocessor {
     const preprocessor = try allocator.create(Preprocessor);
 
     var rules = std.ArrayList(rule.Rule).init(allocator);
     var templates = std.ArrayList(template.Template).init(allocator);
     var functions = std.ArrayList(function.Function).init(allocator);
-    for (xflow_file.items) |item| {
-        switch (item) {
+    for (items.items) |item| {
+        if (reporter) |inner_reporter| {
+            inner_reporter.xflow_file_src = item.reporter_src;
+            inner_reporter.src_path = item.reporter_path;
+        }
+        switch (item.item) {
             .function => |inner_function| {
                 try functions.append(inner_function);
             },
-            .import => |import| {
-                const path = import.path.term_value.?;
-                const prev_dir = std.fs.path.dirname(file_path) orelse "/";
-                if (!std.mem.eql(u8, path, "std")) {
-                    try importer.import(try std.fs.path.resolve(allocator, &.{ prev_dir, path }));
-                }
+            .import => {
+                // these are handled in the Importer
             },
             .migrations => |migrations| {
                 // TODO validate migrations
@@ -1617,7 +1615,6 @@ pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, reporter
         .templates = templates,
         .functions = functions,
         .reporter = reporter,
-        .xflow_file = xflow_file,
         .body_clauses = try initBodyClauses(allocator, rules),
         .check_body_fields = try initCheckBodyField(allocator, rules),
         .id_instances = std.ArrayList(IdInstanceScan).init(allocator),
@@ -1626,7 +1623,6 @@ pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, reporter
         .for_loop_scans = std.ArrayList(ForLoopScan).init(allocator),
         .action_scans = std.ArrayList(ActionScan).init(allocator),
         .inside_save = null,
-        .file_path = file_path,
     };
     try preprocessor.validateFunctions();
     try preprocessor.validateRules();
