@@ -26,6 +26,7 @@ pub const HeadAttribute = union(enum) {
     math_op: expr.MathOps(HeadAttribute),
     function: HeadAttributeFunction,
     variable: Terminal(V.IDENTIFIER),
+    literal: expr.LiteralValue,
 };
 
 pub const HeadAttributes = Separated(V.COMMA, HeadAttribute);

@@ -29,12 +29,12 @@ NotDeleted(session, id) :-
     PostId(@session: Session, @id: Id),
     PostDeleted(@session: Session, false).
 
-// migrate {
-//     PostId(session, id, "asdf") = PostId#a3021(session, id).
-//     PostDeleted(session, id, false) = PostId#a3021(session, id).
+migrate {
+    PostId(session, id, "asdf") = PostId#a3021(session, id).
+    PostDeleted(session, id, false) = PostId#a3021(session, id).
 
-//     PostDelete(session, id, deleted, now()) = PostDeleted#g3a32(sesssion, id, alwaysTrue()).
-// }
+    PostDelete(session, id, deleted, now()) = PostDeleted#A3a32(sesssion, id, alwaysTrue()).
+}
 
 fn alwaysTrue() Bool {
     return true;

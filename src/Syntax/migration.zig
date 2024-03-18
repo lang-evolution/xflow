@@ -10,10 +10,27 @@ const Reporter = @import("../Reporter.zig");
 const Token = @import("../Token.zig");
 const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
+const rule = @import("./rule.zig");
+
+pub const Previous = struct {
+    name: Terminal(V.IDENTIFIER),
+    _0: Terminal(V.HASH),
+    hash: Terminal(V.IDENTIFIER),
+    _1: Terminal(V.LEFT_BRACE),
+    attributes: rule.HeadAttributes,
+    _2: Terminal(V.RIGHT_BRACE),
+    _3: Terminal(V.DOT),
+};
+
+pub const Migration = struct {
+    new: rule.HeadClause,
+    _0: Terminal(V.EQUALS),
+    previous: Previous,
+};
 
 pub const Migrations = struct {
-   _0: Terminal(V.KEYWORD_MIGRATE),
-   _1: Terminal(V.LEFT_CURLY_BRACE),
-   
-   _2: Terminal(V.RIGHT_CURLY_BRACE),
+    _0: Terminal(V.KEYWORD_MIGRATE),
+    _1: Terminal(V.LEFT_CURLY_BRACE),
+    migrations: []const Migration,
+    _2: Terminal(V.RIGHT_CURLY_BRACE),
 };
