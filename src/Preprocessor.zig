@@ -1262,31 +1262,39 @@ fn validateClauseType(self: *Preprocessor, ty: Terminal(V.IDENTIFIER)) !void {
     }
 }
 
+pub fn validateHeadAttribute(self: *Preprocessor, inner_rule: rule.Rule, head_attribute: rule.HeadAttribute) !void {
+    switch (head_attribute) {
+        .variable => |variable| {
+            var is_used = false;
+
+            for (self.check_body_fields.items) |field| {
+                if (std.mem.eql(u8, field.rule.term_value.?, inner_rule.head.name.term_value.?) and
+                    std.mem.eql(u8, field.field.term_value.?, variable.term_value.?))
+                {
+                    is_used = true;
+                }
+            }
+
+            if (!is_used) {
+                if (self.reporter) |reporter| {
+                    try reporter.preprocessorUndeclaredAttribute(variable);
+                }
+
+                return error.PreprocessorUndeclaredAttribute;
+            }
+        },
+        else => {},
+    }
+}
+
 fn validateRules(self: *Preprocessor) !void {
 
     // for a rule, all attributes need to be declared
 
     for (self.rules.items) |inner_rule| {
-        _ = inner_rule;
-        // for (inner_rule.head.attributes.sep_items) |head_attribute| {
-        //     var is_used = false;
-
-        //     for (self.check_body_fields.items) |field| {
-        //         if (std.mem.eql(u8, field.rule.term_value.?, inner_rule.head.name.term_value.?) and
-        //             std.mem.eql(u8, field.field.term_value.?, head_attribute.term_value.?))
-        //         {
-        //             is_used = true;
-        //         }
-        //     }
-
-        //     if (!is_used) {
-        //         if (self.reporter) |reporter| {
-        //             try reporter.preprocessorUndeclaredAttribute(head_attribute);
-        //         }
-
-        //         return error.PreprocessorUndeclaredAttribute;
-        //     }
-        // }
+        for (inner_rule.head.attributes.sep_items) |head_attribute| {
+            try self.validateHeadAttribute(inner_rule, head_attribute);
+        }
     }
 
     for (self.rules.items) |inner_rule| {

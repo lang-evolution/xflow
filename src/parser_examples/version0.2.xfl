@@ -21,6 +21,8 @@ Sum(session, id, $sum(value)) :- SumInput(@session: Session, @id: Id, value: Flo
 
 Average(session, id, left() + right(asdf() + asdf()) / something()) :- SumInput(@session: Session, @id: Id, value: Float).
 
+NoPrimary(somethin) :- MissingPrimary(something: String).
+
 DeletedMessage(session, id, deletedMessage(deleted)) :-
     PostId(@session: Session, @id: Id),
     PostDeleted(@session: Session, deleted: Bool).
