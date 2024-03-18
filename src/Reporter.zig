@@ -254,6 +254,10 @@ pub fn preprocessorUnsupportedMathOp(self: *Reporter, operation_name: []const u8
     try self.reportAtLocation(try allocPrint(self.allocator, "cannot {s} two values of type '{s}' and '{s}'", .{operation_name, first_type, second_type}), location);
 }
 
+pub fn preprocessorMissingPrimaryKey(self: *Reporter, rule_head: Terminal(V.IDENTIFIER)) !void {
+    try self.reportAtLocation(try allocPrint(self.allocator, "rule '{s}' is missing a primary key in a body clause (add '@' to a field)", .{rule_head.term_value.?}), rule_head.location);
+}
+
 pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;

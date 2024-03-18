@@ -1288,12 +1288,31 @@ pub fn validateHeadAttribute(self: *Preprocessor, inner_rule: rule.Rule, head_at
 }
 
 fn validateRules(self: *Preprocessor) !void {
-
-    // for a rule, all attributes need to be declared
-
     for (self.rules.items) |inner_rule| {
         for (inner_rule.head.attributes.sep_items) |head_attribute| {
             try self.validateHeadAttribute(inner_rule, head_attribute);
+        }
+    }
+
+    // ensure at least one body field is primary
+
+    for (self.rules.items) |inner_rule| {
+        var has_primary = false;
+        for (self.check_body_fields.items) |field| {
+            if (std.mem.eql(u8, field.rule.term_value.?, inner_rule.head.name.term_value.?)) {
+                if (field.primary_key) |_| {
+                    has_primary = true;
+                    break;
+                }
+            }
+        }
+
+        if (!has_primary) {
+            if (self.reporter) |reporter| {
+                try reporter.preprocessorMissingPrimaryKey(inner_rule.head.name);
+            }
+
+            return error.PreprocessorMissingPrimaryKey;
         }
     }
 
