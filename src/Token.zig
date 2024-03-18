@@ -53,6 +53,10 @@ pub const Variant = enum {
     KEYWORD_ELSE,
     KEYWORD_VAR,
     KEYWORD_MIGRATE,
+    KEYWORD_FN_TEST,
+    KEYWORD_QUERY_TEST,
+    KEYWORD_INPUTS,
+    KEYWORD_EXPECTED_OUTPUTS,
 
     KEYWORD_TRUE,
     KEYWORD_FALSE,
@@ -113,6 +117,10 @@ pub fn stringify(variant: Variant) []const u8 {
         .KEYWORD_ELSE => "keyword else",
         .KEYWORD_VAR => "keyword var",
         .KEYWORD_MIGRATE => "keyword migrate",
+        .KEYWORD_FN_TEST => "keyword fn_test",
+        .KEYWORD_QUERY_TEST => "keyword query_test",
+        .KEYWORD_INPUTS => "keyword inputs",
+        .KEYWORD_EXPECTED_OUTPUTS => "keyword expected_outputs",
 
         .KEYWORD_TRUE => "keyword true",
         .KEYWORD_FALSE => "keyword false",

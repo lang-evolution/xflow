@@ -1507,6 +1507,10 @@ pub fn validateStatements(self: *Preprocessor, statements: []const function.Stat
                     return error.PreprocessorVariableNotDefined;
                 }
             },
+            .value_statement => |value_statement| {
+                // TODO
+                _ = value_statement;
+            },
         }
     }
 }
@@ -1592,6 +1596,10 @@ pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, reporter
             .migrations => |migrations| {
                 // TODO validate migrations
                 _ = migrations;
+            },
+            .test_variant => |test_variant| {
+                // TODO validate test_variant
+                _ = test_variant;
             },
             .rule => |inner_rule| {
                 try rules.append(inner_rule);

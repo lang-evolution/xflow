@@ -65,10 +65,16 @@ pub const IfStatement = struct {
     else_statement: Optional(ElseStatement),
 };
 
+pub const ValueStatement = struct {
+    value: expr.Value,
+    _0: Terminal(V.SEMICOLON),
+};
+
 pub const Statement = union(enum) {
     if_statement: IfStatement,
     return_statement: ReturnStatement,
     var_init_statement: VarInitStatement,
+    value_statement: ValueStatement,
     var_assign_statement: VarAssignStatement,
 };
 

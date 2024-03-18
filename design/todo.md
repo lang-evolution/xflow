@@ -14,6 +14,7 @@ this store is global - for loops with the same values are shared across users
 * add 128 bit integers
 * add variable length strings
 * migrations
+* testing
 * persistence
 * state branching - preview / migration preview - (in memory only)
 * greater than etc..

@@ -1,4 +1,4 @@
-import { count, sum } from "std"
+import { count, sum, expect_equal } from "std"
 import other from "./other.xfl"
 
 PostForm(session, id, deleted, comment_page) :-
@@ -34,6 +34,23 @@ migrate {
     PostDeleted(session, id, false) = PostId#a3021(session, id).
 
     PostDelete(session, id, deleted, now()) = PostDeleted#A3a32(sesssion, id, alwaysTrue()).
+}
+
+fn_test "basic" {
+    var a: String = "";
+    expect_equal(alwaysTrue(), true);
+}
+
+query_test "query" {
+    inputs {
+        PostId(100, 0),
+        PostDeleted(100, false),
+        PostCommentPage(100, 33),
+    }
+
+    expected_outputs {
+        PostForm(100, 0, false, 33),
+    }
 }
 
 fn alwaysTrue() Bool {

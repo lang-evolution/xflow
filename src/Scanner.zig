@@ -360,6 +360,14 @@ fn scanToken(self: *Scanner) void {
                 self.appendToken(V.KEYWORD_VAR);
             } else if (self.matchKeyword("migrate", false)) {
                 self.appendToken(V.KEYWORD_MIGRATE);
+            } else if (self.matchKeyword("fn_test", false)) {
+                self.appendToken(V.KEYWORD_FN_TEST);
+            } else if (self.matchKeyword("query_test", false)) {
+                self.appendToken(V.KEYWORD_QUERY_TEST);
+            } else if (self.matchKeyword("inputs", false)) {
+                self.appendToken(V.KEYWORD_INPUTS);
+            } else if (self.matchKeyword("expected_outputs", false)) {
+                self.appendToken(V.KEYWORD_EXPECTED_OUTPUTS);
             } else if (validNumberStartingChar(c)) {
                 self.number();
             } else if (validIdentifierFirstChar(c)) {
