@@ -7,6 +7,7 @@ const Preprocessor = @import("./Preprocessor.zig");
 
 allocator: std.mem.Allocator,
 xflow_files: std.ArrayList(Syntax.XFlowFile),
+existing_imports: std.StringHashMap(void),
 
 const Importer = @This();
 
@@ -20,9 +21,17 @@ fn errorExit(path: []const u8) noreturn {
 }
 
 pub fn import(self: *Importer, path: []const u8) ImporterErrors!void {
+    
     const abs_path = std.fs.cwd().realpathAlloc(self.allocator, path) catch {
         errorExit(path);
     };
+    
+    if (self.existing_imports.contains(abs_path)) {
+        return;
+    }
+
+    try self.existing_imports.put(abs_path, {});
+    
     var file = std.fs.cwd().openFile(abs_path, .{}) catch {
         errorExit(abs_path);
     };
@@ -60,5 +69,6 @@ pub fn init(allocator: std.mem.Allocator) Importer {
     return .{
         .allocator = allocator,
         .xflow_files = std.ArrayList(Syntax.XFlowFile).init(allocator),
+        .existing_imports = std.StringHashMap(void).init(allocator),
     };
 }
