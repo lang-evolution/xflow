@@ -2,6 +2,7 @@ const std = @import("std");
 const pretty = @import("pretty");
 const Syntax = @import("./Syntax.zig");
 const Reporter = @import("./Reporter.zig");
+const Importer = @import("./Importer.zig");
 const rule = @import("./Syntax/rule.zig");
 const html = @import("./Syntax/html.zig");
 const expr = @import("./Syntax/expr.zig");
@@ -36,6 +37,7 @@ reporter: ?*Reporter,
 rules: std.ArrayList(rule.Rule),
 templates: std.ArrayList(template.Template),
 functions: std.ArrayList(function.Function),
+file_path: []const u8,
 
 pub const LoopVarReference = struct {
     id: u64,
@@ -487,12 +489,12 @@ pub const OpNameAndLocation = struct {
 
 pub fn mathOpNameAndLocation(outer_op: expr.Operation) OpNameAndLocation {
     switch (outer_op) {
-        .double_equals => |op|  return .{ .name = "equals", .location = op.location },
-        .less_than => |op|  return .{ .name = "less than", .location = op.location },
-        .less_than_or_eq => |op|  return .{ .name = "less than or equal", .location = op.location },
-        .greater_than => |op|  return .{ .name = "greater than", .location = op.location },
-        .greater_than_or_eq => |op|  return .{ .name = "greater than or equal", .location = op.location },
-        
+        .double_equals => |op| return .{ .name = "equals", .location = op.location },
+        .less_than => |op| return .{ .name = "less than", .location = op.location },
+        .less_than_or_eq => |op| return .{ .name = "less than or equal", .location = op.location },
+        .greater_than => |op| return .{ .name = "greater than", .location = op.location },
+        .greater_than_or_eq => |op| return .{ .name = "greater than or equal", .location = op.location },
+
         .add => |op| return .{ .name = "add", .location = op.location },
         .divide => |op| return .{ .name = "divide", .location = op.location },
         .multiply => |op| return .{ .name = "multiply", .location = op.location },
@@ -1574,7 +1576,7 @@ pub fn initForLoopAssociatedActions(self: *Preprocessor) !std.ArrayList(Associat
     return for_loop_associated_actions;
 }
 
-pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, reporter: ?*Reporter) !*Preprocessor {
+pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, reporter: ?*Reporter, importer: *Importer, file_path: []const u8) !*Preprocessor {
     const preprocessor = try allocator.create(Preprocessor);
 
     var rules = std.ArrayList(rule.Rule).init(allocator);
@@ -1586,8 +1588,11 @@ pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, reporter
                 try functions.append(inner_function);
             },
             .import => |import| {
-                // TODO validate import
-                _ = import;
+                const path = import.path.term_value.?;
+                const prev_dir = std.fs.path.dirname(file_path) orelse "/";
+                if (!std.mem.eql(u8, path, "std")) {
+                    try importer.import(try std.fs.path.resolve(allocator, &.{ prev_dir, path }));
+                }
             },
             .migrations => |migrations| {
                 // TODO validate migrations
@@ -1621,6 +1626,7 @@ pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, reporter
         .for_loop_scans = std.ArrayList(ForLoopScan).init(allocator),
         .action_scans = std.ArrayList(ActionScan).init(allocator),
         .inside_save = null,
+        .file_path = file_path,
     };
     try preprocessor.validateFunctions();
     try preprocessor.validateRules();

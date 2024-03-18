@@ -14,19 +14,21 @@ const Reporter = @This();
 
 allocator: std.mem.Allocator,
 xflow_file_src: []const u8,
+src_path: []const u8,
 
-pub fn init(allocator: std.mem.Allocator, xflow_file_src: []const u8) !*Reporter {
+pub fn init(allocator: std.mem.Allocator, xflow_file_src: []const u8, src_path: []const u8) !*Reporter {
     const reporter = try allocator.create(Reporter);
     reporter.* = .{
         .allocator = allocator,
         .xflow_file_src = xflow_file_src,
+        .src_path = src_path,
     };
     return reporter;
 }
 
 pub fn reportAtLocation(self: *Reporter, message: []const u8, location: Location) !void {
     comptime var cham = Chameleon.init(.Auto);
-    const location_error = try allocPrint(self.allocator, "<stdin_input>:{}:{}:", .{ location.line_start + 1, location.column_start + 1 });
+    const location_error = try allocPrint(self.allocator, "{s}:{}:{}:", .{ self.src_path, location.line_start + 1, location.column_start + 1 });
 
     var lines = std.mem.splitSequence(u8, self.xflow_file_src, "\n");
     var line_index: usize = 0;
@@ -242,7 +244,7 @@ pub fn preprocessorIdentifierIsNotMutable(self: *Reporter, identifier_name: []co
 
 pub fn preprocessorExistingAssignNotMatchingType(self: *Reporter, correct_type: []const u8, location: Location, variable_location: Location) !void {
     try self.reportAtLocation(try allocPrint(self.allocator, "assigned value should have type '{s}'", .{correct_type}), location);
-    
+
     try self.reportAtLocation(try allocPrint(self.allocator, "variable was defined here", .{}), variable_location);
 }
 
@@ -251,7 +253,7 @@ pub fn preprocessorVariableNotDefined(self: *Reporter, location: Location) !void
 }
 
 pub fn preprocessorUnsupportedMathOp(self: *Reporter, operation_name: []const u8, first_type: []const u8, second_type: []const u8, location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "cannot {s} two values of type '{s}' and '{s}'", .{operation_name, first_type, second_type}), location);
+    try self.reportAtLocation(try allocPrint(self.allocator, "cannot {s} two values of type '{s}' and '{s}'", .{ operation_name, first_type, second_type }), location);
 }
 
 pub fn preprocessorMissingPrimaryKey(self: *Reporter, rule_head: Terminal(V.IDENTIFIER)) !void {
