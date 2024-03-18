@@ -33,7 +33,7 @@ migrate {
     PostId(session, id, "asdf") = PostId#a3021(session, id).
     PostDeleted(session, id, false) = PostId#a3021(session, id).
 
-    PostDelete(session, id, deleted, now()) = PostDeleted#A3a32(sesssion, id, alwaysTrue()).
+    PostDelete(session, id, deleted, now()) = PostDeleted#b3a32(sesssion, id, alwaysTrue()).
 }
 
 fn_test "basic" {
@@ -58,7 +58,7 @@ fn alwaysTrue() Bool {
     return true;
 }
 
-fn count(prev: Int, _next: Void) Int {
+fn count(prev: Int) Int {
     // var result: Int = (1 + 1.0) + right(asdf() + asdf());
     var result: Int = 0;
     var something: String = "";

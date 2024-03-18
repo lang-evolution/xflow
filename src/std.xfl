@@ -1,0 +1,5 @@
+fn count(prev: Int) Int {
+    return prev + 1;
+}
+
+// TODO automatically add builtin functions

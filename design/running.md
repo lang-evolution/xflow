@@ -9,6 +9,4 @@ partof: REQ-purpose
 * or:
 * `nodemon -e zig -x 'zig build test'`
 * or:
-* `nodemon -e zig,xfl,html -x 'zig test src/Parser.zig --test-filter relation'`
-* or:
-* `nodemon -e zig,xfl -x 'cat src/parser_examples/bugged.xfl | zig build run'`
+* `nodemon -e zig,xfl -x 'zig build run -- src/parser_examples/version0.2.xfl'`
