@@ -26,6 +26,7 @@ pub const Variant = enum {
     PLUS,
     STAR,
     PERCENT,
+    HASH,
 
     TEMPLATE_REF, // in the format: .Post
 
@@ -51,6 +52,7 @@ pub const Variant = enum {
     KEYWORD_IF,
     KEYWORD_ELSE,
     KEYWORD_VAR,
+    KEYWORD_MIGRATE,
 
     KEYWORD_TRUE,
     KEYWORD_FALSE,
@@ -86,6 +88,7 @@ pub fn stringify(variant: Variant) []const u8 {
         .PLUS => "+",
         .STAR => "*",
         .PERCENT => "%",
+        .HASH => "#",
 
         .TEMPLATE_REF => "template reference",
 
@@ -109,6 +112,7 @@ pub fn stringify(variant: Variant) []const u8 {
         .KEYWORD_IF => "keyword if",
         .KEYWORD_ELSE => "keyword else",
         .KEYWORD_VAR => "keyword var",
+        .KEYWORD_MIGRATE => "keyword migrate",
 
         .KEYWORD_TRUE => "keyword true",
         .KEYWORD_FALSE => "keyword false",

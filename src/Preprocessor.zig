@@ -1589,6 +1589,10 @@ pub fn init(allocator: std.mem.Allocator, xflow_file: Syntax.XFlowFile, reporter
                 // TODO validate import
                 _ = import;
             },
+            .migrations => |migrations| {
+                // TODO validate migrations
+                _ = migrations;
+            },
             .rule => |inner_rule| {
                 try rules.append(inner_rule);
             },

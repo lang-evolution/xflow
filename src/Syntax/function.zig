@@ -86,7 +86,6 @@ pub const Function = struct {
     _1: Terminal(V.LEFT_BRACE),
     args: Optional(FunctionArgs),
     _2: Terminal(V.RIGHT_BRACE),
-    _3: Terminal(V.COLON),
     return_type: Terminal(V.IDENTIFIER),
     _4: Terminal(V.LEFT_CURLY_BRACE),
     statements: []const Statement,

@@ -21,8 +21,6 @@ Sum(session, id, $sum(value)) :- SumInput(@session: Session, @id: Id, value: Flo
 
 Average(session, id, left() + right(asdf() + asdf()) / something()) :- SumInput(@session: Session, @id: Id, value: Float).
 
-NoPrimary(something) :- MissingPrimary(something: String).
-
 DeletedMessage(session, id, deletedMessage(deleted)) :-
     PostId(@session: Session, @id: Id),
     PostDeleted(@session: Session, deleted: Bool).
@@ -31,7 +29,18 @@ NotDeleted(session, id) :-
     PostId(@session: Session, @id: Id),
     PostDeleted(@session: Session, false).
 
-fn count(prev: Int, _next: Void): Int {
+// migrate {
+//     PostId(session, id, "asdf") = PostId#a3021(session, id).
+//     PostDeleted(session, id, false) = PostId#a3021(session, id).
+
+//     PostDelete(session, id, deleted, now()) = PostDeleted#g3a32(sesssion, id, alwaysTrue()).
+// }
+
+fn alwaysTrue() Bool {
+    return true;
+}
+
+fn count(prev: Int, _next: Void) Int {
     // var result: Int = (1 + 1.0) + right(asdf() + asdf());
     var result: Int = 0;
     var something: String = "";
@@ -39,16 +48,16 @@ fn count(prev: Int, _next: Void): Int {
     return result;
 }
 
-fn addOneToFloat(float: Float): Float {
+fn addOneToFloat(float: Float) Float {
     return (float + 1.0) * 1.0;
 }
 
-fn sum(prev: Int, next: Int): Int {
+fn sum(prev: Int, next: Int) Int {
     // return add(prev, next);
     return 0;
 }
 
-fn max(prev: Int, next: Int): Int {
+fn max(prev: Int, next: Int) Int {
     if (false) {
         return next;
     } else if (false) {
@@ -59,7 +68,7 @@ fn max(prev: Int, next: Int): Int {
     }
 }
 
-fn deletedMessage(deleted: Bool): String {
+fn deletedMessage(deleted: Bool) String {
     if(deleted) {
         return "It was deleted";
     } else {

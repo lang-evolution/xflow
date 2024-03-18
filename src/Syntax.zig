@@ -13,12 +13,15 @@ const html = @import("./Syntax/html.zig");
 const import = @import("./Syntax/import.zig");
 const Reporter = @import("./Reporter.zig");
 const function = @import("./Syntax/function.zig");
+const migration = @import("./Syntax/migration.zig");
 pub const Rule = rule.Rule;
 pub const Template = template.Template;
 pub const Import = import.Import;
 pub const Function = function.Function;
+pub const Migrations = migration.Migrations;
 
 pub const Item = union(enum) {
+    migrations: Migrations,
     function: Function,
     import: Import,
     rule: Rule,

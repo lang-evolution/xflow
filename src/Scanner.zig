@@ -327,6 +327,7 @@ fn scanToken(self: *Scanner) void {
         '+' => self.appendToken(V.PLUS),
         '*' => self.appendToken(V.STAR),
         '%' => self.appendToken(V.PERCENT),
+        '#' => self.appendToken(V.HASH),
         ' ', '\r', '\t', '\n' => {},
         else => {
             if (self.matchKeyword("as", false)) {
@@ -357,6 +358,8 @@ fn scanToken(self: *Scanner) void {
                 self.appendToken(V.KEYWORD_ELSE);
             } else if (self.matchKeyword("var", false)) {
                 self.appendToken(V.KEYWORD_VAR);
+            } else if (self.matchKeyword("migrate", false)) {
+                self.appendToken(V.KEYWORD_MIGRATE);
             } else if (validNumberStartingChar(c)) {
                 self.number();
             } else if (validIdentifierFirstChar(c)) {
