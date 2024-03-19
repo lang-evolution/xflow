@@ -2,20 +2,6 @@ import "std" as std
 import "./other.xfl" as other
 import "./Post.xfl" as Post
 
-namespace Comment {
-    All(id, post_id, body) :- Comment(id: Id, @post_id: Id, body: String).
-    Count(id, post_id, $count()) :- Inner.Id(@session: Session, @post_id: Id, @id: Id).
-
-    namespace Inner {
-        import "./Post.xfl" as Post
-    
-        Form(session, post_id, id, body, deleted) :-
-            Id(@session: Session, @post_id: Id, @id: Id),
-            Body(@session: Session, @post_id: Id, body: String), 
-            Deleted(@session: Session, @post_id: Id, deleted: Bool).
-    }
-}
-
 PostForm(session, id, deleted, comment_page) :-
     PostId(@session: Session, @id: Id),
     PostDeleted(@session: Session, deleted: Bool),
@@ -56,10 +42,10 @@ fn alwaysTrue() Bool {
 }
 
 fn_test "basic" {
-    var g: String = a();
+    var g: String = std.alwaysThree();
     var a: String = "";
     var a: Bool = 1 >= 2;
-    std.expectEqual(alwaysTrue(), true);
+    // std.expectEqual(alwaysTrue(), true);
 }
 
 query_test "query" {

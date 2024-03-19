@@ -6,7 +6,7 @@ const Location = @import("./Location.zig");
 const pretty = @import("pretty");
 const Reporter = @import("./Reporter.zig");
 const Preprocessor = @import("./Preprocessor.zig");
-const NamespaceFile = Preprocessor.NamespaceFile;
+const Namespace = Preprocessor.Namespace;
 
 const Scanner = @This();
 
@@ -19,13 +19,11 @@ lexical_errors: std.ArrayList(LexicalError),
 offset: u64 = 0,
 line: u64 = 0,
 column: u64 = 0,
-reporter: ?*Reporter,
-namespace_file: *NamespaceFile,
 
 offset_start: u64 = 0,
 column_start: u64 = 0,
 
-pub fn scan(alloc: std.mem.Allocator, input: []const u8, reporter: ?*Reporter, namespace_file: *NamespaceFile) !Scanner {
+pub fn scan(alloc: std.mem.Allocator, input: []const u8, reporter: ?*Reporter, namespace: Namespace) !Scanner {
     var scanner = Scanner{
         .alloc = alloc,
         .input = input,
@@ -34,15 +32,13 @@ pub fn scan(alloc: std.mem.Allocator, input: []const u8, reporter: ?*Reporter, n
         .offset = 0,
         .line = 0,
         .column = 0,
-        .reporter = reporter,
-        .namespace_file = namespace_file,
     };
 
     scanner.scanInner();
 
     if (scanner.lexical_errors.items.len > 0) {
         if (reporter) |inner_reporter| {
-            try inner_reporter.scannerLexicalErrors(namespace_file, scanner.lexical_errors);
+            try inner_reporter.scannerLexicalErrors(namespace, scanner.lexical_errors);
         }
         return error.ScannerInvalidChar;
     }

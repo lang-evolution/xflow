@@ -4,7 +4,7 @@ const Scanner = @import("./Scanner.zig");
 const Syntax = @import("./Syntax.zig");
 const Reporter = @import("./Reporter.zig");
 const Preprocessor = @import("./Preprocessor.zig");
-const NamespaceFile = Preprocessor.NamespaceFile;
+const Namespace = Preprocessor.Namespace;
 
 allocator: std.mem.Allocator,
 imported_items: std.ArrayList(ImportedItem),
@@ -18,7 +18,7 @@ const ImporterErrors = error{
 
 pub const ImportedItem = struct {
     item: Syntax.Item,
-    namespace_file: *NamespaceFile,
+    namespace: Namespace,
     import_abs_path: ?[]const u8 = null,
 };
 
@@ -29,14 +29,13 @@ fn errorExit(path: []const u8) noreturn {
 
 fn importSource(self: *Importer, src: []const u8, rel_path: []const u8, abs_path: []const u8) !void {
     const reporter = try Reporter.init(self.allocator);
-    const namespace_file = try self.allocator.create(NamespaceFile);
-    namespace_file.* = NamespaceFile{ .src = src, .rel_path = rel_path, .abs_path = abs_path };
+    const namespace = .{ .src = src, .rel_path = rel_path, .abs_path = abs_path, .hash = std.hash.XxHash3.hash(0, abs_path) };
 
-    const scan = Scanner.scan(self.allocator, src, reporter, namespace_file) catch {
+    const scan = Scanner.scan(self.allocator, src, reporter, namespace) catch {
         std.os.exit(1);
     };
 
-    const xflow_file = Parser.parseLeaky(self.allocator, Syntax.XFlowFile, scan.tokens.items, reporter, namespace_file) catch {
+    const xflow_file = Parser.parseLeaky(self.allocator, Syntax.XFlowFile, scan.tokens.items, reporter, namespace) catch {
         std.os.exit(1);
     };
 
@@ -51,11 +50,11 @@ fn importSource(self: *Importer, src: []const u8, rel_path: []const u8, abs_path
                     const prev_dir = std.fs.path.dirname(abs_path) orelse "/";
                     const import_abs_path = try std.fs.path.resolve(self.allocator, &.{ prev_dir, inner_path });
                     try self.import(import_abs_path);
-                    try self.imported_items.append(.{ .item = item, .namespace_file = namespace_file, .import_abs_path = import_abs_path });
+                    try self.imported_items.append(.{ .item = item, .namespace = namespace, .import_abs_path = import_abs_path });
                 }
             },
             else => {
-                try self.imported_items.append(.{ .item = item, .namespace_file = namespace_file });
+                try self.imported_items.append(.{ .item = item, .namespace = namespace });
             },
         }
     }

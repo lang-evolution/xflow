@@ -2,4 +2,8 @@ fn count(prev: Int) Int {
     return prev + 1;
 }
 
+fn alwaysThree() Int {
+    return 3;
+}
+
 // builtin functions are added here automatically as well

@@ -42,29 +42,11 @@ functions: std.ArrayList(Namespaced(function.Function)),
 imports: std.ArrayList(NamespacedImport),
 tests: std.ArrayList(Namespaced(Test)),
 
-pub const NamespaceFile = struct {
+pub const Namespace = struct {
     abs_path: []const u8,
     rel_path: []const u8,
     src: []const u8,
-};
-
-pub const Namespace = struct {
-    file: *NamespaceFile,
-    sub_namespaces: []const []const u8,
     hash: u64,
-
-    pub fn init(file: *NamespaceFile, sub_namespaces: []const []const u8) @This() {
-        var hasher = std.hash.XxHash3.init(0);
-        hasher.update(file.abs_path);
-        for (sub_namespaces) |sub_namespace| {
-            hasher.update(sub_namespace);
-        }
-        return .{
-            .file = file,
-            .sub_namespaces = sub_namespaces,
-            .hash = hasher.final(),
-        };
-    }
 };
 
 pub fn Namespaced(comptime T: type) type {
@@ -456,7 +438,7 @@ fn validateType(self: *Preprocessor, namespace: Namespace, ty: expr.Property) !T
             return .{ .builtin = .float };
         } else {
             if (self.reporter) |reporter| {
-                try reporter.preprocessorInvalidType(namespace.file, ty.sep_items[0].location);
+                try reporter.preprocessorInvalidType(namespace, ty.sep_items[0].location);
             }
             return error.PreprocessorInvalidType;
         }
@@ -487,7 +469,7 @@ fn validateType(self: *Preprocessor, namespace: Namespace, ty: expr.Property) !T
         return error.TODOIMP_ValidateType;
     } else {
         if (self.reporter) |reporter| {
-            try reporter.preprocessorInvalidType(namespace.file, Location.range(ty.sep_items[0].location, ty.sep_items[ty.sep_items.len - 1].location));
+            try reporter.preprocessorInvalidType(namespace, Location.range(ty.sep_items[0].location, ty.sep_items[ty.sep_items.len - 1].location));
         }
         return error.PreprocessorInvalidType;
     }
@@ -500,7 +482,7 @@ fn validateDotProperty(self: *Preprocessor, namespace: Namespace, base: Terminal
     switch (outer_ty) {
         .builtin => {
             if (self.reporter) |reporter| {
-                try reporter.preprocessorInvalidPropType(namespace.file, try typeToString(self.allocator, outer_ty), base.location);
+                try reporter.preprocessorInvalidPropType(namespace, try typeToString(self.allocator, outer_ty), base.location);
             }
             return error.PreprocessorInvalidPropType;
         },
@@ -520,7 +502,7 @@ fn validateDotProperty(self: *Preprocessor, namespace: Namespace, base: Terminal
 
             if (valid_ty_exists) {
                 if (self.reporter) |reporter| {
-                    try reporter.preprocessorInvalidQueryPropType(namespace.file, try typeToString(self.allocator, outer_ty), property.term_value.?, try stringHashMapToSlice(self.allocator, valid_attribute_names), property.location);
+                    try reporter.preprocessorInvalidQueryPropType(namespace, try typeToString(self.allocator, outer_ty), property.term_value.?, try stringHashMapToSlice(self.allocator, valid_attribute_names), property.location);
                 }
                 return error.PreprocessorInvalidQueryPropType;
             } else {
@@ -601,7 +583,7 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
                 }
             }
             if (self.reporter) |reporter| {
-                try reporter.preprocessorUnsupportedMathOp(namespace.file, math_op_name_and_location.name, left_ty_name, right_ty_name, math_op_name_and_location.location);
+                try reporter.preprocessorUnsupportedMathOp(namespace, math_op_name_and_location.name, left_ty_name, right_ty_name, math_op_name_and_location.location);
             }
             return error.PreprocessorUnsupportedMathOp;
         },
@@ -632,20 +614,26 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
 
             var is_function = false;
             var inner_namespace = namespace;
-            inner_namespace = inner_namespace;
 
-            for (self.declarations.items) |declaration| {
-                switch (declaration.variant) {
-                    .import => |inner_import| {
-                        if (std.mem.eql(u8, items[0].term_value.?, inner_import.name.term_value.?)) {
-                            // inner_namespace = .{
-
-                            // };
+            // for (self.declarations.items) |declaration| {
+            outer: for (self.imports.items) |inner_import| {
+                if (std.mem.eql(u8, items[0].term_value.?, inner_import.value.name.term_value.?)) {
+                    for (self.declarations.items) |declaration| {
+                        if (std.mem.eql(u8, declaration.namespace.abs_path, inner_import.import_abs_path)) {
+                            inner_namespace = declaration.namespace;
+                            break :outer;
                         }
-                    },
-                    else => {},
+                    }
+                    
+                    // inner_namespace = Namespace.init
                 }
             }
+            // switch (declaration.variant) {
+            // .import => |inner_import| {
+            //         },
+            //         else => {},
+            //     }
+            // }
 
             if (optToOpt(prop_or_call.call_w_braces)) |call_w_braces| {
                 is_function = true;
@@ -674,13 +662,13 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
                         return inner_found_variable_ty;
                     } else {
                         if (self.reporter) |reporter| {
-                            try reporter.preprocessorUndeclaredSingleVar(namespace.file, item.location);
+                            try reporter.preprocessorUndeclaredSingleVar(namespace, item.location);
                         }
                         return error.PreprocessorUndeclaredSingleVar;
                     }
                 } else {
                     if (self.reporter) |reporter| {
-                        try reporter.preprocessorMaxOneProperty(namespace.file, Location.range(items[0].location, items[items.len - 1].location));
+                        try reporter.preprocessorMaxOneProperty(namespace, Location.range(items[0].location, items[items.len - 1].location));
                     }
                     return error.PreprocessorMaxOneProperty;
                 }
@@ -1313,7 +1301,7 @@ fn validateClauseType(self: *Preprocessor, namespace: Namespace, ty: Terminal(V.
     const value = ty.term_value.?;
     if (!isValidClauseType(value)) {
         if (self.reporter) |reporter| {
-            try reporter.preprocessorInvalidClauseType(namespace.file, ty, "'Id', 'Session', 'Int', 'Float', 'Bool' or 'String'");
+            try reporter.preprocessorInvalidClauseType(namespace, ty, "'Id', 'Session', 'Int', 'Float', 'Bool' or 'String'");
             return error.PreprocessorInvalidClauseType;
         }
     }
@@ -1334,7 +1322,7 @@ pub fn validateHeadAttribute(self: *Preprocessor, namespace: Namespace, inner_ru
 
             if (!is_used) {
                 if (self.reporter) |reporter| {
-                    try reporter.preprocessorUndeclaredAttribute(namespace.file, variable);
+                    try reporter.preprocessorUndeclaredAttribute(namespace, variable);
                 }
 
                 return error.PreprocessorUndeclaredAttribute;
@@ -1396,7 +1384,7 @@ fn validateRules(self: *Preprocessor) !void {
 
         if (!has_primary) {
             if (self.reporter) |reporter| {
-                try reporter.preprocessorMissingPrimaryKey(namespaced_rule.namespace.file, inner_rule.head.name);
+                try reporter.preprocessorMissingPrimaryKey(namespaced_rule.namespace, inner_rule.head.name);
             }
 
             return error.PreprocessorMissingPrimaryKey;
@@ -1411,7 +1399,7 @@ fn validateRules(self: *Preprocessor) !void {
                     if (self.reporter) |reporter| {
                         const location0 = namespacedIdLocation(body_clause.namespaced_id);
                         const location1 = namespacedIdLocation(inner_body_clause.namespaced_id);
-                        try reporter.preprocessorDuplicateBodyClause(namespaced_rule.namespace.file, location0, location1);
+                        try reporter.preprocessorDuplicateBodyClause(namespaced_rule.namespace, location0, location1);
                     }
 
                     return error.PreprocessorDuplicateBodyClause;
@@ -1430,7 +1418,7 @@ fn validateRules(self: *Preprocessor) !void {
                 if (self.reporter) |reporter| {
                     const location = namespaced_rule.value.head.name.location;
                     const inner_location = inner_namespaced_rule.value.head.name.location;
-                    try reporter.preprocessorDuplicateRuleName(namespaced_rule.namespace.file, location, inner_location);
+                    try reporter.preprocessorDuplicateRuleName(namespaced_rule.namespace, location, inner_location);
                 }
                 return error.PreprocessorDuplicateRuleName;
             }
@@ -1450,7 +1438,7 @@ fn validateRules(self: *Preprocessor) !void {
                 {
                     if (!std.mem.eql(u8, field.ty.term_value.?, inner_field.ty.term_value.?)) {
                         if (self.reporter) |reporter| {
-                            try reporter.preprocessorNamedFieldTypeMismatch(field.namespace.file, field.field, field.ty, inner_field.ty);
+                            try reporter.preprocessorNamedFieldTypeMismatch(field.namespace, field.field, field.ty, inner_field.ty);
                         }
                         return error.PreprocessorFieldTypeMismatch;
                     }
@@ -1458,14 +1446,14 @@ fn validateRules(self: *Preprocessor) !void {
                     if (field.primary_key) |primary_key| {
                         if (inner_field.primary_key) |_| {} else {
                             if (self.reporter) |reporter| {
-                                try reporter.preprocessorNamedFieldPrimarinessMismatch(field.namespace.file, field.field, inner_field.field, primary_key);
+                                try reporter.preprocessorNamedFieldPrimarinessMismatch(field.namespace, field.field, inner_field.field, primary_key);
                             }
                             return error.PreprocessorFieldPrimarinessMismatch;
                         }
                     } else {
                         if (inner_field.primary_key) |inner_primary_key| {
                             if (self.reporter) |reporter| {
-                                try reporter.preprocessorNamedFieldPrimarinessMismatch(field.namespace.file, field.field, field.field, inner_primary_key);
+                                try reporter.preprocessorNamedFieldPrimarinessMismatch(field.namespace, field.field, field.field, inner_primary_key);
                             }
                             return error.PreprocessorFieldPrimarinessMismatch;
                         }
@@ -1479,7 +1467,7 @@ fn validateRules(self: *Preprocessor) !void {
                         if (self.reporter) |reporter| {
                             const location0 = namespacedIdLocation(field.clause_name);
                             const location1 = namespacedIdLocation(inner_field.clause_name);
-                            try reporter.preprocessorFieldLenMismatch(field.namespace.file, location0, field.attribute_len, location1, inner_field.attribute_len);
+                            try reporter.preprocessorFieldLenMismatch(field.namespace, location0, field.attribute_len, location1, inner_field.attribute_len);
                         }
                         return error.PreprocessorFieldLenMismatch;
                     }
@@ -1487,7 +1475,7 @@ fn validateRules(self: *Preprocessor) !void {
                     if (field.index == inner_field.index) {
                         if (!std.mem.eql(u8, field.ty.term_value.?, inner_field.ty.term_value.?)) {
                             if (self.reporter) |reporter| {
-                                try reporter.preprocessorIndexedFieldTypeMismatch(field.namespace.file, field.index, field.ty, inner_field.ty);
+                                try reporter.preprocessorIndexedFieldTypeMismatch(field.namespace, field.index, field.ty, inner_field.ty);
                             }
                             return error.PreprocessorFieldTypeMismatch;
                         }
@@ -1495,14 +1483,14 @@ fn validateRules(self: *Preprocessor) !void {
                         if (field.primary_key) |primary_key| {
                             if (inner_field.primary_key) |_| {} else {
                                 if (self.reporter) |reporter| {
-                                    try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.namespace.file, field.index, inner_field.field, primary_key);
+                                    try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.namespace, field.index, inner_field.field, primary_key);
                                 }
                                 return error.PreprocessorFieldPrimarinessMismatch;
                             }
                         } else {
                             if (inner_field.primary_key) |inner_primary_key| {
                                 if (self.reporter) |reporter| {
-                                    try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.namespace.file, field.index, field.field, inner_primary_key);
+                                    try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.namespace, field.index, field.field, inner_primary_key);
                                 }
                                 return error.PreprocessorFieldPrimarinessMismatch;
                             }
@@ -1547,7 +1535,7 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
 
                     if (!std.meta.eql(ty, expected_type)) {
                         if (self.reporter) |reporter| {
-                            try reporter.preprocessorIfStatementValueNotBool(namespace.file, try typeToString(self.allocator, ty), calcValueLocation(inner_value));
+                            try reporter.preprocessorIfStatementValueNotBool(namespace, try typeToString(self.allocator, ty), calcValueLocation(inner_value));
                         }
                         return error.PreprocessorIfStatementValueNotBool;
                     }
@@ -1559,7 +1547,7 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
                 const ty = try self.validateValue(namespace, return_statement.value, updated_variables.items);
                 if (!std.meta.eql(ty, return_ty)) {
                     if (self.reporter) |reporter| {
-                        try reporter.preprocessorWrongReturnType(namespace.file, try typeToString(self.allocator, ty), try typeToString(self.allocator, return_ty), calcValueLocation(return_statement.value), return_ty_location);
+                        try reporter.preprocessorWrongReturnType(namespace, try typeToString(self.allocator, ty), try typeToString(self.allocator, return_ty), calcValueLocation(return_statement.value), return_ty_location);
                     }
                     return error.PreprocessorWrongReturnType;
                 }
@@ -1578,7 +1566,7 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
                     if (self.reporter) |reporter| {
                         const correct_type = try typeToString(self.allocator, ty);
                         const wrong_type = try typeToString(self.allocator, value_ty);
-                        try reporter.preprocessorAssignNotMatchingType(namespace.file, correct_type, wrong_type, calcValueLocation(var_init_statement.value));
+                        try reporter.preprocessorAssignNotMatchingType(namespace, correct_type, wrong_type, calcValueLocation(var_init_statement.value));
                     }
                     return error.PreprocessorAssignNotMatchingType;
                 }
@@ -1595,12 +1583,12 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
                     if (std.mem.eql(u8, var_assign_statement.name.term_value.?, variable.name.term_value.?)) {
                         if (!variable.mutable) {
                             if (self.reporter) |reporter| {
-                                try reporter.preprocessorIdentifierIsNotMutable(namespace.file, var_assign_statement.name.term_value.?, var_assign_statement.name.location);
+                                try reporter.preprocessorIdentifierIsNotMutable(namespace, var_assign_statement.name.term_value.?, var_assign_statement.name.location);
                             }
                             return error.PreprocessorIdentifierIsNotMutable;
                         } else if (!std.meta.eql(value_ty, variable.ty)) {
                             if (self.reporter) |reporter| {
-                                try reporter.preprocessorExistingAssignNotMatchingType(namespace.file, try typeToString(self.allocator, variable.ty), calcValueLocation(var_assign_statement.value), variable.name.location);
+                                try reporter.preprocessorExistingAssignNotMatchingType(namespace, try typeToString(self.allocator, variable.ty), calcValueLocation(var_assign_statement.value), variable.name.location);
                             }
                             return error.PreprocessorExistingAssignNotMatchingType;
                         } else {
@@ -1611,7 +1599,7 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
 
                 if (!var_found) {
                     if (self.reporter) |reporter| {
-                        try reporter.preprocessorVariableNotDefined(namespace.file, var_assign_statement.name.location);
+                        try reporter.preprocessorVariableNotDefined(namespace, var_assign_statement.name.location);
                     }
                     return error.PreprocessorVariableNotDefined;
                 }
@@ -1650,7 +1638,7 @@ pub fn validateDeclarations(self: *Preprocessor) !void {
         for (self.declarations.items, 0..) |inner_declaration, inner_index| {
             if (index != inner_index and declaration.qualified_hash == inner_declaration.qualified_hash) {
                 if (self.reporter) |reporter| {
-                    try reporter.preprocessorConflictingDeclarations(declaration.namespace.file, declaration, inner_declaration);
+                    try reporter.preprocessorConflictingDeclarations(declaration.namespace, declaration, inner_declaration);
                 }
                 return error.PreprocessorConflictingDeclarations;
             }
@@ -1746,60 +1734,6 @@ pub fn initDeclarations(self: *Preprocessor) !std.ArrayList(Declaration) {
     return declarations;
 }
 
-pub fn appendToNamespace(reporter: ?*Reporter, allocator: std.mem.Allocator, rules: *std.ArrayList(Namespaced(rule.Rule)), templates: *std.ArrayList(Namespaced(template.Template)), functions: *std.ArrayList(Namespaced(function.Function)), imports: *std.ArrayList(NamespacedImport), tests: *std.ArrayList(Namespaced(Test)), items: std.ArrayList(Importer.ImportedItem), sub_namespaces: []const []const u8) !void {
-    for (items.items) |item| {
-        const new_namespace = Namespace.init(item.namespace_file, sub_namespaces);
-
-        switch (item.item) {
-            .namespace => |namespace| {
-                var new_sub_namespace = std.ArrayList([]const u8).init(allocator);
-                try new_sub_namespace.appendSlice(sub_namespaces);
-                try new_sub_namespace.append(namespace.name.term_value.?);
-
-                var imported_items = std.ArrayList(Importer.ImportedItem).init(allocator);
-                for (namespace.items) |inner_item| {
-                    switch (inner_item) {
-                        .import => |inner_import| {
-                            if (reporter) |inner_reporter| {
-                                try inner_reporter.preprocessorImportInsideNamespace(item.namespace_file, Location.range(inner_import._0.location, inner_import.name.location));
-                            }
-                            return error.PreprocessorImportInsideNamespace;
-                        },
-                        else => {
-                            try imported_items.append(.{
-                                .item = inner_item,
-                                .namespace_file = item.namespace_file,
-                            });
-                        },
-                    }
-                }
-
-                try appendToNamespace(reporter, allocator, rules, templates, functions, imports, tests, imported_items, new_sub_namespace.items);
-            },
-            .function => |inner_function| {
-                try functions.append(.{ .value = inner_function, .namespace = new_namespace });
-            },
-            .import => |inner_import| {
-                std.debug.print("item: {s} -- {s}\n", .{ inner_import.name.term_value.?, item.import_abs_path orelse "" });
-                try imports.append(.{ .value = inner_import, .namespace = new_namespace, .import_abs_path = item.import_abs_path.? });
-            },
-            .migrations => |migrations| {
-                // TODO validate migrations
-                _ = migrations;
-            },
-            .test_variant => |inner_test| {
-                try tests.append(.{ .value = inner_test, .namespace = new_namespace });
-            },
-            .rule => |inner_rule| {
-                try rules.append(.{ .value = inner_rule, .namespace = new_namespace });
-            },
-            .template => |inner_template| {
-                try templates.append(.{ .value = inner_template, .namespace = new_namespace });
-            },
-        }
-    }
-}
-
 pub fn init(allocator: std.mem.Allocator, items: std.ArrayList(Importer.ImportedItem), reporter: ?*Reporter) !*Preprocessor {
     const preprocessor = try allocator.create(Preprocessor);
 
@@ -1809,7 +1743,30 @@ pub fn init(allocator: std.mem.Allocator, items: std.ArrayList(Importer.Imported
     var imports = std.ArrayList(NamespacedImport).init(allocator);
     var tests = std.ArrayList(Namespaced(Test)).init(allocator);
 
-    try appendToNamespace(reporter, allocator, &rules, &templates, &functions, &imports, &tests, items, &.{});
+    for (items.items) |item| {
+        switch (item.item) {
+            .function => |inner_function| {
+                try functions.append(.{ .value = inner_function, .namespace = item.namespace });
+            },
+            .import => |inner_import| {
+                std.debug.print("item: {s} -- {s}\n", .{ inner_import.name.term_value.?, item.import_abs_path orelse "" });
+                try imports.append(.{ .value = inner_import, .namespace = item.namespace, .import_abs_path = item.import_abs_path.? });
+            },
+            .migrations => |migrations| {
+                // TODO validate migrations
+                _ = migrations;
+            },
+            .test_variant => |inner_test| {
+                try tests.append(.{ .value = inner_test, .namespace = item.namespace });
+            },
+            .rule => |inner_rule| {
+                try rules.append(.{ .value = inner_rule, .namespace = item.namespace });
+            },
+            .template => |inner_template| {
+                try templates.append(.{ .value = inner_template, .namespace = item.namespace });
+            },
+        }
+    }
 
     preprocessor.* = .{
         .allocator = allocator,
