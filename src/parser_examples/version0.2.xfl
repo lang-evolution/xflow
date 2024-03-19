@@ -1,5 +1,18 @@
 import { count, sum, expectEqual } from "std"
 import { asdf } from "./other.xfl"
+// import * as Post from "./Post.xfl"
+
+namespace Comment {
+    All(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
+    Count(id, post_id, $count()) :- Inner.Id(@session: Session, @post_id: Id, @id: Id).
+
+    namespace Inner {
+        Form(session, post_id, id, body, deleted) :-
+            Id(@session: Session, @post_id: Id, @id: Id),
+            Body(@session: Session, @post_id: Id, body: String), 
+            Deleted(@session: Session, @post_id: Id, deleted: Bool).
+    }
+}
 
 PostForm(session, id, deleted, comment_page) :-
     PostId(@session: Session, @id: Id),
@@ -116,7 +129,7 @@ fn deletedMessage(deleted: Bool) String {
 
 ```Home()
 <div>
-    <form class="p-8" .save=[PostForm{ session } as Post]>
+    <form class="p-8" .save=[Inner.PostForm{ session } as Inner.Post]>
         // <input type="hidden" .save=[PostId(session,  &post_id)] />
         <input class=[concat("p-4 border border-zinc-400 mr-2", keep(false, ""))] placeholder="Id" .save=[PostId(session, &post_id)] />
         <input class="p-4 border border-zinc-400 mr-2" placeholder="SetDeletedFalse" .save=[PostDeleted(session, false)] />
@@ -134,14 +147,14 @@ fn deletedMessage(deleted: Bool) String {
             </div>
         </div>
         
-        <form .save=[CommentId(session, &post_id, &comment_id), CommentBody(session, &post_id, ''), CommentDeleted(session, &post_id, false)]>
+        <form .save=[CommentId(session, &post_id, &comment_id), Comment.Inner.Body(session, &post_id, ''), CommentDeleted(session, &post_id, false)]>
             <button class="p-4 bg-amber-300 mt-2" type="submit">"New Comment"</button>
         </form>
 
-        <div .for=[comment_form in CommentForm{ deleted: false }]>
+        <div .for=[comment_form in Inner.CommentForm{ deleted: false }]>
             <div>"Something Instance Id: " [&something]</div>
             <div class="text-2xl text-amber-300">"Comment Form Id: " [comment_form.id]</div>
-            <form .save=[comment_form as Comment]>
+            <form .save=[comment_form as Inner.Comment]>
                 <input class="p-4 border border-zinc-400" placeholder="Body" .save=[CommentBody(session, comment_form.post_id, save_string)] />
             </form>
             <form .save=[CommentDeleted(session, comment_form.post_id, true)]>

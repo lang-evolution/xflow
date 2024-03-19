@@ -37,6 +37,12 @@ rules: std.ArrayList(rule.Rule),
 templates: std.ArrayList(template.Template),
 functions: std.ArrayList(function.Function),
 
+pub const Namespace = struct {
+    file: []const u8,
+    sub_namespaces: []const []const u8,
+    hash: u64,
+};
+
 pub const LoopVarReference = struct {
     id: u64,
     field: u8,
@@ -285,43 +291,47 @@ pub fn hash(src: []const u8) Hash {
 // }
 
 pub fn initBodyClauses(allocator: std.mem.Allocator, rules: std.ArrayList(rule.Rule)) !std.ArrayList(BodyClause) {
-    var body_clauses = std.ArrayList(BodyClause).init(allocator);
+    _ = rules;
 
-    for (rules.items) |inner_rule| {
-        for (inner_rule.body.sep_items) |body_item| {
-            var body_fields = std.ArrayList(BodyField).init(allocator);
-            const name_hash = hash(body_item.name.term_value.?);
-            for (body_item.attributes.sep_items) |var_or_literal| {
-                switch (var_or_literal) {
-                    .literal => {},
-                    .variable => |attribute| {
-                        var primary_key = false;
-                        const field_hash = hash(attribute.name.term_value.?);
-                        switch (attribute.primary_key) {
-                            .some => {
-                                primary_key = true;
-                            },
-                            else => {},
-                        }
+    const body_clauses = std.ArrayList(BodyClause).init(allocator);
 
-                        var ty: u8 = 0;
-                        const ty_str = attribute.ty.term_value.?;
-                        if (std.mem.eql(u8, "Session", ty_str)) {
-                            ty = 0;
-                        } else if (std.mem.eql(u8, "Id", ty_str)) {
-                            ty = 1;
-                        } else if (std.mem.eql(u8, "String", ty_str)) {
-                            ty = 2;
-                        }
+    // TODO
 
-                        try body_fields.append(.{ .primary_key = primary_key, .field = field_hash, .ty = ty });
-                    },
-                }
-            }
+    // for (rules.items) |inner_rule| {
+    //     for (inner_rule.body.sep_items) |body_item| {
+    //         var body_fields = std.ArrayList(BodyField).init(allocator);
+    //         const name_hash = hash(body_item.name.term_value.?);
+    //         for (body_item.attributes.sep_items) |var_or_literal| {
+    //             switch (var_or_literal) {
+    //                 .literal => {},
+    //                 .variable => |attribute| {
+    //                     var primary_key = false;
+    //                     const field_hash = hash(attribute.name.term_value.?);
+    //                     switch (attribute.primary_key) {
+    //                         .some => {
+    //                             primary_key = true;
+    //                         },
+    //                         else => {},
+    //                     }
 
-            try body_clauses.append(.{ .name = name_hash, .fields = body_fields });
-        }
-    }
+    //                     var ty: u8 = 0;
+    //                     const ty_str = attribute.ty.term_value.?;
+    //                     if (std.mem.eql(u8, "Session", ty_str)) {
+    //                         ty = 0;
+    //                     } else if (std.mem.eql(u8, "Id", ty_str)) {
+    //                         ty = 1;
+    //                     } else if (std.mem.eql(u8, "String", ty_str)) {
+    //                         ty = 2;
+    //                     }
+
+    //                     try body_fields.append(.{ .primary_key = primary_key, .field = field_hash, .ty = ty });
+    //                 },
+    //             }
+    //         }
+
+    //         try body_clauses.append(.{ .name = name_hash, .fields = body_fields });
+    //     }
+    // }
 
     return body_clauses;
 }
@@ -340,39 +350,42 @@ const CheckBodyField = struct {
 };
 
 fn initCheckBodyField(allocator: std.mem.Allocator, rules: std.ArrayList(Syntax.Rule)) !std.ArrayList(CheckBodyField) {
-    var check_body_fields = std.ArrayList(CheckBodyField).init(allocator);
+    _ = rules;
+    const check_body_fields = std.ArrayList(CheckBodyField).init(allocator);
 
-    for (rules.items) |inner_rule| {
-        for (inner_rule.body.sep_items) |body_item| {
-            for (body_item.attributes.sep_items, 0..) |var_or_literal, attribute_index| {
-                switch (var_or_literal) {
-                    .literal => {},
-                    .variable => |attribute| {
-                        var primary_key: ?Terminal(V.AT) = null;
-                        switch (attribute.primary_key) {
-                            .some => |inner_primary_key| {
-                                primary_key = inner_primary_key;
-                            },
-                            else => {},
-                        }
+    // TODO
 
-                        try check_body_fields.append(.{
-                            .rule = inner_rule.head.name,
-                            .rule_hash = hash(inner_rule.head.name.term_value.?),
-                            .clause_name = body_item.name,
-                            .clause_hash = hash(body_item.name.term_value.?),
-                            .primary_key = primary_key,
-                            .field = attribute.name,
-                            .field_hash = hash(attribute.name.term_value.?),
-                            .ty = attribute.ty,
-                            .index = attribute_index,
-                            .attribute_len = body_item.attributes.sep_items.len,
-                        });
-                    },
-                }
-            }
-        }
-    }
+    // for (rules.items) |inner_rule| {
+    //     for (inner_rule.body.sep_items) |body_item| {
+    //         for (body_item.attributes.sep_items, 0..) |var_or_literal, attribute_index| {
+    //             switch (var_or_literal) {
+    //                 .literal => {},
+    //                 .variable => |attribute| {
+    //                     var primary_key: ?Terminal(V.AT) = null;
+    //                     switch (attribute.primary_key) {
+    //                         .some => |inner_primary_key| {
+    //                             primary_key = inner_primary_key;
+    //                         },
+    //                         else => {},
+    //                     }
+
+    //                     try check_body_fields.append(.{
+    //                         .rule = inner_rule.head.name,
+    //                         .rule_hash = hash(inner_rule.head.name.term_value.?),
+    //                         .clause_name = body_item.name,
+    //                         .clause_hash = hash(body_item.name.term_value.?),
+    //                         .primary_key = primary_key,
+    //                         .field = attribute.name,
+    //                         .field_hash = hash(attribute.name.term_value.?),
+    //                         .ty = attribute.ty,
+    //                         .index = attribute_index,
+    //                         .attribute_len = body_item.attributes.sep_items.len,
+    //                     });
+    //                 },
+    //             }
+    //         }
+    //     }
+    // }
 
     return check_body_fields;
 }
@@ -729,15 +742,15 @@ pub fn typeToString(allocator: std.mem.Allocator, ty: Type) ![]const u8 {
 }
 
 fn validateQuery(self: *Preprocessor, query: expr.Query, variables: []const Variable) !Type {
-    var valid_head_clause: ?[]const u8 = null;
-    var valid_rule_head_names = std.ArrayList([]const u8).init(self.allocator);
-    for (self.rules.items) |inner_rule| {
-        const rule_head_name = inner_rule.head.name.term_value.?;
-        if (std.mem.eql(u8, rule_head_name, query.head_clause_name.term_value.?)) {
-            valid_head_clause = rule_head_name;
-        }
-        try valid_rule_head_names.append(rule_head_name);
-    }
+    const valid_head_clause: ?[]const u8 = null;
+    // var valid_rule_head_names = std.ArrayList([]const u8).init(self.allocator);
+    // for (self.rules.items) |inner_rule| {
+    //     const rule_head_name = inner_rule.head.name.term_value.?;
+    //     if (std.mem.eql(u8, rule_head_name, query.head_clause_name.term_value.?)) {
+    //         valid_head_clause = rule_head_name;
+    //     }
+    //     try valid_rule_head_names.append(rule_head_name);
+    // }
 
     if (valid_head_clause) |inner_valid_head_clause| {
         if (optToOpt(query.query_vals)) |query_vals| {
@@ -809,10 +822,12 @@ fn validateQuery(self: *Preprocessor, query: expr.Query, variables: []const Vari
             .location = query.head_clause_name.location,
         } };
     } else {
-        if (self.reporter) |reporter| {
-            try reporter.preprocessorInvalidQueryName(query.head_clause_name, valid_rule_head_names.items);
-        }
-        return error.PreprocessorInvalidQueryName;
+        // TODO
+        // if (self.reporter) |reporter| {
+        //     try reporter.preprocessorInvalidQueryName(query.head_clause_name, valid_rule_head_names.items);
+        // }
+        // return error.PreprocessorInvalidQueryName;
+        unreachable;
     }
 }
 
@@ -908,67 +923,71 @@ fn validateSaveOrDeleteStruct(self: *Preprocessor, save_struct_expr: expr.SaveOr
 }
 
 fn validateSaveExpr(self: *Preprocessor, save_expr: expr.SaveExpr, variables: []const Variable) !void {
-    var updated_variables = std.ArrayList(Variable).init(self.allocator);
-    try updated_variables.appendSlice(variables);
-    try updated_variables.append(.{
-        .name = .{ .term_value = "save_string" },
-        .ty = .{ .builtin = .string },
-    });
-    try updated_variables.append(.{
-        .name = .{ .term_value = "save_int" },
-        .ty = .{ .builtin = .int },
-    });
+    _ = self;
+    _ = save_expr;
+    _ = variables;
+    // TODO
+    // var updated_variables = std.ArrayList(Variable).init(self.allocator);
+    // try updated_variables.appendSlice(variables);
+    // try updated_variables.append(.{
+    //     .name = .{ .term_value = "save_string" },
+    //     .ty = .{ .builtin = .string },
+    // });
+    // try updated_variables.append(.{
+    //     .name = .{ .term_value = "save_int" },
+    //     .ty = .{ .builtin = .int },
+    // });
 
-    var rule_heads = std.ArrayList([]const u8).init(self.allocator);
+    // var rule_heads = std.ArrayList([]const u8).init(self.allocator);
 
-    for (save_expr.ptr.sep_items) |inner_save_expr| {
-        switch (inner_save_expr) {
-            .ident => |ident| {
-                var matching_ty: ?Type = null;
-                for (updated_variables.items) |variable| {
-                    if (std.mem.eql(u8, ident.ident.term_value.?, variable.name.term_value.?)) {
-                        matching_ty = variable.ty;
-                    }
-                }
+    // for (save_expr.ptr.sep_items) |inner_save_expr| {
+    //     switch (inner_save_expr) {
+    //         .ident => |ident| {
+    //             var matching_ty: ?Type = null;
+    //             for (updated_variables.items) |variable| {
+    //                 if (std.mem.eql(u8, ident.ident.term_value.?, variable.name.term_value.?)) {
+    //                     matching_ty = variable.ty;
+    //                 }
+    //             }
 
-                if (matching_ty) |inner_matching_ty| {
-                    switch (inner_matching_ty) {
-                        .item => {
-                            // Nothing to do
-                        },
-                        else => {
-                            if (self.reporter) |reporter| {
-                                try reporter.preprocessorWrongQueryPropType(try typeToString(self.allocator, inner_matching_ty), "<HeadClause>.Query", ident.ident.location);
-                            }
-                            return error.PreprocessorWrongQueryPropType;
-                        },
-                    }
-                } else {
-                    if (self.reporter) |reporter| {
-                        try reporter.preprocessorUndeclaredSingleVar(ident.ident.location);
-                    }
-                    return error.PreprocessorUndeclaredSingleVar;
-                }
+    //             if (matching_ty) |inner_matching_ty| {
+    //                 switch (inner_matching_ty) {
+    //                     .item => {
+    //                         // Nothing to do
+    //                     },
+    //                     else => {
+    //                         if (self.reporter) |reporter| {
+    //                             try reporter.preprocessorWrongQueryPropType(try typeToString(self.allocator, inner_matching_ty), "<HeadClause>.Query", ident.ident.location);
+    //                         }
+    //                         return error.PreprocessorWrongQueryPropType;
+    //                     },
+    //                 }
+    //             } else {
+    //                 if (self.reporter) |reporter| {
+    //                     try reporter.preprocessorUndeclaredSingleVar(ident.ident.location);
+    //                 }
+    //                 return error.PreprocessorUndeclaredSingleVar;
+    //             }
 
-                const check_body_field = try self.validateBodyClause(ident.var_name, null);
-                try rule_heads.append(check_body_field.rule.term_value.?);
-            },
-            .query => |query| {
-                _ = try self.validateQuery(query.query, updated_variables.items);
-                const check_body_field = try self.validateBodyClause(query.var_name, null);
-                try rule_heads.append(check_body_field.rule.term_value.?);
-            },
-            .str => |str| {
-                const rule_name = try self.validateSaveOrDeleteStruct(str, updated_variables.items);
-                try rule_heads.append(rule_name);
-            },
-        }
-    }
+    //             const check_body_field = try self.validateBodyClause(ident.var_name, null);
+    //             try rule_heads.append(check_body_field.rule.term_value.?);
+    //         },
+    //         .query => |query| {
+    //             _ = try self.validateQuery(query.query, updated_variables.items);
+    //             const check_body_field = try self.validateBodyClause(query.var_name, null);
+    //             try rule_heads.append(check_body_field.rule.term_value.?);
+    //         },
+    //         .str => |str| {
+    //             const rule_name = try self.validateSaveOrDeleteStruct(str, updated_variables.items);
+    //             try rule_heads.append(rule_name);
+    //         },
+    //     }
+    // }
 
-    try self.action_scans.append(.{
-        .action = .{ .save_expr = save_expr.ptr },
-        .rule_heads = rule_heads,
-    });
+    // try self.action_scans.append(.{
+    //     .action = .{ .save_expr = save_expr.ptr },
+    //     .rule_heads = rule_heads,
+    // });
 }
 
 fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute), variables: []const Variable, children: bool) ![]const Variable {
@@ -1312,19 +1331,20 @@ fn validateRules(self: *Preprocessor) !void {
         }
     }
 
-    for (self.rules.items) |inner_rule| {
-        for (inner_rule.body.sep_items, 0..) |body_clause, index| {
-            for (inner_rule.body.sep_items, 0..) |inner_body_clause, inner_index| {
-                if (index != inner_index and std.mem.eql(u8, body_clause.name.term_value.?, inner_body_clause.name.term_value.?)) {
-                    if (self.reporter) |reporter| {
-                        try reporter.preprocessorDuplicateBodyClause(body_clause.name, inner_body_clause.name);
-                    }
+    // TODO
+    // for (self.rules.items) |inner_rule| {
+    //     for (inner_rule.body.sep_items, 0..) |body_clause, index| {
+    //         for (inner_rule.body.sep_items, 0..) |inner_body_clause, inner_index| {
+    //             if (index != inner_index and std.mem.eql(u8, body_clause.name.term_value.?, inner_body_clause.name.term_value.?)) {
+    //                 if (self.reporter) |reporter| {
+    //                     try reporter.preprocessorDuplicateBodyClause(body_clause.name, inner_body_clause.name);
+    //                 }
 
-                    return error.PreprocessorDuplicateBodyClause;
-                }
-            }
-        }
-    }
+    //                 return error.PreprocessorDuplicateBodyClause;
+    //             }
+    //         }
+    //     }
+    // }
 
     for (self.check_body_fields.items, 0..) |field, index| {
         for (self.check_body_fields.items, 0..) |inner_field, inner_index| {
@@ -1580,13 +1600,17 @@ pub fn init(allocator: std.mem.Allocator, items: std.ArrayList(Importer.Imported
     var templates = std.ArrayList(template.Template).init(allocator);
     var functions = std.ArrayList(function.Function).init(allocator);
     // var tests = std.ArrayList(Test).init(allocator);
-    
+
     for (items.items) |item| {
         if (reporter) |inner_reporter| {
             inner_reporter.xflow_file_src = item.reporter_src;
             inner_reporter.src_path = item.reporter_path;
         }
         switch (item.item) {
+            .namespace => |namespace| {
+                // TODO validate items
+                _ = namespace;
+            },
             .function => |inner_function| {
                 try functions.append(inner_function);
             },

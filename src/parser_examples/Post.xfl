@@ -1,0 +1,4 @@
+Form(session, id, deleted, comment_page) :-
+    Id(@session: Session, @id: Id),
+    Deleted(@session: Session, deleted: Bool),
+    CommentPage(@session: Session, comment_page: Int).

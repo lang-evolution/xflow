@@ -21,6 +21,14 @@ pub const Import = import.Import;
 pub const Function = function.Function;
 pub const Migrations = migration.Migrations;
 
+pub const Namespace = struct {
+    _0: Terminal(V.KEYWORD_NAMESPACE),
+    _1: Terminal(V.IDENTIFIER),
+    _2: Terminal(V.LEFT_CURLY_BRACE),
+    items: []const Item,
+    _3: Terminal(V.RIGHT_CURLY_BRACE),
+};
+
 pub const Item = union(enum) {
     test_variant: Test,
     migrations: Migrations,
@@ -28,6 +36,7 @@ pub const Item = union(enum) {
     import: Import,
     rule: Rule,
     template: Template,
+    namespace: Namespace,
 };
 
 pub const XFlowFile = struct {

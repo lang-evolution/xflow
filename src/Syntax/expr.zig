@@ -47,6 +47,8 @@ pub fn MathOps(comptime T: type) type {
 
 pub const Property = Separated(V.DOT, Terminal(V.IDENTIFIER));
 
+pub const NamespacedIdentifier = Separated(V.DOT, Terminal(V.IDENTIFIER));
+
 pub const Values = Separated(V.COMMA, Value);
 
 pub const Boolean = union(enum) {
@@ -88,7 +90,7 @@ pub const QueryVal = struct {
 pub const QueryVals = Separated(V.COMMA, QueryVal);
 
 pub const Query = struct {
-    head_clause_name: Terminal(V.IDENTIFIER),
+    namespaced_head_clause_name: NamespacedIdentifier,
     _0: Terminal(V.LEFT_CURLY_BRACE),
     query_vals: Optional(QueryVals),
     _1: Terminal(V.RIGHT_CURLY_BRACE),
@@ -131,16 +133,16 @@ pub const ForExpr = struct {
 
 pub const BindExpr = Value;
 
-pub const InitAs = struct {
-    value: Value,
-    _0: Terminal(V.KEYWORD_AS),
-    var_name: Terminal(V.IDENTIFIER),
-};
+// pub const InitAs = struct {
+//     value: Value,
+//     _0: Terminal(V.KEYWORD_AS),
+//     var_name: Terminal(V.IDENTIFIER),
+// };
 
-pub const InitExpr = Separated(V.COMMA, InitAs);
+// pub const InitExpr = Separated(V.COMMA, InitAs);
 
 pub const SaveOrDeleteStruct = struct {
-    name: Terminal(V.IDENTIFIER),
+    namespaced_id: NamespacedIdentifier,
     _0: Terminal(V.LEFT_BRACE),
     params: *const Values,
     _1: Terminal(V.RIGHT_BRACE),
@@ -167,14 +169,14 @@ pub const SaveOrDeleteStruct = struct {
 
 pub const SaveStructOrQuery = union(enum) {
     ident: struct {
-        ident: Terminal(V.IDENTIFIER),
+        namespaced_ident: NamespacedIdentifier,
         _0: Terminal(V.KEYWORD_AS),
-        var_name: Terminal(V.IDENTIFIER),
+        namespaced_var_name: NamespacedIdentifier,
     },
     query: struct {
         query: Query,
         _0: Terminal(V.KEYWORD_AS),
-        var_name: Terminal(V.IDENTIFIER),
+        namespaced_var_name: NamespacedIdentifier,
     },
     str: SaveOrDeleteStruct,
 };
@@ -224,21 +226,21 @@ test "ForExpr" {
 //     _ = actual;
 // }
 
-test "InitExpr" {
-    var arena = std.heap.ArenaAllocator.init(testing.allocator);
-    const alloc = arena.allocator();
-    defer arena.deinit();
+// test "InitExpr" {
+//     var arena = std.heap.ArenaAllocator.init(testing.allocator);
+//     const alloc = arena.allocator();
+//     defer arena.deinit();
 
-    const rule_src = "'asdf' as var0, other as somethingelse";
-    const reporter = try Reporter.init(alloc, rule_src);
+//     const rule_src = "'asdf' as var0, other as somethingelse";
+//     const reporter = try Reporter.init(alloc, rule_src);
 
-    const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
-    const actual = try Parser.parseLeaky(alloc, End(InitExpr), tokens.items, reporter);
+//     const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
+//     const actual = try Parser.parseLeaky(alloc, End(InitExpr), tokens.items, reporter);
 
-    // try pretty.print(alloc, actual, .{});
+//     // try pretty.print(alloc, actual, .{});
 
-    _ = actual;
-}
+//     _ = actual;
+// }
 
 test "SaveExpr" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);

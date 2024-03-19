@@ -16,8 +16,14 @@ pub const Destructure = struct {
     _1: Terminal(V.RIGHT_CURLY_BRACE),
 };
 
-pub const Terms = union(enum) {
+pub const AllAs = struct {
+    _0: Terminal(V.STAR),
+    _1: Terminal(V.KEYWORD_AS),
     variable: Terminal(V.IDENTIFIER),
+};
+
+pub const Terms = union(enum) {
+    all_as: AllAs,
     destructure: Destructure,
 };
 

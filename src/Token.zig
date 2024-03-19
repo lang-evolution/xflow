@@ -60,6 +60,7 @@ pub const Variant = enum {
     KEYWORD_QUERY_TEST,
     KEYWORD_INPUTS,
     KEYWORD_EXPECTED_OUTPUTS,
+    KEYWORD_NAMESPACE,
 
     KEYWORD_TRUE,
     KEYWORD_FALSE,
@@ -127,6 +128,7 @@ pub fn stringify(variant: Variant) []const u8 {
         .KEYWORD_QUERY_TEST => "keyword query_test",
         .KEYWORD_INPUTS => "keyword inputs",
         .KEYWORD_EXPECTED_OUTPUTS => "keyword expected_outputs",
+        .KEYWORD_NAMESPACE => "keyword namespace",
 
         .KEYWORD_TRUE => "keyword true",
         .KEYWORD_FALSE => "keyword false",
