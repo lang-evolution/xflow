@@ -2,7 +2,7 @@ fn count(prev: Int) Int {
     return prev + 1;
 }
 
-fn alwaysThree() Int {
+fn alwaysThree(val: Int) Int {
     return 3;
 }
 

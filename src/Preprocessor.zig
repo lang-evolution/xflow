@@ -640,7 +640,7 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
                     }
                 }
 
-                var function_called_with: []const expr.Value = &.{}; 
+                var function_called_with: []const expr.Value = &.{};
 
                 if (optToOpt(call_w_braces.call)) |args| {
                     function_called_with = args.sep_items;
@@ -651,9 +651,8 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
                         switch (declaration.variant) {
                             .function => |inner_function| {
                                 if (std.mem.eql(u8, inner_function.name.term_value.?, function_within_namespace.term_value.?)) {
-
                                     var function_args: []const function.FunctionArg = &.{};
-                                    
+
                                     if (optToOpt(inner_function.args)) |args| {
                                         function_args = args.sep_items;
                                     }
@@ -664,6 +663,19 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
                                         }
                                         return error.PreprocessorWrongArity;
                                     } else {
+                                        for (function_called_with, function_args) |called_with, arg| {
+                                            const arg_ty = try self.validateTypeIdentifier(namespace, arg.ty);
+                                            const called_with_ty = try self.validateValue(namespace, called_with, variables);
+                                            const arg_str = try typeToString(self.allocator, arg_ty);
+                                            const called_with_str = try typeToString(self.allocator, called_with_ty);
+
+                                            if (!compareTypes(arg_ty, called_with_ty)) {
+                                                if (self.reporter) |reporter| {
+                                                    try reporter.preprocessorWrongArgType(namespace, inner_namespace, arg_str, called_with_str, calcValueLocation(called_with), Location.range(arg.name.location, arg.ty.location));
+                                                }
+                                                return error.PreprocessorWrongArgType;
+                                            }
+                                        }
                                     }
 
                                     return try self.validateTypeIdentifier(namespace, inner_function.return_type);

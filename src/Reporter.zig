@@ -279,6 +279,11 @@ pub fn preprocessorWrongArity(self: *Reporter, use_file: Namespace, def_file: Na
     try self.reportAtLocation(def_file, try allocPrint(self.allocator, "function '{s}' was defined here", .{ function_def.term_value.? }), function_def.location);
 }
 
+pub fn preprocessorWrongArgType(self: *Reporter, use_file: Namespace, def_file: Namespace, expected_type: []const u8, actual_type: []const u8, called_with_location: Location, arg_location: Location) !void {
+    try self.reportAtLocation(use_file, try allocPrint(self.allocator, "arg should have type '{s}' but it has type '{s}'", .{expected_type, actual_type}), called_with_location);
+    try self.reportAtLocation(def_file, try allocPrint(self.allocator, "arg was defined here", .{}), arg_location);
+}
+
 pub fn parseFailures(self: *Reporter, file: Namespace, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;

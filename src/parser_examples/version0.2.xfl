@@ -42,7 +42,7 @@ fn alwaysTrue() Bool {
 }
 
 fn_test "basic" {
-    var g: Int = std.alwaysThree(1);
+    var g: Int = std.alwaysThree("");
     var a: String = "";
     var a: Bool = 1 >= 2;
     // std.expectEqual(alwaysTrue(), true);
