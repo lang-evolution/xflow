@@ -13,3 +13,4 @@ this store is global - for loops with the same values are shared across users
 * add variable length strings
 * persistence
 * state branching - preview / migration preview - (in memory only)
+    Migrations never edit existing data
