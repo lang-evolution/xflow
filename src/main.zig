@@ -24,11 +24,11 @@ pub fn main() !void {
 
     try importer.import(main_import_path);
 
-    // const reporter = try Reporter.init(alloc);
-    // const preprocessor = Preprocessor.init(alloc, importer.imported_items, reporter) catch {
-    //     std.os.exit(1);
-    // };
-    // _ = preprocessor;
+    const reporter = try Reporter.init(alloc);
+    const preprocessor = Preprocessor.init(alloc, importer.imported_items, reporter) catch {
+        std.os.exit(1);
+    };
+    _ = preprocessor;
 
     // std.debug.print("Preprocessor succeeded!\n", .{});
 

@@ -33,9 +33,9 @@ for_loop_scans: std.ArrayList(ForLoopScan),
 action_scans: std.ArrayList(ActionScan),
 
 reporter: ?*Reporter,
-rules: std.ArrayList(rule.Rule),
-templates: std.ArrayList(template.Template),
-functions: std.ArrayList(function.Function),
+rules: std.ArrayList(Namespaced(rule.Rule)),
+templates: std.ArrayList(Namespaced(template.Template)),
+functions: std.ArrayList(Namespaced(function.Function)),
 
 pub const NamespaceFile = struct {
     abs_path: []const u8,
@@ -47,6 +47,19 @@ pub const Namespace = struct {
     file: *const NamespaceFile,
     sub_namespaces: []const []const u8,
     hash: u64,
+
+    pub fn init(file: *const NamespaceFile, sub_namespaces: []const []const u8) @This() {
+        var hasher = std.hash.XxHash3.init(0);
+        hasher.hash(file.abs_path);
+        for (sub_namespaces) |sub_namespace| {
+            hasher.hash(sub_namespace);
+        }
+        return .{
+            .file = file,
+            .sub_namespaces = sub_namespaces,
+            .hash = hasher.final(),
+        };
+    }
 };
 
 pub const LoopVarReference = struct {
@@ -398,7 +411,7 @@ fn initCheckBodyField(allocator: std.mem.Allocator, rules: std.ArrayList(Syntax.
 
 // A type can be either String, Id, Session, HTML or <RuleHeadName>.Item
 
-fn validateType(self: *Preprocessor, ty: expr.Property) !Type {
+fn validateType(self: *Preprocessor, ty: expr.Property, namespace: Namespace) !Type {
     if (ty.sep_items.len == 1) {
         const term_value = ty.sep_items[0].term_value.?;
 
@@ -420,7 +433,7 @@ fn validateType(self: *Preprocessor, ty: expr.Property) !Type {
             return .{ .builtin = .float };
         } else {
             if (self.reporter) |reporter| {
-                try reporter.preprocessorInvalidType(ty.sep_items[0].location);
+                try reporter.preprocessorInvalidType(namespace.file, ty.sep_items[0].location);
             }
             return error.PreprocessorInvalidType;
         }
@@ -1599,22 +1612,35 @@ pub fn initForLoopAssociatedActions(self: *Preprocessor) !std.ArrayList(Associat
     return for_loop_associated_actions;
 }
 
-pub fn init(allocator: std.mem.Allocator, items: std.ArrayList(Importer.ImportedItem), reporter: ?*Reporter) !*Preprocessor {
-    const preprocessor = try allocator.create(Preprocessor);
+pub fn Namespaced(comptime T: type) type {
+    return struct {
+        value: T,
+        namespace: Namespace,
+    };
+}
 
-    var rules = std.ArrayList(rule.Rule).init(allocator);
-    var templates = std.ArrayList(template.Template).init(allocator);
-    var functions = std.ArrayList(function.Function).init(allocator);
-    // var tests = std.ArrayList(Test).init(allocator);
-
+pub fn appendToNamespace(allocator: std.mem.Allocator, rules: *std.ArrayList(Namespaced(rule.Rule)), templates: *std.ArrayList(Namespaced(template.Template)), functions: *std.ArrayList(Namespaced(function.Function)), items: std.ArrayList(Importer.ImportedItem), sub_namespaces: []const []const u8) !void {
     for (items.items) |item| {
+        const new_namespace = Namespace.init(item.namespace_file, sub_namespaces);
+
         switch (item.item) {
             .namespace => |namespace| {
-                // TODO validate items
-                _ = namespace;
+                var new_sub_namespace = std.ArrayList([]const u8).init(allocator);
+                try new_sub_namespace.appendSlice(sub_namespaces);
+                try new_sub_namespace.append(namespace.name.term_value.?);
+
+                var imported_items = std.ArrayList(Importer.ImportedItem).init(allocator);
+                for (namespace.items) |inner_item| {
+                    try imported_items.append(.{
+                        .item = inner_item,
+                        .namespace_file = item.namespace_file,
+                    });
+                }
+
+                try appendToNamespace(allocator, rules, templates, functions, imported_items, new_sub_namespace.items);
             },
             .function => |inner_function| {
-                try functions.append(inner_function);
+                try functions.append(.{ .value = inner_function, .namespace = new_namespace });
             },
             .import => {
                 // these are handled in the Importer
@@ -1628,13 +1654,24 @@ pub fn init(allocator: std.mem.Allocator, items: std.ArrayList(Importer.Imported
                 _ = test_variant;
             },
             .rule => |inner_rule| {
-                try rules.append(inner_rule);
+                try rules.append(.{ .value = inner_rule, .namespace = new_namespace });
             },
             .template => |inner_template| {
-                try templates.append(inner_template);
+                try templates.append(.{ .value = inner_template, .namespace = new_namespace });
             },
         }
     }
+}
+
+pub fn init(allocator: std.mem.Allocator, items: std.ArrayList(Importer.ImportedItem), reporter: ?*Reporter) !*Preprocessor {
+    const preprocessor = try allocator.create(Preprocessor);
+
+    var rules = std.ArrayList(Namespaced(rule.Rule)).init(allocator);
+    var templates = std.ArrayList(Namespaced(template.Template)).init(allocator);
+    var functions = std.ArrayList(Namespaced(function.Function)).init(allocator);
+    // var tests = std.ArrayList(Test).init(allocator);
+
+    try appendToNamespace(allocator, &rules, &templates, &functions, items, &.{});
 
     preprocessor.* = .{
         .allocator = allocator,

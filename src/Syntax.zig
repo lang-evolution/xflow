@@ -23,7 +23,7 @@ pub const Migrations = migration.Migrations;
 
 pub const Namespace = struct {
     _0: Terminal(V.KEYWORD_NAMESPACE),
-    _1: Terminal(V.IDENTIFIER),
+    name: Terminal(V.IDENTIFIER),
     _2: Terminal(V.LEFT_CURLY_BRACE),
     items: []const Item,
     _3: Terminal(V.RIGHT_CURLY_BRACE),
