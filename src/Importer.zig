@@ -4,6 +4,7 @@ const Scanner = @import("./Scanner.zig");
 const Syntax = @import("./Syntax.zig");
 const Reporter = @import("./Reporter.zig");
 const Preprocessor = @import("./Preprocessor.zig");
+const NamespaceFile = Preprocessor.NamespaceFile;
 
 allocator: std.mem.Allocator,
 imported_items: std.ArrayList(ImportedItem),
@@ -17,8 +18,7 @@ const ImporterErrors = error{
 
 pub const ImportedItem = struct {
     item: Syntax.Item,
-    reporter_path: []const u8,
-    reporter_src: []const u8,
+    namespace_file: *NamespaceFile,
 };
 
 fn errorExit(path: []const u8) noreturn {
@@ -26,21 +26,21 @@ fn errorExit(path: []const u8) noreturn {
     std.os.exit(1);
 }
 
-fn importSource(self: *Importer, src: []const u8, reporter_path: []const u8, abs_path: []const u8) !void {
-    var reporter = try Reporter.init(self.allocator);
-    reporter.xflow_file_src = src;
-    reporter.src_path = reporter_path;
+fn importSource(self: *Importer, src: []const u8, rel_path: []const u8, abs_path: []const u8) !void {
+    const reporter = try Reporter.init(self.allocator);
+    const namespace_file = try self.allocator.create(NamespaceFile);
+    namespace_file.* = NamespaceFile{ .src = src, .rel_path = rel_path, .abs_path = abs_path };
 
-    const scan = Scanner.scan(self.allocator, src, reporter) catch {
+    const scan = Scanner.scan(self.allocator, src, reporter, namespace_file) catch {
         std.os.exit(1);
     };
 
-    const xflow_file = Parser.parseLeaky(self.allocator, Syntax.XFlowFile, scan.tokens.items, reporter) catch {
+    const xflow_file = Parser.parseLeaky(self.allocator, Syntax.XFlowFile, scan.tokens.items, reporter, namespace_file) catch {
         std.os.exit(1);
     };
 
     for (xflow_file.items) |item| {
-        switch(item) {
+        switch (item) {
             .import => |inner_import| {
                 const inner_path = inner_import.path.term_value.?;
                 if (std.mem.eql(u8, inner_path, "std")) {
@@ -52,24 +52,23 @@ fn importSource(self: *Importer, src: []const u8, reporter_path: []const u8, abs
                 }
             },
             else => {
-                try self.imported_items.append(.{ .item = item, .reporter_path = reporter_path, .reporter_src = src });
+                try self.imported_items.append(.{ .item = item, .namespace_file = namespace_file });
             },
         }
     }
 }
 
 pub fn import(self: *Importer, path: []const u8) ImporterErrors!void {
-    
     const abs_path = std.fs.cwd().realpathAlloc(self.allocator, path) catch {
         errorExit(path);
     };
-    
+
     if (self.existing_imports.contains(abs_path)) {
         return;
     }
 
     try self.existing_imports.put(abs_path, {});
-    
+
     var file = std.fs.cwd().openFile(abs_path, .{}) catch {
         errorExit(abs_path);
     };

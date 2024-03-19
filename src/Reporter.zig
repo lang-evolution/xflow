@@ -9,28 +9,23 @@ const concat = std.mem.concat;
 const allocPrint = std.fmt.allocPrint;
 const Chameleon = @import("chameleon").Chameleon;
 const Preprocessor = @import("./Preprocessor.zig");
+const NamespaceFile = Preprocessor.NamespaceFile;
 
 const Reporter = @This();
 
 allocator: std.mem.Allocator,
-xflow_file_src: []const u8,
-src_path: []const u8,
 
 pub fn init(allocator: std.mem.Allocator) !*Reporter {
     const reporter = try allocator.create(Reporter);
-    reporter.* = .{
-        .allocator = allocator,
-        .xflow_file_src = "",
-        .src_path = "",
-    };
+    reporter.* = .{ .allocator = allocator };
     return reporter;
 }
 
-pub fn reportAtLocation(self: *Reporter, message: []const u8, location: Location) !void {
+pub fn reportAtLocation(self: *Reporter, file: *NamespaceFile, message: []const u8, location: Location) !void {
     comptime var cham = Chameleon.init(.Auto);
-    const location_error = try allocPrint(self.allocator, "{s}:{}:{}:", .{ self.src_path, location.line_start + 1, location.column_start + 1 });
+    const location_error = try allocPrint(self.allocator, "{s}:{}:{}:", .{ file.rel_path, location.line_start + 1, location.column_start + 1 });
 
-    var lines = std.mem.splitSequence(u8, self.xflow_file_src, "\n");
+    var lines = std.mem.splitSequence(u8, file.src, "\n");
     var line_index: usize = 0;
     var line_contents: []const u8 = "";
     var line_target: []u8 = undefined;
@@ -61,206 +56,206 @@ pub fn reportAtLocation(self: *Reporter, message: []const u8, location: Location
     );
 }
 
-pub fn scannerLexicalErrors(self: *Reporter, errors: std.ArrayList(LexicalError)) !void {
+pub fn scannerLexicalErrors(self: *Reporter, file: *NamespaceFile, errors: std.ArrayList(LexicalError)) !void {
     for (errors.items) |err| {
-        try self.reportAtLocation(try allocPrint(self.allocator, "unexpected char: {c}", .{err.invalid_char}), err.location);
+        try self.reportAtLocation(file, try allocPrint(self.allocator, "unexpected char: {c}", .{err.invalid_char}), err.location);
     }
 }
 
-pub fn parseOpenCloseMismatch(self: *Reporter, opening_tag_name: []const u8, opening_tag_location: Location, closing_tag_name: []const u8, closing_tag_location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "{s} - opening tag", .{opening_tag_name}), opening_tag_location);
-    try self.reportAtLocation(try allocPrint(self.allocator, "{s} - mismatching closing tag", .{closing_tag_name}), closing_tag_location);
+pub fn parseOpenCloseMismatch(self: *Reporter, file: *NamespaceFile, opening_tag_name: []const u8, opening_tag_location: Location, closing_tag_name: []const u8, closing_tag_location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "{s} - opening tag", .{opening_tag_name}), opening_tag_location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "{s} - mismatching closing tag", .{closing_tag_name}), closing_tag_location);
 }
 
-pub fn preprocessorInvalidClauseType(self: *Reporter, ty: Terminal(V.IDENTIFIER), valid_types: []const u8) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "type '{s}' is not valid - only {s} are valid types", .{ ty.term_value.?, valid_types }), ty.location);
+pub fn preprocessorInvalidClauseType(self: *Reporter, file: *NamespaceFile, ty: Terminal(V.IDENTIFIER), valid_types: []const u8) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "type '{s}' is not valid - only {s} are valid types", .{ ty.term_value.?, valid_types }), ty.location);
 }
 
-pub fn preprocessorFieldLenMismatch(self: *Reporter, clause0: Terminal(V.IDENTIFIER), clause0_len: usize, clause1: Terminal(V.IDENTIFIER), clause1_len: usize) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "clause has length {} here ", .{clause0_len}), clause0.location);
-    try self.reportAtLocation(try allocPrint(self.allocator, "but length {} here", .{clause1_len}), clause1.location);
+pub fn preprocessorFieldLenMismatch(self: *Reporter, file: *NamespaceFile, clause0: Terminal(V.IDENTIFIER), clause0_len: usize, clause1: Terminal(V.IDENTIFIER), clause1_len: usize) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "clause has length {} here ", .{clause0_len}), clause0.location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "but length {} here", .{clause1_len}), clause1.location);
 }
 
-pub fn preprocessorIndexedFieldTypeMismatch(self: *Reporter, field_index: usize, ty0: Terminal(V.IDENTIFIER), ty1: Terminal(V.IDENTIFIER)) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "field {} has type {s} here", .{ field_index, ty0.term_value.? }), ty0.location);
-    try self.reportAtLocation(try allocPrint(self.allocator, "but type {s} here", .{ty1.term_value.?}), ty1.location);
+pub fn preprocessorIndexedFieldTypeMismatch(self: *Reporter, file: *NamespaceFile, field_index: usize, ty0: Terminal(V.IDENTIFIER), ty1: Terminal(V.IDENTIFIER)) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "field {} has type {s} here", .{ field_index, ty0.term_value.? }), ty0.location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "but type {s} here", .{ty1.term_value.?}), ty1.location);
 }
 
-pub fn preprocessorNamedFieldTypeMismatch(self: *Reporter, field: Terminal(V.IDENTIFIER), ty0: Terminal(V.IDENTIFIER), ty1: Terminal(V.IDENTIFIER)) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "field '{s}' has type {s} here", .{ field.term_value.?, ty0.term_value.? }), ty0.location);
-    try self.reportAtLocation(try allocPrint(self.allocator, "but type {s} here", .{ty1.term_value.?}), ty1.location);
+pub fn preprocessorNamedFieldTypeMismatch(self: *Reporter, file: *NamespaceFile, field: Terminal(V.IDENTIFIER), ty0: Terminal(V.IDENTIFIER), ty1: Terminal(V.IDENTIFIER)) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "field '{s}' has type {s} here", .{ field.term_value.?, ty0.term_value.? }), ty0.location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "but type {s} here", .{ty1.term_value.?}), ty1.location);
 }
 
-pub fn preprocessorIndexedFieldPrimarinessMismatch(self: *Reporter, field_index: usize, other_field: Terminal(V.IDENTIFIER), at_sign: Terminal(V.AT)) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "field {} is declared primary here", .{field_index}), at_sign.location);
-    try self.reportAtLocation(try allocPrint(self.allocator, "but is not primary here", .{}), other_field.location);
+pub fn preprocessorIndexedFieldPrimarinessMismatch(self: *Reporter, file: *NamespaceFile, field_index: usize, other_field: Terminal(V.IDENTIFIER), at_sign: Terminal(V.AT)) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "field {} is declared primary here", .{field_index}), at_sign.location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "but is not primary here", .{}), other_field.location);
 }
 
-pub fn preprocessorNamedFieldPrimarinessMismatch(self: *Reporter, field: Terminal(V.IDENTIFIER), other_field: Terminal(V.IDENTIFIER), at_sign: Terminal(V.AT)) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "field '{s}' is declared primary here", .{field.term_value.?}), at_sign.location);
-    try self.reportAtLocation(try allocPrint(self.allocator, "but is not primary here", .{}), other_field.location);
+pub fn preprocessorNamedFieldPrimarinessMismatch(self: *Reporter, file: *NamespaceFile, field: Terminal(V.IDENTIFIER), other_field: Terminal(V.IDENTIFIER), at_sign: Terminal(V.AT)) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "field '{s}' is declared primary here", .{field.term_value.?}), at_sign.location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "but is not primary here", .{}), other_field.location);
 }
 
-pub fn preprocessorUndeclaredAttribute(self: *Reporter, attribute: Terminal(V.IDENTIFIER)) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "attribute {s} is not declared in a body clause", .{attribute.term_value.?}), attribute.location);
+pub fn preprocessorUndeclaredAttribute(self: *Reporter, file: *NamespaceFile, attribute: Terminal(V.IDENTIFIER)) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "attribute {s} is not declared in a body clause", .{attribute.term_value.?}), attribute.location);
 }
 
-pub fn preprocessorInvalidType(self: *Reporter, location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "type must be 'Bool', 'Int', 'Float', 'String', 'Void', 'Id', 'Session', 'HTML' or <HeadClause>.Item", .{}), location);
+pub fn preprocessorInvalidType(self: *Reporter, file: *NamespaceFile, location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "type must be 'Bool', 'Int', 'Float', 'String', 'Void', 'Id', 'Session', 'HTML' or <HeadClause>.Item", .{}), location);
 }
 
-pub fn preprocessorInvalidItemType(self: *Reporter, location: Location, valid_item_types: []const []const u8) !void {
+pub fn preprocessorInvalidItemType(self: *Reporter, file: *NamespaceFile, location: Location, valid_item_types: []const []const u8) !void {
     const valid_types = try std.mem.join(self.allocator, ", ", valid_item_types);
-    try self.reportAtLocation(try allocPrint(self.allocator, "<HeadClause>.Item type must have a <HeadClause> that is one of: {s}", .{valid_types}), location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "<HeadClause>.Item type must have a <HeadClause> that is one of: {s}", .{valid_types}), location);
 }
 
-pub fn preprocessorDuplicateTemplateName(self: *Reporter, name: Terminal(V.IDENTIFIER), other_name: Terminal(V.IDENTIFIER)) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "template '{s}' is declared here", .{name.term_value.?}), name.location);
-    try self.reportAtLocation(try allocPrint(self.allocator, "but then again here", .{}), other_name.location);
+pub fn preprocessorDuplicateTemplateName(self: *Reporter, file: *NamespaceFile, name: Terminal(V.IDENTIFIER), other_name: Terminal(V.IDENTIFIER)) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "template '{s}' is declared here", .{name.term_value.?}), name.location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "but then again here", .{}), other_name.location);
 }
 
-pub fn preprocessorDuplicateTemplateArg(self: *Reporter, arg: Terminal(V.IDENTIFIER), other_arg: Terminal(V.IDENTIFIER)) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "argument '{s}' is declared here", .{arg.term_value.?}), arg.location);
-    try self.reportAtLocation(try allocPrint(self.allocator, "but then again here", .{}), other_arg.location);
+pub fn preprocessorDuplicateTemplateArg(self: *Reporter, file: *NamespaceFile, arg: Terminal(V.IDENTIFIER), other_arg: Terminal(V.IDENTIFIER)) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "argument '{s}' is declared here", .{arg.term_value.?}), arg.location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "but then again here", .{}), other_arg.location);
 }
 
-pub fn preprocessorUnsupportedFunction(self: *Reporter, location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "only the function 'gen_id()' is supported for now", .{}), location);
+pub fn preprocessorUnsupportedFunction(self: *Reporter, file: *NamespaceFile, location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "only the function 'gen_id()' is supported for now", .{}), location);
 }
 
-pub fn preprocessorUndeclaredSingleVar(self: *Reporter, location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "undefined variable", .{}), location);
+pub fn preprocessorUndeclaredSingleVar(self: *Reporter, file: *NamespaceFile, location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "undefined variable", .{}), location);
 }
 
-pub fn preprocessorMaxOneProperty(self: *Reporter, location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "variables with more than one property are not supported", .{}), location);
+pub fn preprocessorMaxOneProperty(self: *Reporter, file: *NamespaceFile, location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "variables with more than one property are not supported", .{}), location);
 }
 
-pub fn preprocessorInvalidPropType(self: *Reporter, ty_name: []const u8, location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "type '{s}' has no properties", .{ty_name}), location);
+pub fn preprocessorInvalidPropType(self: *Reporter, file: *NamespaceFile, ty_name: []const u8, location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "type '{s}' has no properties", .{ty_name}), location);
 }
 
-pub fn preprocessorInvalidRulePropType(self: *Reporter, ty: Terminal(V.IDENTIFIER), property: Terminal(V.IDENTIFIER), valid_item_properties: []const []const u8) !void {
+pub fn preprocessorInvalidRulePropType(self: *Reporter, file: *NamespaceFile, ty: Terminal(V.IDENTIFIER), property: Terminal(V.IDENTIFIER), valid_item_properties: []const []const u8) !void {
     const valid_types = try std.mem.join(self.allocator, ", ", valid_item_properties);
-    try self.reportAtLocation(try allocPrint(self.allocator, "invalid property '{s}' - type '{s}' has properties: {s}", .{ property.term_value.?, ty.term_value.?, valid_types }), property.location);
-    try self.reportAtLocation(try allocPrint(self.allocator, "type '{s}' was defined here", .{ty.term_value.?}), ty.location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "invalid property '{s}' - type '{s}' has properties: {s}", .{ property.term_value.?, ty.term_value.?, valid_types }), property.location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "type '{s}' was defined here", .{ty.term_value.?}), ty.location);
 }
 
-pub fn preprocessorInvalidQueryName(self: *Reporter, query_head: Terminal(V.IDENTIFIER), valid_rule_names: []const []const u8) !void {
+pub fn preprocessorInvalidQueryName(self: *Reporter, file: *NamespaceFile, query_head: Terminal(V.IDENTIFIER), valid_rule_names: []const []const u8) !void {
     const valid_rule_names_combined = try std.mem.join(self.allocator, ", ", valid_rule_names);
-    try self.reportAtLocation(try allocPrint(self.allocator, "invalid rule head '{s}' - rule head name must be one of: {s}", .{ query_head.term_value.?, valid_rule_names_combined }), query_head.location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "invalid rule head '{s}' - rule head name must be one of: {s}", .{ query_head.term_value.?, valid_rule_names_combined }), query_head.location);
 }
 
-pub fn preprocessorNonExistantQueryProp(self: *Reporter, rule_head: Terminal(V.IDENTIFIER), query_head: Terminal(V.IDENTIFIER), valid_attribute_names: []const []const u8) !void {
+pub fn preprocessorNonExistantQueryProp(self: *Reporter, file: *NamespaceFile, rule_head: Terminal(V.IDENTIFIER), query_head: Terminal(V.IDENTIFIER), valid_attribute_names: []const []const u8) !void {
     const valid_attribute_names_combined = try std.mem.join(self.allocator, ", ", valid_attribute_names);
-    try self.reportAtLocation(try allocPrint(self.allocator, "rule head '{s}' does not have attribute '{s}' - attribute must be one of: {s}", .{ rule_head.term_value.?, query_head.term_value.?, valid_attribute_names_combined }), query_head.location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "rule head '{s}' does not have attribute '{s}' - attribute must be one of: {s}", .{ rule_head.term_value.?, query_head.term_value.?, valid_attribute_names_combined }), query_head.location);
 }
 
-pub fn preprocessorWrongQueryPropType(self: *Reporter, wrong_type: []const u8, correct_type: []const u8, location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "value has type '{s}' but it should have type '{s}'", .{ wrong_type, correct_type }), location);
+pub fn preprocessorWrongQueryPropType(self: *Reporter, file: *NamespaceFile, wrong_type: []const u8, correct_type: []const u8, location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "value has type '{s}' but it should have type '{s}'", .{ wrong_type, correct_type }), location);
 }
 
-pub fn preprocessorInvalidQueryPropType(self: *Reporter, rule_name: []const u8, inner_valid_ty: []const u8, valid_attribute_names: []const []const u8, location: Location) !void {
+pub fn preprocessorInvalidQueryPropType(self: *Reporter, file: *NamespaceFile, rule_name: []const u8, inner_valid_ty: []const u8, valid_attribute_names: []const []const u8, location: Location) !void {
     const valid_attribute_names_combined = try std.mem.join(self.allocator, ", ", valid_attribute_names);
-    try self.reportAtLocation(try allocPrint(self.allocator, "type '{s}' does not have attribute '{s}' - attribute must be one of: {s}", .{ rule_name, inner_valid_ty, valid_attribute_names_combined }), location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "type '{s}' does not have attribute '{s}' - attribute must be one of: {s}", .{ rule_name, inner_valid_ty, valid_attribute_names_combined }), location);
 }
 
-pub fn preprocessorDeleteInvalidType(self: *Reporter, actual_type: []const u8, location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "found type '{s}', expected type <HeadClause>.Item", .{actual_type}), location);
+pub fn preprocessorDeleteInvalidType(self: *Reporter, file: *NamespaceFile, actual_type: []const u8, location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "found type '{s}', expected type <HeadClause>.Item", .{actual_type}), location);
 }
 
-pub fn preprocessorInvalidBodyClause(self: *Reporter, var_name: Terminal(V.IDENTIFIER), valid_clause_names: []const []const u8) !void {
+pub fn preprocessorInvalidBodyClause(self: *Reporter, file: *NamespaceFile, var_name: Terminal(V.IDENTIFIER), valid_clause_names: []const []const u8) !void {
     const valid_clause_names_combined = try std.mem.join(self.allocator, ", ", valid_clause_names);
-    try self.reportAtLocation(try allocPrint(self.allocator, "invalid body clause '{s}' - body clause must be one of: {s}", .{ var_name.term_value.?, valid_clause_names_combined }), var_name.location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "invalid body clause '{s}' - body clause must be one of: {s}", .{ var_name.term_value.?, valid_clause_names_combined }), var_name.location);
 }
 
-pub fn preprocessorNonMatchingBodyClause(self: *Reporter, rule: Preprocessor.NameAndLocation, var_name: Terminal(V.IDENTIFIER), valid_clause_names: []const []const u8) !void {
+pub fn preprocessorNonMatchingBodyClause(self: *Reporter, file: *NamespaceFile, rule: Preprocessor.NameAndLocation, var_name: Terminal(V.IDENTIFIER), valid_clause_names: []const []const u8) !void {
     const valid_clause_names_combined = try std.mem.join(self.allocator, ", ", valid_clause_names);
-    try self.reportAtLocation(try allocPrint(self.allocator, "rule '{s}' does not have body clause '{s}' - body clause must be one of: {s}", .{ rule.name, var_name.term_value.?, valid_clause_names_combined }), var_name.location);
-    try self.reportAtLocation("rule was referenced here", rule.location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "rule '{s}' does not have body clause '{s}' - body clause must be one of: {s}", .{ rule.name, var_name.term_value.?, valid_clause_names_combined }), var_name.location);
+    try self.reportAtLocation(file, "rule was referenced here", rule.location);
 }
 
-pub fn preprocessorClauseLenMismatch(self: *Reporter, clause: Terminal(V.IDENTIFIER), expected_len: usize, actual_len: usize) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "clause '{s}' needs {} params, but was given {}", .{ clause.term_value.?, expected_len, actual_len }), clause.location);
+pub fn preprocessorClauseLenMismatch(self: *Reporter, file: *NamespaceFile, clause: Terminal(V.IDENTIFIER), expected_len: usize, actual_len: usize) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "clause '{s}' needs {} params, but was given {}", .{ clause.term_value.?, expected_len, actual_len }), clause.location);
 }
 
-pub fn preprocessorUndeclaredTemplateName(self: *Reporter, template_ref: Terminal(V.TEMPLATE_REF), valid_template_names: []const []const u8) !void {
+pub fn preprocessorUndeclaredTemplateName(self: *Reporter, file: *NamespaceFile, template_ref: Terminal(V.TEMPLATE_REF), valid_template_names: []const []const u8) !void {
     const valid_template_names_combined = try std.mem.join(self.allocator, ", ", valid_template_names);
-    try self.reportAtLocation(try allocPrint(self.allocator, "template '{s}' is not declared - template must be one of: {s}", .{ template_ref.term_value.?, valid_template_names_combined }), template_ref.location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "template '{s}' is not declared - template must be one of: {s}", .{ template_ref.term_value.?, valid_template_names_combined }), template_ref.location);
 }
 
-pub fn preprocessorTemplateMissingChildrenArg(self: *Reporter, template_ref: Terminal(V.TEMPLATE_REF), template_args_location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "template missing 'children: HTML' as its first arg", .{}), template_args_location);
-    try self.reportAtLocation(try allocPrint(self.allocator, "or convert this template call to immediate closing in the format '<.{s} ... />'", .{template_ref.term_value.?}), template_ref.location);
+pub fn preprocessorTemplateMissingChildrenArg(self: *Reporter, file: *NamespaceFile, template_ref: Terminal(V.TEMPLATE_REF), template_args_location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "template missing 'children: HTML' as its first arg", .{}), template_args_location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "or convert this template call to immediate closing in the format '<.{s} ... />'", .{template_ref.term_value.?}), template_ref.location);
 }
 
-pub fn preprocessorDelayedTemplateArgLenMismatch(self: *Reporter, template_call: Terminal(V.TEMPLATE_REF), expected_len: usize, actual_len: usize, template_args_location: Location, template_call_args_location: Location) !void {
+pub fn preprocessorDelayedTemplateArgLenMismatch(self: *Reporter, file: *NamespaceFile, template_call: Terminal(V.TEMPLATE_REF), expected_len: usize, actual_len: usize, template_args_location: Location, template_call_args_location: Location) !void {
     const template_name = template_call.term_value.?;
-    try self.reportAtLocation(try allocPrint(self.allocator, "template call '{s}' needs {} params, but was given {}\n(note: for elements in the format '<.{s} ..>..<.{s}/>' the template definition has additional implicit first 'children: HTML' arg)", .{ template_name, expected_len, actual_len, template_name, template_name }), template_call_args_location);
-    try self.reportAtLocation(try allocPrint(self.allocator, "template '{s}' args are defined here", .{template_name}), template_args_location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "template call '{s}' needs {} params, but was given {}\n(note: for elements in the format '<.{s} ..>..<.{s}/>' the template definition has additional implicit first 'children: HTML' arg)", .{ template_name, expected_len, actual_len, template_name, template_name }), template_call_args_location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "template '{s}' args are defined here", .{template_name}), template_args_location);
 }
 
-pub fn preprocessorImmediateTemplateArgLenMismatch(self: *Reporter, template_call: Terminal(V.TEMPLATE_REF), expected_len: usize, actual_len: usize, template_args_location: Location, template_call_args_location: Location) !void {
+pub fn preprocessorImmediateTemplateArgLenMismatch(self: *Reporter, file: *NamespaceFile, template_call: Terminal(V.TEMPLATE_REF), expected_len: usize, actual_len: usize, template_args_location: Location, template_call_args_location: Location) !void {
     const template_name = template_call.term_value.?;
-    try self.reportAtLocation(try allocPrint(self.allocator, "template call '{s}' needs {} params, but was given {}", .{ template_name, expected_len, actual_len }), template_call_args_location);
-    try self.reportAtLocation(try allocPrint(self.allocator, "template '{s}' args are defined here", .{template_name}), template_args_location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "template call '{s}' needs {} params, but was given {}", .{ template_name, expected_len, actual_len }), template_call_args_location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "template '{s}' args are defined here", .{template_name}), template_args_location);
 }
 
-pub fn preprocessorDuplicateAttribute(self: *Reporter, attr_name: []const u8, location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "duplicate conflicting '.{s}' attribute", .{attr_name}), location);
+pub fn preprocessorDuplicateAttribute(self: *Reporter, file: *NamespaceFile, attr_name: []const u8, location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "duplicate conflicting '.{s}' attribute", .{attr_name}), location);
 }
 
-pub fn preprocessorBindAndFor(self: *Reporter, for_location: Location, bind_location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "conflicting '.for' attribute", .{}), for_location);
-    try self.reportAtLocation(try allocPrint(self.allocator, "conflicting '.bind' attribute", .{}), bind_location);
+pub fn preprocessorBindAndFor(self: *Reporter, file: *NamespaceFile, for_location: Location, bind_location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "conflicting '.for' attribute", .{}), for_location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "conflicting '.bind' attribute", .{}), bind_location);
 }
 
-pub fn preprocessorBindWithChildren(self: *Reporter, bind_location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "'.bind' attribute conflicts with element's children", .{}), bind_location);
+pub fn preprocessorBindWithChildren(self: *Reporter, file: *NamespaceFile, bind_location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "'.bind' attribute conflicts with element's children", .{}), bind_location);
 }
 
-pub fn preprocessorDuplicateBodyClause(self: *Reporter, name0: Terminal(V.IDENTIFIER), name1: Terminal(V.IDENTIFIER)) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "duplicate body clause in the same clause", .{}), name0.location);
-    try self.reportAtLocation(try allocPrint(self.allocator, "duplicate here", .{}), name1.location);
+pub fn preprocessorDuplicateBodyClause(self: *Reporter, file: *NamespaceFile, name0: Terminal(V.IDENTIFIER), name1: Terminal(V.IDENTIFIER)) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "duplicate body clause in the same clause", .{}), name0.location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "duplicate here", .{}), name1.location);
 }
 
-pub fn preprocessorWrongReturnType(self: *Reporter, wrong_type: []const u8, correct_type: []const u8, return_location: Location, return_ty_location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "return value has type '{s}' but it should have type '{s}'", .{ wrong_type, correct_type }), return_location);
+pub fn preprocessorWrongReturnType(self: *Reporter, file: *NamespaceFile, wrong_type: []const u8, correct_type: []const u8, return_location: Location, return_ty_location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "return value has type '{s}' but it should have type '{s}'", .{ wrong_type, correct_type }), return_location);
 
-    try self.reportAtLocation(try allocPrint(self.allocator, "return type was defined here", .{}), return_ty_location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "return type was defined here", .{}), return_ty_location);
 }
 
-pub fn preprocessorIfStatementValueNotBool(self: *Reporter, wrong_type: []const u8, location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "if statements can only accept 'Bool' types but a '{s}' type was found", .{wrong_type}), location);
+pub fn preprocessorIfStatementValueNotBool(self: *Reporter, file: *NamespaceFile, wrong_type: []const u8, location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "if statements can only accept 'Bool' types but a '{s}' type was found", .{wrong_type}), location);
 }
 
-pub fn preprocessorAssignNotMatchingType(self: *Reporter, correct_type: []const u8, location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "assigned value should have type '{s}'", .{correct_type}), location);
+pub fn preprocessorAssignNotMatchingType(self: *Reporter, file: *NamespaceFile, correct_type: []const u8, location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "assigned value should have type '{s}'", .{correct_type}), location);
 }
 
-pub fn preprocessorIdentifierIsNotMutable(self: *Reporter, identifier_name: []const u8, location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "identifier '{s}' is not mutable", .{identifier_name}), location);
+pub fn preprocessorIdentifierIsNotMutable(self: *Reporter, file: *NamespaceFile, identifier_name: []const u8, location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "identifier '{s}' is not mutable", .{identifier_name}), location);
 }
 
-pub fn preprocessorExistingAssignNotMatchingType(self: *Reporter, correct_type: []const u8, location: Location, variable_location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "assigned value should have type '{s}'", .{correct_type}), location);
+pub fn preprocessorExistingAssignNotMatchingType(self: *Reporter, file: *NamespaceFile, correct_type: []const u8, location: Location, variable_location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "assigned value should have type '{s}'", .{correct_type}), location);
 
-    try self.reportAtLocation(try allocPrint(self.allocator, "variable was defined here", .{}), variable_location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "variable was defined here", .{}), variable_location);
 }
 
-pub fn preprocessorVariableNotDefined(self: *Reporter, location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "undefined variable (variable needs to be initialized with 'var ..')", .{}), location);
+pub fn preprocessorVariableNotDefined(self: *Reporter, file: *NamespaceFile, location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "undefined variable (variable needs to be initialized with 'var ..')", .{}), location);
 }
 
-pub fn preprocessorUnsupportedMathOp(self: *Reporter, operation_name: []const u8, first_type: []const u8, second_type: []const u8, location: Location) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "cannot {s} two values of type '{s}' and '{s}'", .{ operation_name, first_type, second_type }), location);
+pub fn preprocessorUnsupportedMathOp(self: *Reporter, file: *NamespaceFile, operation_name: []const u8, first_type: []const u8, second_type: []const u8, location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "cannot {s} two values of type '{s}' and '{s}'", .{ operation_name, first_type, second_type }), location);
 }
 
-pub fn preprocessorMissingPrimaryKey(self: *Reporter, rule_head: Terminal(V.IDENTIFIER)) !void {
-    try self.reportAtLocation(try allocPrint(self.allocator, "rule '{s}' is missing a primary key in a body clause (add '@' to a field)", .{rule_head.term_value.?}), rule_head.location);
+pub fn preprocessorMissingPrimaryKey(self: *Reporter, file: *NamespaceFile, rule_head: Terminal(V.IDENTIFIER)) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "rule '{s}' is missing a primary key in a body clause (add '@' to a field)", .{rule_head.term_value.?}), rule_head.location);
 }
 
-pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !void {
+pub fn parseFailures(self: *Reporter, file: *NamespaceFile, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;
         var found_var = Token.stringify(found.variant);
@@ -285,7 +280,7 @@ pub fn parseFailures(self: *Reporter, failure_options: Parser.FailureOptions) !v
             }
         }
 
-        try self.reportAtLocation(try allocPrint(self.allocator, "parser expected {s}, found {s}", .{ expected_message, found_var }), location);
+        try self.reportAtLocation(file, try allocPrint(self.allocator, "parser expected {s}, found {s}", .{ expected_message, found_var }), location);
     } else {
         std.debug.print("Strange parser error - no EOF given", .{});
     }

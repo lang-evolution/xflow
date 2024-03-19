@@ -37,8 +37,14 @@ rules: std.ArrayList(rule.Rule),
 templates: std.ArrayList(template.Template),
 functions: std.ArrayList(function.Function),
 
+pub const NamespaceFile = struct {
+    abs_path: []const u8,
+    rel_path: []const u8,
+    src: []const u8,
+};
+
 pub const Namespace = struct {
-    file: []const u8,
+    file: *const NamespaceFile,
     sub_namespaces: []const []const u8,
     hash: u64,
 };
@@ -1602,10 +1608,6 @@ pub fn init(allocator: std.mem.Allocator, items: std.ArrayList(Importer.Imported
     // var tests = std.ArrayList(Test).init(allocator);
 
     for (items.items) |item| {
-        if (reporter) |inner_reporter| {
-            inner_reporter.xflow_file_src = item.reporter_src;
-            inner_reporter.src_path = item.reporter_path;
-        }
         switch (item.item) {
             .namespace => |namespace| {
                 // TODO validate items

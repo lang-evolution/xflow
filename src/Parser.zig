@@ -6,6 +6,8 @@ const Location = @import("./Location.zig");
 const pretty = @import("pretty");
 const Reporter = @import("./Reporter.zig");
 const Pointer = std.builtin.Type.Pointer;
+const Preprocessor = @import("./Preprocessor.zig");
+const NamespaceFile = Preprocessor.NamespaceFile;
 
 allocator: std.mem.Allocator,
 tokens: []const Token,
@@ -14,6 +16,7 @@ depth: usize = 0,
 reporter: ?*Reporter,
 last_between_scan: usize = 0,
 anti_loop_offsets: std.AutoHashMap(usize, bool),
+namespace_file: *NamespaceFile,
 
 const Parser = @This();
 
@@ -275,7 +278,7 @@ fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) 
                                 if (matching_field) |matching_field_inner| {
                                     if (!std.mem.eql(u8, matching_field_inner, field_value.term_value.?)) {
                                         if (self.reporter) |reporter| {
-                                            try reporter.parseOpenCloseMismatch(matching_field_inner, matching_field_location.?, field_value.term_value.?, field_value.location);
+                                            try reporter.parseOpenCloseMismatch(self.namespace_file, matching_field_inner, matching_field_location.?, field_value.term_value.?, field_value.location);
                                         }
                                         return error.ParserOpenCloseMismatch;
                                     }
@@ -380,16 +383,22 @@ fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) 
     }
 }
 
-pub fn parseLeaky(allocator: std.mem.Allocator, comptime T: type, tokens: []const Token, reporter: ?*Reporter) !T {
+pub fn parseLeaky(allocator: std.mem.Allocator, comptime T: type, tokens: []const Token, reporter: ?*Reporter, namespace_file: *NamespaceFile) !T {
     const anti_loop_offsets = std.AutoHashMap(usize, bool).init(allocator);
-    var parser = Parser{ .allocator = allocator, .tokens = tokens, .reporter = reporter, .anti_loop_offsets = anti_loop_offsets };
+    var parser = Parser{
+        .allocator = allocator,
+        .tokens = tokens,
+        .reporter = reporter,
+        .anti_loop_offsets = anti_loop_offsets,
+        .namespace_file = namespace_file,
+    };
     switch (try parser.parseInner(T)) {
         .success => |success| {
             return success.result;
         },
         .failures => |failures| {
             if (reporter) |inner_reporter| {
-                try inner_reporter.parseFailures(try getFailureOptions(allocator, failures));
+                try inner_reporter.parseFailures(namespace_file, try getFailureOptions(allocator, failures));
             }
             return error.ParserFailed;
         },

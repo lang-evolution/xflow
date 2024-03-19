@@ -1,18 +1,18 @@
 import { count, sum, expectEqual } from "std"
 import { asdf } from "./other.xfl"
-// import * as Post from "./Post.xfl"
+import * as Post from "./Post.xfl"
 
-namespace Comment {
-    All(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
-    Count(id, post_id, $count()) :- Inner.Id(@session: Session, @post_id: Id, @id: Id).
+// namespace Comment {
+//     All(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
+//     Count(id, post_id, $count()) :- Inner.Id(@session: Session, @post_id: Id, @id: Id).
 
-    namespace Inner {
-        Form(session, post_id, id, body, deleted) :-
-            Id(@session: Session, @post_id: Id, @id: Id),
-            Body(@session: Session, @post_id: Id, body: String), 
-            Deleted(@session: Session, @post_id: Id, deleted: Bool).
-    }
-}
+//     namespace Inner {
+//         Form(session, post_id, id, body, deleted) :-
+//             Id(@session: Session, @post_id: Id, @id: Id),
+//             Body(@session: Session, @post_id: Id, body: String), 
+//             Deleted(@session: Session, @post_id: Id, deleted: Bool).
+//     }
+// }
 
 PostForm(session, id, deleted, comment_page) :-
     PostId(@session: Session, @id: Id),
