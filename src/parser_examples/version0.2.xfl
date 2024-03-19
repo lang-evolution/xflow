@@ -42,7 +42,7 @@ fn alwaysTrue() Bool {
 }
 
 fn_test "basic" {
-    var g: Int = std.alwaysThree("");
+    var g: Int = std.alwaysThree(1);
     var a: String = "";
     var a: Bool = 1 >= 2;
     // std.expectEqual(alwaysTrue(), true);
@@ -60,10 +60,13 @@ query_test "query" {
     }
 }
 
+fn right(a: Int) Int {}
+fn asdf() Int {}
+
 fn count(prev: Int) Int {
-    // var result: Int = (1 + 1.0) + right(asdf() + asdf());
+    var result: Int = (1 + 1) + right(asdf() + asdf());
     var result: Int = 0 + 1;
-    var something: String = "";
+    var something: String = "this" + "-combine";
     something = "asdf";
     return result;
 }

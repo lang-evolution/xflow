@@ -24,7 +24,6 @@ pub const max_fields = 128;
 
 allocator: std.mem.Allocator,
 
-// hashed_rules: std.ArrayList(HashedRule),
 body_clauses: std.ArrayList(BodyClause),
 check_body_fields: std.ArrayList(CheckBodyField),
 id_instances: std.ArrayList(IdInstanceScan),
@@ -443,30 +442,29 @@ fn validateType(self: *Preprocessor, namespace: Namespace, ty: expr.Property) !T
             return error.PreprocessorInvalidType;
         }
     } else if (ty.sep_items.len == 2 and std.mem.eql(u8, ty.sep_items[1].term_value.?, "Item")) {
-        // const term_value = ty.sep_items[0].term_value.?;
-        // const term_location = ty.sep_items[0].location;
-        // var found_valid_rule = false;
-        // var valid_rules = std.ArrayList([]const u8).init(self.allocator);
+        const term_value = ty.sep_items[0].term_value.?;
+        const term_location = ty.sep_items[0].location;
+        var found_valid_rule = false;
+        var valid_rules = std.ArrayList([]const u8).init(self.allocator);
 
-        // for (self.rules.items) |inner_rule| {
-        //     const rule_name = inner_rule.head.name.term_value.?;
-        //     if (std.mem.eql(u8, term_value, rule_name)) {
-        //         found_valid_rule = true;
-        //     }
-        //     try valid_rules.append(rule_name);
-        // }
+        for (self.rules.items) |inner_rule| {
+            const rule_name = inner_rule.value.head.name.term_value.?;
+            if (std.mem.eql(u8, term_value, rule_name)) {
+                found_valid_rule = true;
+            }
+            try valid_rules.append(rule_name);
+        }
 
-        // if (!found_valid_rule) {
-        //     if (self.reporter) |reporter| {
-        //         try reporter.preprocessorInvalidItemType(term_location, valid_rules.items);
-        //     }
-        //     return error.PreprocessorInvalidItemType;
-        // }
+        if (!found_valid_rule) {
+            if (self.reporter) |reporter| {
+                try reporter.preprocessorInvalidItemType(namespace, term_location, valid_rules.items);
+            }
+            return error.PreprocessorInvalidItemType;
+        }
 
-        // return .{
-        //     .item = .{ .name = term_value, .location = term_location },
-        // };
-        return error.TODOIMP_ValidateType;
+        return .{
+            .item = .{ .name = term_value, .location = term_location },
+        };
     } else {
         if (self.reporter) |reporter| {
             try reporter.preprocessorInvalidType(namespace, Location.range(ty.sep_items[0].location, ty.sep_items[ty.sep_items.len - 1].location));
@@ -825,91 +823,97 @@ pub fn typeToString(allocator: std.mem.Allocator, ty: Type) ![]const u8 {
 }
 
 fn validateQuery(self: *Preprocessor, query: expr.Query, variables: []const Variable) !Type {
-    const valid_head_clause: ?[]const u8 = null;
-    var valid_rule_head_names = std.ArrayList([]const u8).init(self.allocator);
-    for (self.rules.items) |inner_rule| {
-        const rule_head_name = inner_rule.head.name.term_value.?;
-        if (std.mem.eql(u8, rule_head_name, query.head_clause_name.term_value.?)) {
-            valid_head_clause = rule_head_name;
-        }
-        try valid_rule_head_names.append(rule_head_name);
-    }
+    // TODO
+    _ = self;
+    _ = query;
+    _ = variables;
+    return .{ .builtin = .void };
+    // const valid_head_clause: ?[]const u8 = null;
+    // var valid_rule_head_names = std.ArrayList([]const u8).init(self.allocator);
+    // for (self.rules.items) |namespaced_inner_rule| {
+    //     const inner_rule = namespaced_inner_rule.value;
+    //     const rule_head_name = inner_rule.head.name.term_value.?;
+    //     if (std.mem.eql(u8, rule_head_name, query.head_clause_name.term_value.?)) {
+    //         valid_head_clause = rule_head_name;
+    //     }
+    //     try valid_rule_head_names.append(rule_head_name);
+    // }
 
-    if (valid_head_clause) |inner_valid_head_clause| {
-        if (optToOpt(query.query_vals)) |query_vals| {
-            for (query_vals.sep_items) |query_val| {
-                const field_name = query_val.name;
-                var field_ty: ?Type = null;
-                var field_ty_location: ?Location = null;
+    // if (valid_head_clause) |inner_valid_head_clause| {
+    //     if (optToOpt(query.query_vals)) |query_vals| {
+    //         for (query_vals.sep_items) |query_val| {
+    //             const field_name = query_val.name;
+    //             var field_ty: ?Type = null;
+    //             var field_ty_location: ?Location = null;
 
-                var actual_attribute_type: ?[]const u8 = null;
+    //             var actual_attribute_type: ?[]const u8 = null;
 
-                var valid_attributes = std.StringHashMap(void).init(self.allocator);
-                for (self.check_body_fields.items) |check_body_field| {
-                    if (std.mem.eql(u8, check_body_field.rule.term_value.?, inner_valid_head_clause)) {
-                        try valid_attributes.put(check_body_field.field.term_value.?, {});
+    //             var valid_attributes = std.StringHashMap(void).init(self.allocator);
+    //             for (self.check_body_fields.items) |check_body_field| {
+    //                 if (std.mem.eql(u8, check_body_field.rule.term_value.?, inner_valid_head_clause)) {
+    //                     try valid_attributes.put(check_body_field.field.term_value.?, {});
 
-                        if (std.mem.eql(u8, check_body_field.field.term_value.?, field_name.term_value.?)) {
-                            actual_attribute_type = check_body_field.ty.term_value.?;
-                        }
-                    }
-                }
+    //                     if (std.mem.eql(u8, check_body_field.field.term_value.?, field_name.term_value.?)) {
+    //                         actual_attribute_type = check_body_field.ty.term_value.?;
+    //                     }
+    //                 }
+    //             }
 
-                if (actual_attribute_type) |inner_actual_attribute_type| {
-                    switch (query_val.op_value) {
-                        .some => |op_value| {
-                            field_ty = try self.validateValue(op_value.value, variables);
-                            field_ty_location = calcValueLocation(op_value.value);
-                        },
-                        .none => {
-                            field_ty = try self.validateValue(try terminalToValue(self.allocator, field_name), variables);
-                            field_ty_location = field_name.location;
-                        },
-                    }
+    //             if (actual_attribute_type) |inner_actual_attribute_type| {
+    //                 switch (query_val.op_value) {
+    //                     .some => |op_value| {
+    //                         field_ty = try self.validateValue(op_value.value, variables);
+    //                         field_ty_location = calcValueLocation(op_value.value);
+    //                     },
+    //                     .none => {
+    //                         field_ty = try self.validateValue(try terminalToValue(self.allocator, field_name), variables);
+    //                         field_ty_location = field_name.location;
+    //                     },
+    //                 }
 
-                    var attribute_type_matches = false;
-                    for (self.check_body_fields.items) |check_body_field| {
-                        if (std.mem.eql(u8, check_body_field.rule.term_value.?, inner_valid_head_clause)) {
-                            if (std.mem.eql(u8, check_body_field.field.term_value.?, field_name.term_value.?)) {
-                                switch (field_ty.?) {
-                                    .builtin => {
-                                        if (std.mem.eql(u8, check_body_field.ty.term_value.?, try typeToString(self.allocator, field_ty.?))) {
-                                            attribute_type_matches = true;
-                                        }
-                                    },
-                                    else => {},
-                                }
-                            }
-                        }
-                    }
+    //                 var attribute_type_matches = false;
+    //                 for (self.check_body_fields.items) |check_body_field| {
+    //                     if (std.mem.eql(u8, check_body_field.rule.term_value.?, inner_valid_head_clause)) {
+    //                         if (std.mem.eql(u8, check_body_field.field.term_value.?, field_name.term_value.?)) {
+    //                             switch (field_ty.?) {
+    //                                 .builtin => {
+    //                                     if (std.mem.eql(u8, check_body_field.ty.term_value.?, try typeToString(self.allocator, field_ty.?))) {
+    //                                         attribute_type_matches = true;
+    //                                     }
+    //                                 },
+    //                                 else => {},
+    //                             }
+    //                         }
+    //                     }
+    //                 }
 
-                    if (!attribute_type_matches) {
-                        if (self.reporter) |reporter| {
-                            try reporter.preprocessorWrongQueryPropType(try typeToString(self.allocator, field_ty.?), inner_actual_attribute_type, field_ty_location.?);
-                        }
-                        return error.PreprocessorWrongQueryPropType;
-                    }
-                } else {
-                    if (self.reporter) |reporter| {
-                        try reporter.preprocessorNonExistantQueryProp(query.head_clause_name, field_name, try stringHashMapToSlice(self.allocator, valid_attributes));
-                    }
-                    return error.PreprocessorNonExistantQueryProp;
-                }
+    //                 if (!attribute_type_matches) {
+    //                     if (self.reporter) |reporter| {
+    //                         try reporter.preprocessorWrongQueryPropType(try typeToString(self.allocator, field_ty.?), inner_actual_attribute_type, field_ty_location.?);
+    //                     }
+    //                     return error.PreprocessorWrongQueryPropType;
+    //                 }
+    //             } else {
+    //                 if (self.reporter) |reporter| {
+    //                     try reporter.preprocessorNonExistantQueryProp(query.head_clause_name, field_name, try stringHashMapToSlice(self.allocator, valid_attributes));
+    //                 }
+    //                 return error.PreprocessorNonExistantQueryProp;
+    //             }
 
-                // TODO ensure field type matches attribute of rule
-            }
-        }
+    //             // TODO ensure field type matches attribute of rule
+    //         }
+    //     }
 
-        return .{ .item = .{
-            .name = inner_valid_head_clause,
-            .location = query.head_clause_name.location,
-        } };
-    } else {
-        if (self.reporter) |reporter| {
-            try reporter.preprocessorInvalidQueryName(query.head_clause_name, valid_rule_head_names.items);
-        }
-        return error.PreprocessorInvalidQueryName;
-    }
+    //     return .{ .item = .{
+    //         .name = inner_valid_head_clause,
+    //         .location = query.head_clause_name.location,
+    //     } };
+    // } else {
+    //     if (self.reporter) |reporter| {
+    //         try reporter.preprocessorInvalidQueryName(query.head_clause_name, valid_rule_head_names.items);
+    //     }
+    //     return error.PreprocessorInvalidQueryName;
+    // }
 }
 
 fn validateDeleteForm(self: *Preprocessor, delete_from: expr.DeleteFrom, variables: []const Variable) !void {
@@ -1071,7 +1075,7 @@ fn validateSaveExpr(self: *Preprocessor, save_expr: expr.SaveExpr, variables: []
     // });
 }
 
-fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute), variables: []const Variable, children: bool) ![]const Variable {
+fn validateAttributes(self: *Preprocessor, namespace: Namespace, attributes: Optional([]html.Attribute), variables: []const Variable, children: bool) ![]const Variable {
     var new_variables = std.ArrayList(Variable).init(self.allocator);
     try new_variables.appendSlice(variables);
 
@@ -1088,11 +1092,11 @@ fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute
                             .bind_attr => |bind_attribute| {
                                 if (children) {
                                     if (self.reporter) |reporter| {
-                                        try reporter.preprocessorBindWithChildren(bind_attribute._0.location);
+                                        try reporter.preprocessorBindWithChildren(namespace, bind_attribute._0.location);
                                     }
                                     return error.PreprocessorBindWithChildren;
                                 } else {
-                                    _ = try self.validateValue(bind_attribute.bind_expr, new_variables.items);
+                                    _ = try self.validateValue(namespace, bind_attribute.bind_expr, new_variables.items);
                                     try bind_attributes.append(bind_attribute._0.location);
                                 }
                             },
@@ -1150,21 +1154,21 @@ fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute
 
     if (bind_attributes.items.len > 1) {
         if (self.reporter) |reporter| {
-            try reporter.preprocessorDuplicateAttribute("bind", bind_attributes.items[1]);
+            try reporter.preprocessorDuplicateAttribute(namespace, "bind", bind_attributes.items[1]);
         }
         return error.PreprocessorDuplicateAttribute;
     }
 
     if (for_attributes.items.len > 1) {
         if (self.reporter) |reporter| {
-            try reporter.preprocessorDuplicateAttribute("for", for_attributes.items[1]);
+            try reporter.preprocessorDuplicateAttribute(namespace, "for", for_attributes.items[1]);
         }
         return error.PreprocessorDuplicateAttribute;
     }
 
     if (for_attributes.items.len > 0 and bind_attributes.items.len > 0) {
         if (self.reporter) |reporter| {
-            try reporter.preprocessorBindAndFor(for_attributes.items[0], bind_attributes.items[0]);
+            try reporter.preprocessorBindAndFor(namespace, for_attributes.items[0], bind_attributes.items[0]);
         }
         return error.PreprocessorBindAndFor;
     }
@@ -1172,163 +1176,177 @@ fn validateAttributes(self: *Preprocessor, attributes: Optional([]html.Attribute
     return new_variables.items;
 }
 
-fn validateRef(self: *Preprocessor, ref: Terminal(V.TEMPLATE_REF), args: Optional(html.RefArgs), variables: []const Variable, delayed: bool, template_call_args_location: Location) !void {
-    var valid_template_names = std.ArrayList([]const u8).init(self.allocator);
-    var matching_template: ?template.Template = null;
+fn validateRef(self: *Preprocessor, namespace: Namespace, ref: Terminal(V.TEMPLATE_REF), args: Optional(html.RefArgs), variables: []const Variable, delayed: bool, template_call_args_location: Location) !void {
 
-    for (self.templates.items) |inner_template| {
-        if (std.mem.eql(u8, ref.term_value.?, inner_template.name.term_value.?)) {
-            matching_template = inner_template;
-        }
-        try valid_template_names.append(inner_template.name.term_value.?);
-    }
+    // TODO
 
-    if (matching_template) |inner_matching_template| {
-        const template_args_location = Location.range(inner_matching_template._1.location, inner_matching_template._2.location);
 
-        if (delayed) {
-            if (optToOpt(inner_matching_template.args)) |inner_args| {
-                if (inner_args.sep_items.len < 1 or inner_args.sep_items[0].ty.sep_items.len != 1 or
-                    !std.mem.eql(u8, inner_args.sep_items[0].ty.sep_items[0].term_value.?, "HTML"))
-                {
-                    if (self.reporter) |reporter| {
-                        try reporter.preprocessorTemplateMissingChildrenArg(ref, template_args_location);
-                    }
-                    return error.PreprocessorTemplateMissingChildrenArg;
-                }
-            } else {
-                if (self.reporter) |reporter| {
-                    try reporter.preprocessorTemplateMissingChildrenArg(ref, template_args_location);
-                }
-                return error.PreprocessorTemplateMissingChildrenArg;
-            }
-        }
+_ = self;
+_ = namespace;
+_ = ref;
+_ = args;
+_ = variables;
+_ = delayed;
+_ = template_call_args_location;
 
-        var template_args = std.ArrayList(template.TemplateArg).init(self.allocator);
-        var call_args = std.ArrayList(expr.Value).init(self.allocator);
 
-        if (optToOpt(inner_matching_template.args)) |inner_template_args| {
-            for (inner_template_args.sep_items, 0..) |template_arg, template_arg_index| {
-                // Skip the 'children: HTML' arg since it's added later
-                if (!delayed or template_arg_index != 0) {
-                    try template_args.append(template_arg);
-                }
-            }
-        }
+    // var valid_template_names = std.ArrayList([]const u8).init(self.allocator);
+    // var matching_template: ?template.Template = null;
 
-        if (optToOpt(args)) |inner_args| {
-            try call_args.appendSlice(inner_args.sep_items);
-        }
+    // for (self.templates.items) |inner_template| {
+    //     if (std.mem.eql(u8, ref.term_value.?, inner_template.name.term_value.?)) {
+    //         matching_template = inner_template;
+    //     }
+    //     try valid_template_names.append(inner_template.name.term_value.?);
+    // }
 
-        if (template_args.items.len != call_args.items.len) {
-            if (delayed) {
-                if (self.reporter) |reporter| {
-                    try reporter.preprocessorDelayedTemplateArgLenMismatch(ref, template_args.items.len, call_args.items.len, template_args_location, template_call_args_location);
-                }
-                return error.PreprocessorDelayedTemplateArgLenMismatch;
-            } else {
-                if (self.reporter) |reporter| {
-                    try reporter.preprocessorImmediateTemplateArgLenMismatch(ref, template_args.items.len, call_args.items.len, template_args_location, template_call_args_location);
-                }
-                return error.PreprocessorImmediateTemplateArgLenMismatch;
-            }
-        } else {
-            for (template_args.items, call_args.items) |template_arg, call_arg| {
-                const call_arg_ty = try self.validateValue(call_arg, variables);
-                const call_arg_ty_str = try typeToString(self.allocator, call_arg_ty);
-                const template_arg_ty = try self.validateType(template_arg.ty);
-                const template_arg_ty_str = try typeToString(self.allocator, template_arg_ty);
+    // if (matching_template) |inner_matching_template| {
+    //     const template_args_location = Location.range(inner_matching_template._1.location, inner_matching_template._2.location);
 
-                if (!compareTypes(call_arg_ty, template_arg_ty)) {
-                    if (self.reporter) |reporter| {
-                        try reporter.preprocessorWrongQueryPropType(call_arg_ty_str, template_arg_ty_str, calcValueLocation(call_arg));
-                    }
-                    return error.PreprocessorWrongQueryPropType;
-                }
-            }
-        }
-    } else {
-        if (self.reporter) |reporter| {
-            try reporter.preprocessorUndeclaredTemplateName(ref, valid_template_names.items);
-        }
-        return error.PreprocessorUndeclaredTemplateName;
-    }
+    //     if (delayed) {
+    //         if (optToOpt(inner_matching_template.args)) |inner_args| {
+    //             if (inner_args.sep_items.len < 1 or inner_args.sep_items[0].ty.sep_items.len != 1 or
+    //                 !std.mem.eql(u8, inner_args.sep_items[0].ty.sep_items[0].term_value.?, "HTML"))
+    //             {
+    //                 if (self.reporter) |reporter| {
+    //                     try reporter.preprocessorTemplateMissingChildrenArg(namespace, ref, template_args_location);
+    //                 }
+    //                 return error.PreprocessorTemplateMissingChildrenArg;
+    //             }
+    //         } else {
+    //             if (self.reporter) |reporter| {
+    //                 try reporter.preprocessorTemplateMissingChildrenArg(namespace, ref, template_args_location);
+    //             }
+    //             return error.PreprocessorTemplateMissingChildrenArg;
+    //         }
+    //     }
+
+    //     var template_args = std.ArrayList(template.TemplateArg).init(self.allocator);
+    //     var call_args = std.ArrayList(expr.Value).init(self.allocator);
+
+    //     if (optToOpt(inner_matching_template.args)) |inner_template_args| {
+    //         for (inner_template_args.sep_items, 0..) |template_arg, template_arg_index| {
+    //             // Skip the 'children: HTML' arg since it's added later
+    //             if (!delayed or template_arg_index != 0) {
+    //                 try template_args.append(template_arg);
+    //             }
+    //         }
+    //     }
+
+    //     if (optToOpt(args)) |inner_args| {
+    //         try call_args.appendSlice(inner_args.sep_items);
+    //     }
+
+    //     if (template_args.items.len != call_args.items.len) {
+    //         if (delayed) {
+    //             if (self.reporter) |reporter| {
+    //                 try reporter.preprocessorDelayedTemplateArgLenMismatch(namespace, ref, template_args.items.len, call_args.items.len, template_args_location, template_call_args_location);
+    //             }
+    //             return error.PreprocessorDelayedTemplateArgLenMismatch;
+    //         } else {
+    //             if (self.reporter) |reporter| {
+    //                 try reporter.preprocessorImmediateTemplateArgLenMismatch(namespace, ref, template_args.items.len, call_args.items.len, template_args_location, template_call_args_location);
+    //             }
+    //             return error.PreprocessorImmediateTemplateArgLenMismatch;
+    //         }
+    //     } else {
+    //         for (template_args.items, call_args.items) |template_arg, call_arg| {
+    //             const call_arg_ty = try self.validateValue(call_arg, variables);
+    //             const call_arg_ty_str = try typeToString(self.allocator, call_arg_ty);
+    //             const template_arg_ty = try self.validateType(template_arg.ty);
+    //             const template_arg_ty_str = try typeToString(self.allocator, template_arg_ty);
+
+    //             if (!compareTypes(call_arg_ty, template_arg_ty)) {
+    //                 if (self.reporter) |reporter| {
+    //                     try reporter.preprocessorWrongQueryPropType(namespace, call_arg_ty_str, template_arg_ty_str, calcValueLocation(call_arg));
+    //                 }
+    //                 return error.PreprocessorWrongQueryPropType;
+    //             }
+    //         }
+    //     }
+    // } else {
+    //     if (self.reporter) |reporter| {
+    //         try reporter.preprocessorUndeclaredTemplateName(namespace, ref, valid_template_names.items);
+    //     }
+    //     return error.PreprocessorUndeclaredTemplateName;
+    // }
 }
 
-fn validateHtml(self: *Preprocessor, inner_html: html.HTML, variables: []const Variable) !void {
+fn validateHtml(self: *Preprocessor, namespace: Namespace, inner_html: html.HTML, variables: []const Variable) !void {
     switch (inner_html) {
         .immediate_el => |immediate_el| {
-            _ = try self.validateAttributes(immediate_el.attributes, variables, false);
+            _ = try self.validateAttributes(namespace, immediate_el.attributes, variables, false);
         },
         .delayed_el => |delayed_el| {
-            const updated_variables = try self.validateAttributes(delayed_el.attributes, variables, delayed_el.children.len > 0);
+            const updated_variables = try self.validateAttributes(namespace, delayed_el.attributes, variables, delayed_el.children.len > 0);
             for (delayed_el.children) |child| {
-                try self.validateHtml(child, updated_variables);
+                try self.validateHtml(namespace, child, updated_variables);
             }
         },
         .embedded_value => |embedded_value| {
-            _ = try self.validateValue(embedded_value.value, variables);
+            _ = try self.validateValue(namespace, embedded_value.value, variables);
         },
         .quoted_text => {},
         .immediate_ref => |immediate_ref| {
             const template_call_args_location = Location.range(immediate_ref._1.location, immediate_ref._2.location);
-            try self.validateRef(immediate_ref.ref, immediate_ref.args, variables, false, template_call_args_location);
+            try self.validateRef(namespace, immediate_ref.ref, immediate_ref.args, variables, false, template_call_args_location);
         },
         .delayed_ref => |delayed_ref| {
             const template_call_args_location = Location.range(delayed_ref._1.location, delayed_ref._2.location);
-            try self.validateRef(delayed_ref.B_match_open, delayed_ref.args, variables, true, template_call_args_location);
+            try self.validateRef(namespace, delayed_ref.B_match_open, delayed_ref.args, variables, true, template_call_args_location);
             for (delayed_ref.children) |child| {
-                try self.validateHtml(child, variables);
+                try self.validateHtml(namespace, child, variables);
             }
         },
     }
 }
 
 fn validateTemplates(self: *Preprocessor) !void {
-    _ = self;
-    // for (self.templates.items, 0..) |inner_template, inner_template_index| {
-    //     for (self.templates.items, 0..) |inner2_template, inner2_template_index| {
-    //         if (inner_template_index != inner2_template_index and std.mem.eql(u8, inner_template.name.term_value.?, inner2_template.name.term_value.?)) {
-    //             if (self.reporter) |reporter| {
-    //                 try reporter.preprocessorDuplicateTemplateName(inner_template.name, inner2_template.name);
-    //             }
-    //             return error.PreprocessorDuplicateTemplateName;
-    //         }
-    //     }
+    for (self.templates.items, 0..) |namespaced_inner_template, inner_template_index| {
+        const inner_template = namespaced_inner_template.value;
+        for (self.templates.items, 0..) |namespaced_inner2_template, inner2_template_index| {
+            const inner2_template = namespaced_inner2_template.value;
+            if (inner_template_index != inner2_template_index and std.mem.eql(u8, inner_template.name.term_value.?, inner2_template.name.term_value.?)) {
+                if (self.reporter) |reporter| {
+                    try reporter.preprocessorDuplicateTemplateName(namespaced_inner_template.namespace, inner_template.name, inner2_template.name);
+                }
+                return error.PreprocessorDuplicateTemplateName;
+            }
+        }
 
-    //     var variables = std.ArrayList(Variable).init(self.allocator);
+        var variables = std.ArrayList(Variable).init(self.allocator);
 
-    //     try variables.append(.{
-    //         .name = .{
-    //             .variant = V.IDENTIFIER,
-    //             .term_value = "session",
-    //         },
-    //         .ty = .{
-    //             .builtin = .session,
-    //         },
-    //     });
+        try variables.append(.{
+            .name = .{
+                .variant = V.IDENTIFIER,
+                .term_value = "session",
+            },
+            .ty = .{
+                .builtin = .session,
+            },
+        });
 
-    //     switch (inner_template.args) {
-    //         .some => |args| {
-    //             for (args.sep_items, 0..) |arg, arg_index| {
-    //                 for (args.sep_items, 0..) |inner_arg, inner_arg_index| {
-    //                     if (arg_index != inner_arg_index and std.mem.eql(u8, arg.name.term_value.?, inner_arg.name.term_value.?)) {
-    //                         if (self.reporter) |reporter| {
-    //                             try reporter.preprocessorDuplicateTemplateArg(arg.name, inner_arg.name);
-    //                         }
-    //                         return error.PreprocessorDuplicateTemplateArg;
-    //                     }
-    //                 }
+        switch (inner_template.args) {
+            .some => |args| {
+                for (args.sep_items, 0..) |arg, arg_index| {
+                    for (args.sep_items, 0..) |inner_arg, inner_arg_index| {
+                        if (arg_index != inner_arg_index and std.mem.eql(u8, arg.name.term_value.?, inner_arg.name.term_value.?)) {
+                            if (self.reporter) |reporter| {
+                                try reporter.preprocessorDuplicateTemplateArg(namespaced_inner_template.namespace, arg.name, inner_arg.name);
+                            }
+                            return error.PreprocessorDuplicateTemplateArg;
+                        }
+                    }
 
-    //                 const ty = try self.validateType(arg.ty);
-    //                 try variables.append(.{ .name = arg.name, .ty = ty });
-    //             }
-    //         },
-    //         .none => {},
-    //     }
+                    const ty = try self.validateType(namespaced_inner_template.namespace, arg.ty);
+                    try variables.append(.{ .name = arg.name, .ty = ty });
+                }
+            },
+            .none => {},
+        }
 
-    //     try self.validateHtml(inner_template.html, variables.items);
-    // }
+        try self.validateHtml(namespaced_inner_template.namespace, inner_template.html, variables.items);
+    }
 }
 
 fn isValidClauseType(value: []const u8) bool {
@@ -1844,7 +1862,7 @@ pub fn init(allocator: std.mem.Allocator, items: std.ArrayList(Importer.Imported
     try preprocessor.validateFunctions();
     try preprocessor.validateRules();
     try preprocessor.validateTests();
-    try preprocessor.validateTemplates();
+    // try preprocessor.validateTemplates();
 
     preprocessor.single_save_id_instances = try preprocessor.initSingleSaveIdInstances();
     preprocessor.for_loop_associated_actions = try preprocessor.initForLoopAssociatedActions();
