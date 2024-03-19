@@ -22,7 +22,7 @@ pub fn main() !void {
     const main_import_path = args[1];
     var importer = Importer.init(alloc);
 
-    try importer.import(main_import_path);
+    _ = try importer.import(main_import_path);
 
     const reporter = try Reporter.init(alloc);
     const preprocessor = Preprocessor.init(alloc, importer.imported_items, reporter) catch {

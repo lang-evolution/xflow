@@ -59,7 +59,7 @@ pub fn Namespaced(comptime T: type) type {
 pub const NamespacedImport = struct {
     value: import.Import,
     namespace: Namespace,
-    import_abs_path: []const u8,
+    import_namespace: Namespace,
 };
 
 pub const DeclarationVariant = union(enum) {
@@ -615,28 +615,19 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
             var is_function = false;
             var inner_namespace = namespace;
 
-            // for (self.declarations.items) |declaration| {
-            outer: for (self.imports.items) |inner_import| {
-                if (std.mem.eql(u8, items[0].term_value.?, inner_import.value.name.term_value.?)) {
-                    for (self.declarations.items) |declaration| {
-                        if (std.mem.eql(u8, declaration.namespace.abs_path, inner_import.import_abs_path)) {
-                            inner_namespace = declaration.namespace;
-                            break :outer;
-                        }
-                    }
-                    
-                    // inner_namespace = Namespace.init
-                }
-            }
-            // switch (declaration.variant) {
-            // .import => |inner_import| {
-            //         },
-            //         else => {},
-            //     }
-            // }
-
             if (optToOpt(prop_or_call.call_w_braces)) |call_w_braces| {
                 is_function = true;
+
+                if (items.len == 2) {
+                    for (self.imports.items) |inner_import| {
+                        if (std.mem.eql(u8, items[0].term_value.?, inner_import.value.name.term_value.?)) {
+                            std.debug.print("{s} - {s}\n", .{items[0].term_value.?, inner_import.value.name.term_value.?});
+                            inner_namespace = inner_import.import_namespace;
+                            break;
+                        }
+                    }
+                }
+
                 if (optToOpt(call_w_braces.call)) |args| {
                     _ = args;
                 }
@@ -1749,8 +1740,7 @@ pub fn init(allocator: std.mem.Allocator, items: std.ArrayList(Importer.Imported
                 try functions.append(.{ .value = inner_function, .namespace = item.namespace });
             },
             .import => |inner_import| {
-                std.debug.print("item: {s} -- {s}\n", .{ inner_import.name.term_value.?, item.import_abs_path orelse "" });
-                try imports.append(.{ .value = inner_import, .namespace = item.namespace, .import_abs_path = item.import_abs_path.? });
+                try imports.append(.{ .value = inner_import, .namespace = item.namespace, .import_namespace = item.import_namespace.? });
             },
             .migrations => |migrations| {
                 // TODO validate migrations

@@ -8,7 +8,7 @@ const Namespace = Preprocessor.Namespace;
 
 allocator: std.mem.Allocator,
 imported_items: std.ArrayList(ImportedItem),
-existing_imports: std.StringHashMap(void),
+existing_imports: std.StringHashMap(Namespace),
 
 const Importer = @This();
 
@@ -19,7 +19,7 @@ const ImporterErrors = error{
 pub const ImportedItem = struct {
     item: Syntax.Item,
     namespace: Namespace,
-    import_abs_path: ?[]const u8 = null,
+    import_namespace: ?Namespace = null,
 };
 
 fn errorExit(path: []const u8) noreturn {
@@ -27,7 +27,7 @@ fn errorExit(path: []const u8) noreturn {
     std.os.exit(1);
 }
 
-fn importSource(self: *Importer, src: []const u8, rel_path: []const u8, abs_path: []const u8) !void {
+fn importSource(self: *Importer, src: []const u8, rel_path: []const u8, abs_path: []const u8) !Namespace {
     const reporter = try Reporter.init(self.allocator);
     const namespace = .{ .src = src, .rel_path = rel_path, .abs_path = abs_path, .hash = std.hash.XxHash3.hash(0, abs_path) };
 
@@ -43,14 +43,15 @@ fn importSource(self: *Importer, src: []const u8, rel_path: []const u8, abs_path
         switch (item) {
             .import => |inner_import| {
                 const inner_path = inner_import.path.term_value.?;
+                const prev_dir = std.fs.path.dirname(abs_path) orelse "/";
+                const import_abs_path = try std.fs.path.resolve(self.allocator, &.{ prev_dir, inner_path });
                 if (std.mem.eql(u8, inner_path, "std")) {
                     const std_source = @embedFile("./std.xfl");
-                    try self.importSource(std_source, "std", "/std/should/never/import/a");
+                    const import_namespace = try self.importSource(std_source, "std", "/std/should/never/import/a");
+                    try self.imported_items.append(.{ .item = item, .namespace = namespace, .import_namespace = import_namespace });
                 } else {
-                    const prev_dir = std.fs.path.dirname(abs_path) orelse "/";
-                    const import_abs_path = try std.fs.path.resolve(self.allocator, &.{ prev_dir, inner_path });
-                    try self.import(import_abs_path);
-                    try self.imported_items.append(.{ .item = item, .namespace = namespace, .import_abs_path = import_abs_path });
+                    const import_namespace = try self.import(import_abs_path);
+                    try self.imported_items.append(.{ .item = item, .namespace = namespace, .import_namespace = import_namespace });
                 }
             },
             else => {
@@ -58,18 +59,18 @@ fn importSource(self: *Importer, src: []const u8, rel_path: []const u8, abs_path
             },
         }
     }
+
+    return namespace;
 }
 
-pub fn import(self: *Importer, path: []const u8) ImporterErrors!void {
+pub fn import(self: *Importer, path: []const u8) ImporterErrors!Namespace {
     const abs_path = std.fs.cwd().realpathAlloc(self.allocator, path) catch {
         errorExit(path);
     };
 
-    if (self.existing_imports.contains(abs_path)) {
-        return;
+    if (self.existing_imports.get(abs_path)) |import_namespace| {
+        return import_namespace;
     }
-
-    try self.existing_imports.put(abs_path, {});
 
     var file = std.fs.cwd().openFile(abs_path, .{}) catch {
         errorExit(abs_path);
@@ -87,13 +88,16 @@ pub fn import(self: *Importer, path: []const u8) ImporterErrors!void {
         errorExit(abs_path);
     };
 
-    try self.importSource(src, relative_path, abs_path);
+
+    const import_namespace = try self.importSource(src, relative_path, abs_path);
+    try self.existing_imports.put(abs_path, import_namespace);
+    return import_namespace;
 }
 
 pub fn init(allocator: std.mem.Allocator) Importer {
     return .{
         .allocator = allocator,
         .imported_items = std.ArrayList(ImportedItem).init(allocator),
-        .existing_imports = std.StringHashMap(void).init(allocator),
+        .existing_imports = std.StringHashMap(Namespace).init(allocator),
     };
 }
