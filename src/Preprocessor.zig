@@ -610,31 +610,70 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
         .prop_or_call => |prop_or_call| {
             const items = prop_or_call.property.sep_items;
 
-            // disable gen_id() function for now
-
-            var is_function = false;
-            var inner_namespace = namespace;
+            if (items.len > 2) {
+                if (self.reporter) |reporter| {
+                    try reporter.preprocessorMaxOneProperty(namespace, Location.range(items[0].location, items[items.len - 1].location));
+                }
+                return error.PreprocessorMaxOneProperty;
+            }
 
             if (optToOpt(prop_or_call.call_w_braces)) |call_w_braces| {
-                is_function = true;
+                var inner_namespace = namespace;
+                var function_within_namespace = items[0];
 
                 if (items.len == 2) {
+                    function_within_namespace = items[1];
+
+                    var found_import = false;
                     for (self.imports.items) |inner_import| {
                         if (std.mem.eql(u8, items[0].term_value.?, inner_import.value.name.term_value.?)) {
-                            std.debug.print("{s} - {s}\n", .{items[0].term_value.?, inner_import.value.name.term_value.?});
+                            std.debug.print("{s} - {s}\n", .{ items[0].term_value.?, inner_import.value.name.term_value.? });
                             inner_namespace = inner_import.import_namespace;
+                            found_import = true;
                             break;
                         }
+                    }
+                    if (!found_import) {
+                        if (self.reporter) |reporter| {
+                            try reporter.preprocessorImportMissing(namespace, items[0].term_value.?, items[0].location);
+                        }
+                        return error.PreprocessorImportMissing;
                     }
                 }
 
                 if (optToOpt(call_w_braces.call)) |args| {
                     _ = args;
                 }
-            }
 
-            if (is_function) {
-                return .{ .builtin = .void };
+                for (self.declarations.items) |declaration| {
+                    if (declaration.namespace.hash == inner_namespace.hash) {
+                        switch (declaration.variant) {
+                            .function => |inner_function| {
+                                if (std.mem.eql(u8, inner_function.name.term_value.?, function_within_namespace.term_value.?)) {
+
+                                    // TODO check arg types
+
+                                    return try self.validateTypeIdentifier(namespace, inner_function.return_type);
+                                }
+                            },
+                            else => {},
+                        }
+                    }
+                }
+
+                // Function not Found
+
+                if (items.len == 2) {
+                    if (self.reporter) |reporter| {
+                        try reporter.preprocessorImportDoesNotContainFunction(namespace, items[0], items[1]);
+                    }
+                    return error.PreprocessorImportDoesNotContainFunction;
+                } else {
+                    if (self.reporter) |reporter| {
+                        try reporter.preprocessorCurrentNamespaceDoesNotContainFunction(namespace, items[0]);
+                    }
+                    return error.PreprocessorCurrentNamespaceDoesNotContainFunction;
+                }
             } else {
                 if (items.len == 1 or items.len == 2) {
                     const item = items[0];
@@ -657,15 +696,12 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
                         }
                         return error.PreprocessorUndeclaredSingleVar;
                     }
-                } else {
-                    if (self.reporter) |reporter| {
-                        try reporter.preprocessorMaxOneProperty(namespace, Location.range(items[0].location, items[items.len - 1].location));
-                    }
-                    return error.PreprocessorMaxOneProperty;
                 }
             }
         },
     }
+
+    unreachable;
 }
 
 fn terminalToValue(allocator: std.mem.Allocator, terminal: Terminal(V.IDENTIFIER)) !expr.Value {
@@ -727,14 +763,14 @@ pub fn calcValueLocation(value: expr.Value) Location {
         },
         .prop_or_call => |prop_or_call| {
             const start = prop_or_call.property.sep_items[0].location;
-            const end = prop_or_call.property.sep_items[prop_or_call.property.sep_items.len - 1].location;
+            var end = prop_or_call.property.sep_items[prop_or_call.property.sep_items.len - 1].location;
 
-            // switch (non_quote_value.call_w_braces) {
-            //     .some => |call_w_braces| {
-            //         end = call_w_braces._1.location;
-            //     },
-            //     .none => {},
-            // }
+            switch (prop_or_call.call_w_braces) {
+                .some => |call_w_braces| {
+                    end = call_w_braces._1.location;
+                },
+                .none => {},
+            }
 
             return Location.range(start, end);
         },

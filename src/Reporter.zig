@@ -231,7 +231,7 @@ pub fn preprocessorIfStatementValueNotBool(self: *Reporter, file: Namespace, wro
 }
 
 pub fn preprocessorAssignNotMatchingType(self: *Reporter, file: Namespace, correct_type: []const u8, wrong_type: []const u8, location: Location) !void {
-    try self.reportAtLocation(file, try allocPrint(self.allocator, "assigned value should have type '{s}' instead of '{s}'", .{correct_type, wrong_type}), location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "assigned value should have type '{s}' instead of '{s}'", .{ correct_type, wrong_type }), location);
 }
 
 pub fn preprocessorIdentifierIsNotMutable(self: *Reporter, file: Namespace, identifier_name: []const u8, location: Location) !void {
@@ -270,6 +270,17 @@ pub fn preprocessorImportInsideNamespace(self: *Reporter, file: Namespace, locat
     try self.reportAtLocation(file, try allocPrint(self.allocator, "imports are not allowed in sub-namespaces", .{}), location);
 }
 
+pub fn preprocessorImportMissing(self: *Reporter, file: Namespace, namespace: []const u8, location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "namespace '{s}' has not been imported", .{namespace}), location);
+}
+
+pub fn preprocessorImportDoesNotContainFunction(self: *Reporter, file: Namespace, import: Terminal(V.IDENTIFIER), function: Terminal(V.IDENTIFIER)) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "namespace '{s}' does not define function '{s}'", .{ import.term_value.?, function.term_value.? }), Location.range(import.location, function.location));
+}
+
+pub fn preprocessorCurrentNamespaceDoesNotContainFunction(self: *Reporter, file: Namespace, function: Terminal(V.IDENTIFIER)) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "current namespace does not define function '{s}'", .{ function.term_value.? }), function.location);
+}
 
 pub fn parseFailures(self: *Reporter, file: Namespace, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
