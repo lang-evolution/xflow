@@ -624,37 +624,33 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
 
             // disable gen_id() function for now
 
-            const is_function = false;
-            const invalid_function = false;
+            var is_function = false;
+            var inner_namespace = namespace;
+            inner_namespace = inner_namespace;
 
-            // var is_function = false;
-            // var invalid_function = false;
-            // switch (non_quote_value.call_w_braces) {
-            //     .some => |call_w_braces| {
-            //         is_function = true;
-            //         switch (call_w_braces.call) {
-            //             .some => {
-            //                 invalid_function = true;
-            //             },
-            //             .none => {},
-            //         }
-            //     },
-            //     .none => {},
-            // }
+            for (self.declarations.items) |declaration| {
+                switch (declaration.variant) {
+                    .import => |inner_import| {
+                        if (std.mem.eql(u8, items[0].term_value.?, inner_import.name.term_value.?)) {
+                            // inner_namespace = .{
 
-            // if (is_function) {
-            //     if (items.len != 1 or !std.mem.eql(u8, items[0].term_value.?, "gen_id")) {
-            //         invalid_function = true;
-            //     }
-            // }
-
-            if (invalid_function) {
-                if (self.reporter) |reporter| {
-                    try reporter.preprocessorUnsupportedFunction(Location.range(items[0].location, items[items.len - 1].location));
+                            // };
+                        }
+                    },
+                    else => {},
                 }
-                return error.PreprocessorUnsupportedFunction;
-            } else if (is_function) {
-                return .{ .builtin = .id };
+            }
+
+            if (optToOpt(prop_or_call.call_w_braces)) |call_w_braces| {
+                is_function = true;
+                if (optToOpt(call_w_braces.call)) |args| {
+                    _ = args;
+                }
+            }
+
+
+            if (is_function) {
+                return .{ .builtin = .void };
             } else {
                 if (items.len == 1 or items.len == 2) {
                     const item = items[0];
@@ -1575,7 +1571,9 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
 
                 if (!std.meta.eql(value_ty, ty)) {
                     if (self.reporter) |reporter| {
-                        try reporter.preprocessorAssignNotMatchingType(namespace.file, try typeToString(self.allocator, ty), calcValueLocation(var_init_statement.value));
+                        const correct_type = try typeToString(self.allocator, ty);
+                        const wrong_type = try typeToString(self.allocator, value_ty);
+                        try reporter.preprocessorAssignNotMatchingType(namespace.file, correct_type, wrong_type, calcValueLocation(var_init_statement.value));
                     }
                     return error.PreprocessorAssignNotMatchingType;
                 }

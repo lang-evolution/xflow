@@ -56,6 +56,7 @@ fn alwaysTrue() Bool {
 }
 
 fn_test "basic" {
+    var g: String = a();
     var a: String = "";
     var a: Bool = 1 >= 2;
     std.expectEqual(alwaysTrue(), true);

@@ -230,8 +230,8 @@ pub fn preprocessorIfStatementValueNotBool(self: *Reporter, file: *NamespaceFile
     try self.reportAtLocation(file, try allocPrint(self.allocator, "if statements can only accept 'Bool' types but a '{s}' type was found", .{wrong_type}), location);
 }
 
-pub fn preprocessorAssignNotMatchingType(self: *Reporter, file: *NamespaceFile, correct_type: []const u8, location: Location) !void {
-    try self.reportAtLocation(file, try allocPrint(self.allocator, "assigned value should have type '{s}'", .{correct_type}), location);
+pub fn preprocessorAssignNotMatchingType(self: *Reporter, file: *NamespaceFile, correct_type: []const u8, wrong_type: []const u8, location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "assigned value should have type '{s}' instead of '{s}'", .{correct_type, wrong_type}), location);
 }
 
 pub fn preprocessorIdentifierIsNotMutable(self: *Reporter, file: *NamespaceFile, identifier_name: []const u8, location: Location) !void {
