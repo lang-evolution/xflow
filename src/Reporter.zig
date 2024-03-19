@@ -214,9 +214,9 @@ pub fn preprocessorBindWithChildren(self: *Reporter, file: *NamespaceFile, bind_
     try self.reportAtLocation(file, try allocPrint(self.allocator, "'.bind' attribute conflicts with element's children", .{}), bind_location);
 }
 
-pub fn preprocessorDuplicateBodyClause(self: *Reporter, file: *NamespaceFile, name0: Terminal(V.IDENTIFIER), name1: Terminal(V.IDENTIFIER)) !void {
-    try self.reportAtLocation(file, try allocPrint(self.allocator, "duplicate body clause in the same clause", .{}), name0.location);
-    try self.reportAtLocation(file, try allocPrint(self.allocator, "duplicate here", .{}), name1.location);
+pub fn preprocessorDuplicateBodyClause(self: *Reporter, file: *NamespaceFile, location0: Location, location1: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "duplicate body clause in the same rule", .{}), location0);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "duplicate here", .{}), location1);
 }
 
 pub fn preprocessorWrongReturnType(self: *Reporter, file: *NamespaceFile, wrong_type: []const u8, correct_type: []const u8, return_location: Location, return_ty_location: Location) !void {

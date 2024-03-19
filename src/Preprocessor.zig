@@ -1312,6 +1312,35 @@ pub fn validateHeadAttribute(self: *Preprocessor, namespace: Namespace, inner_ru
     }
 }
 
+pub fn compareNamespacedIdentifiers(id0: expr.NamespacedIdentifier, id1: expr.NamespacedIdentifier) bool {
+    if (id0.sep_items.len != id1.sep_items.len) {
+        return false;
+    } else {
+        for (id0.sep_items, id1.sep_items) |item0, item1| {
+            if (!std.mem.eql(u8, item0.term_value.?, item1.term_value.?)) {
+                return false;
+            }
+        }
+        return true;
+    }
+}
+
+pub fn namespacedIdToString(allocator: std.mem.Allocator, id: expr.NamespacedIdentifier) []const u8 {
+    var result: []const u8 = "";
+    for (id.sep_items) |item| {
+        result = std.mem.concat(allocator, u8, &.{ result, item.term_value.? });
+    }
+    return result;
+}
+
+pub fn namespacedIdLocation(id: expr.NamespacedIdentifier) Location {
+    if (id.sep_items.len == 0) {
+        return Location.zero;
+    } else {
+        return Location.range(id.sep_items[0].location, id.sep_items[id.sep_items.len - 1].location);
+    }
+}
+
 fn validateRules(self: *Preprocessor) !void {
     for (self.rules.items) |inner_rule| {
         for (inner_rule.value.head.attributes.sep_items) |head_attribute| {
@@ -1321,40 +1350,43 @@ fn validateRules(self: *Preprocessor) !void {
 
     // // ensure at least one body field is primary
 
-    // for (self.rules.items) |inner_rule| {
-    //     var has_primary = false;
-    //     for (self.check_body_fields.items) |field| {
-    //         if (std.mem.eql(u8, field.rule.term_value.?, inner_rule.head.name.term_value.?)) {
-    //             if (field.primary_key) |_| {
-    //                 has_primary = true;
-    //                 break;
-    //             }
-    //         }
-    //     }
+    for (self.rules.items) |namespaced_rule| {
+        const inner_rule = namespaced_rule.value;
+        var has_primary = false;
+        for (self.check_body_fields.items) |field| {
+            if (std.mem.eql(u8, field.rule.term_value.?, inner_rule.head.name.term_value.?)) {
+                if (field.primary_key) |_| {
+                    has_primary = true;
+                    break;
+                }
+            }
+        }
 
-    //     if (!has_primary) {
-    //         if (self.reporter) |reporter| {
-    //             try reporter.preprocessorMissingPrimaryKey(inner_rule.head.name);
-    //         }
+        if (!has_primary) {
+            if (self.reporter) |reporter| {
+                try reporter.preprocessorMissingPrimaryKey(namespaced_rule.namespace.file, inner_rule.head.name);
+            }
 
-    //         return error.PreprocessorMissingPrimaryKey;
-    //     }
-    // }
+            return error.PreprocessorMissingPrimaryKey;
+        }
+    }
 
-    // // TODO
-    // // for (self.rules.items) |inner_rule| {
-    // //     for (inner_rule.body.sep_items, 0..) |body_clause, index| {
-    // //         for (inner_rule.body.sep_items, 0..) |inner_body_clause, inner_index| {
-    // //             if (index != inner_index and std.mem.eql(u8, body_clause.name.term_value.?, inner_body_clause.name.term_value.?)) {
-    // //                 if (self.reporter) |reporter| {
-    // //                     try reporter.preprocessorDuplicateBodyClause(body_clause.name, inner_body_clause.name);
-    // //                 }
+    for (self.rules.items) |namespaced_rule| {
+        const inner_rule = namespaced_rule.value;
+        for (inner_rule.body.sep_items, 0..) |body_clause, index| {
+            for (inner_rule.body.sep_items, 0..) |inner_body_clause, inner_index| {
+                if (index != inner_index and compareNamespacedIdentifiers(body_clause.namespaced_id, inner_body_clause.namespaced_id)) {
+                    if (self.reporter) |reporter| {
+                        const location0 = namespacedIdLocation(body_clause.namespaced_id);
+                        const location1 = namespacedIdLocation(inner_body_clause.namespaced_id);
+                        try reporter.preprocessorDuplicateBodyClause(namespaced_rule.namespace.file, location0, location1);
+                    }
 
-    // //                 return error.PreprocessorDuplicateBodyClause;
-    // //             }
-    // //         }
-    // //     }
-    // // }
+                    return error.PreprocessorDuplicateBodyClause;
+                }
+            }
+        }
+    }
 
     // for (self.check_body_fields.items, 0..) |field, index| {
     //     for (self.check_body_fields.items, 0..) |inner_field, inner_index| {
