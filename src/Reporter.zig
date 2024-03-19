@@ -120,10 +120,6 @@ pub fn preprocessorDuplicateTemplateArg(self: *Reporter, file: Namespace, arg: T
     try self.reportAtLocation(file, try allocPrint(self.allocator, "but then again here", .{}), other_arg.location);
 }
 
-pub fn preprocessorUnsupportedFunction(self: *Reporter, file: Namespace, location: Location) !void {
-    try self.reportAtLocation(file, try allocPrint(self.allocator, "only the function 'gen_id()' is supported for now", .{}), location);
-}
-
 pub fn preprocessorUndeclaredSingleVar(self: *Reporter, file: Namespace, location: Location) !void {
     try self.reportAtLocation(file, try allocPrint(self.allocator, "undefined variable", .{}), location);
 }
@@ -266,10 +262,6 @@ pub fn preprocessorConflictingDeclarations(self: *Reporter, file: Namespace, dec
     try self.reportAtLocation(file, try allocPrint(self.allocator, "this other '{s}' declaration", .{declaration1.name}), declaration1.location);
 }
 
-pub fn preprocessorImportInsideNamespace(self: *Reporter, file: Namespace, location: Location) !void {
-    try self.reportAtLocation(file, try allocPrint(self.allocator, "imports are not allowed in sub-namespaces", .{}), location);
-}
-
 pub fn preprocessorImportMissing(self: *Reporter, file: Namespace, namespace: []const u8, location: Location) !void {
     try self.reportAtLocation(file, try allocPrint(self.allocator, "namespace '{s}' has not been imported", .{namespace}), location);
 }
@@ -280,6 +272,11 @@ pub fn preprocessorImportDoesNotContainFunction(self: *Reporter, file: Namespace
 
 pub fn preprocessorCurrentNamespaceDoesNotContainFunction(self: *Reporter, file: Namespace, function: Terminal(V.IDENTIFIER)) !void {
     try self.reportAtLocation(file, try allocPrint(self.allocator, "current namespace does not define function '{s}'", .{ function.term_value.? }), function.location);
+}
+
+pub fn preprocessorWrongArity(self: *Reporter, use_file: Namespace, def_file: Namespace, function_use: Terminal(V.IDENTIFIER), function_def: Terminal(V.IDENTIFIER), expected_arg_count: usize, actual_arg_count: usize) !void {
+    try self.reportAtLocation(use_file, try allocPrint(self.allocator, "function '{s}' needs {} argument(s) but was given {}", .{ function_use.term_value.?, expected_arg_count, actual_arg_count }), function_use.location);
+    try self.reportAtLocation(def_file, try allocPrint(self.allocator, "function '{s}' was defined here", .{ function_def.term_value.? }), function_def.location);
 }
 
 pub fn parseFailures(self: *Reporter, file: Namespace, failure_options: Parser.FailureOptions) !void {

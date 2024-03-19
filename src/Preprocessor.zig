@@ -627,7 +627,6 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
                     var found_import = false;
                     for (self.imports.items) |inner_import| {
                         if (std.mem.eql(u8, items[0].term_value.?, inner_import.value.name.term_value.?)) {
-                            std.debug.print("{s} - {s}\n", .{ items[0].term_value.?, inner_import.value.name.term_value.? });
                             inner_namespace = inner_import.import_namespace;
                             found_import = true;
                             break;
@@ -641,8 +640,10 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
                     }
                 }
 
+                var function_called_with: []const expr.Value = &.{}; 
+
                 if (optToOpt(call_w_braces.call)) |args| {
-                    _ = args;
+                    function_called_with = args.sep_items;
                 }
 
                 for (self.declarations.items) |declaration| {
@@ -651,7 +652,19 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
                             .function => |inner_function| {
                                 if (std.mem.eql(u8, inner_function.name.term_value.?, function_within_namespace.term_value.?)) {
 
-                                    // TODO check arg types
+                                    var function_args: []const function.FunctionArg = &.{};
+                                    
+                                    if (optToOpt(inner_function.args)) |args| {
+                                        function_args = args.sep_items;
+                                    }
+
+                                    if (function_called_with.len != function_args.len) {
+                                        if (self.reporter) |reporter| {
+                                            try reporter.preprocessorWrongArity(namespace, inner_namespace, items[1], inner_function.name, function_called_with.len, function_args.len);
+                                        }
+                                        return error.PreprocessorWrongArity;
+                                    } else {
+                                    }
 
                                     return try self.validateTypeIdentifier(namespace, inner_function.return_type);
                                 }
