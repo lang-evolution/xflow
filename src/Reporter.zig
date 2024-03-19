@@ -10,6 +10,7 @@ const allocPrint = std.fmt.allocPrint;
 const Chameleon = @import("chameleon").Chameleon;
 const Preprocessor = @import("./Preprocessor.zig");
 const NamespaceFile = Preprocessor.NamespaceFile;
+const Declaration = Preprocessor.Declaration;
 
 const Reporter = @This();
 
@@ -258,6 +259,11 @@ pub fn preprocessorMissingPrimaryKey(self: *Reporter, file: *NamespaceFile, rule
 pub fn preprocessorDuplicateRuleName(self: *Reporter, file: *NamespaceFile, location0: Location, location1: Location) !void {
     try self.reportAtLocation(file, try allocPrint(self.allocator, "rule was define twice: once here ", .{}), location0);
     try self.reportAtLocation(file, try allocPrint(self.allocator, "and again here", .{}), location1);
+}
+
+pub fn preprocessorConflictingDeclarations(self: *Reporter, file: *NamespaceFile, declaration0: Declaration, declaration1: Declaration) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "declaration '{s}' conflicts with", .{declaration0.name}), declaration0.location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "this other '{s}' declaration", .{declaration1.name}), declaration1.location);
 }
 
 pub fn parseFailures(self: *Reporter, file: *NamespaceFile, failure_options: Parser.FailureOptions) !void {

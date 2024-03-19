@@ -7,11 +7,8 @@ namespace Comment {
     Count(id, post_id, $count()) :- Inner.Id(@session: Session, @post_id: Id, @id: Id).
 
     namespace Inner {
-        Form(session, post_id, id, body, deleted) :-
-            Id(@session: Session, @post_id: Id, @id: Id),
-            Body(@session: Session, @post_id: Id, body: String), 
-            Deleted(@session: Session, @post_id: Id, deleted: Bool).
-            
+        import "./Post.xfl" as Post
+    
         Form(session, post_id, id, body, deleted) :-
             Id(@session: Session, @post_id: Id, @id: Id),
             Body(@session: Session, @post_id: Id, body: String), 
@@ -54,10 +51,14 @@ migrate {
     PostDelete(session, id, deleted, now()) = PostDeleted#b3a32(sesssion, id, alwaysTrue()).
 }
 
+fn alwaysTrue() Bool {
+    return true;
+}
+
 fn_test "basic" {
     var a: String = "";
     var a: Bool = 1 >= 2;
-    expectEqual(alwaysTrue(), true);
+    std.expectEqual(alwaysTrue(), true);
 }
 
 query_test "query" {
@@ -70,10 +71,6 @@ query_test "query" {
     expected_outputs {
         PostForm(100, 0, false, 33),
     }
-}
-
-fn alwaysTrue() Bool {
-    return true;
 }
 
 fn count(prev: Int) Int {

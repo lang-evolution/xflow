@@ -11,6 +11,8 @@ const Token = @import("./Token.zig");
 const Location = @import("./Location.zig");
 const template = @import("./Syntax/template.zig");
 const function = @import("./Syntax/function.zig");
+const import = @import("./Syntax/import.zig");
+const Test = @import("./Syntax/test.zig").Test;
 const V = Token.Variant;
 const Terminal = Parser.Terminal;
 const Optional = Parser.Optional;
@@ -31,11 +33,14 @@ inside_save: ?*const expr.SaveExprPtr,
 for_loop_associated_actions: std.ArrayList(AssociatedForLoop),
 for_loop_scans: std.ArrayList(ForLoopScan),
 action_scans: std.ArrayList(ActionScan),
+declarations: std.ArrayList(Declaration),
 
 reporter: ?*Reporter,
 rules: std.ArrayList(Namespaced(rule.Rule)),
 templates: std.ArrayList(Namespaced(template.Template)),
 functions: std.ArrayList(Namespaced(function.Function)),
+imports: std.ArrayList(Namespaced(import.Import)),
+tests: std.ArrayList(Namespaced(Test)),
 
 pub const NamespaceFile = struct {
     abs_path: []const u8,
@@ -60,6 +65,27 @@ pub const Namespace = struct {
             .hash = hasher.final(),
         };
     }
+};
+
+pub fn Namespaced(comptime T: type) type {
+    return struct {
+        value: T,
+        namespace: Namespace,
+    };
+}
+
+pub const DeclarationVariant = union(enum) {
+    import: import.Import,
+    function: function.Function,
+    rule: rule.Rule,
+};
+
+pub const Declaration = struct {
+    namespace: Namespace,
+    qualified_hash: u64,
+    name: []const u8,
+    location: Location,
+    variant: DeclarationVariant,
 };
 
 pub const LoopVarReference = struct {
@@ -507,15 +533,16 @@ fn validateDotProperty(self: *Preprocessor, namespace: Namespace, base: Terminal
 pub const OpNameAndLocation = struct {
     name: []const u8,
     location: Location,
+    boolean: bool = false,
 };
 
 pub fn mathOpNameAndLocation(outer_op: expr.Operation) OpNameAndLocation {
     switch (outer_op) {
-        .double_equals => |op| return .{ .name = "equals", .location = op.location },
-        .less_than => |op| return .{ .name = "less than", .location = op.location },
-        .less_than_or_eq => |op| return .{ .name = "less than or equal", .location = op.location },
-        .greater_than => |op| return .{ .name = "greater than", .location = op.location },
-        .greater_than_or_eq => |op| return .{ .name = "greater than or equal", .location = op.location },
+        .double_equals => |op| return .{ .name = "equals", .location = op.location, .boolean = true },
+        .less_than => |op| return .{ .name = "less than", .location = op.location, .boolean = true },
+        .less_than_or_eq => |op| return .{ .name = "less than or equal", .location = op.location, .boolean = true },
+        .greater_than => |op| return .{ .name = "greater than", .location = op.location, .boolean = true },
+        .greater_than_or_eq => |op| return .{ .name = "greater than or equal", .location = op.location, .boolean = true },
 
         .add => |op| return .{ .name = "add", .location = op.location },
         .divide => |op| return .{ .name = "divide", .location = op.location },
@@ -551,7 +578,11 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
 
             if (compareTypes(left_ty, right_ty)) {
                 if (compareTypes(left_ty, .{ .builtin = .int }) or compareTypes(left_ty, .{ .builtin = .float })) {
-                    return left_ty;
+                    if (math_op_name_and_location.boolean) {
+                        return .{ .builtin = .boolean };
+                    } else {
+                        return left_ty;
+                    }
                 } else {
                     switch (math_op.op) {
                         .add => {
@@ -1590,6 +1621,9 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
 }
 
 pub fn validateFunctions(self: *Preprocessor) !void {
+
+    // TODO validate that return exists
+
     for (self.functions.items) |inner_function| {
         var variables = std.ArrayList(Variable).init(self.allocator);
 
@@ -1605,6 +1639,32 @@ pub fn validateFunctions(self: *Preprocessor) !void {
         const return_ty = try self.validateTypeIdentifier(inner_function.namespace, inner_function.value.return_type);
 
         try self.validateStatements(inner_function.namespace, inner_function.value.statements, variables.items, return_ty, inner_function.value.return_type.location);
+    }
+}
+
+pub fn validateDeclarations(self: *Preprocessor) !void {
+    for (self.declarations.items, 0..) |declaration, index| {
+        for (self.declarations.items, 0..) |inner_declaration, inner_index| {
+            if (index != inner_index and declaration.qualified_hash == inner_declaration.qualified_hash) {
+                if (self.reporter) |reporter| {
+                    try reporter.preprocessorConflictingDeclarations(declaration.namespace.file, declaration, inner_declaration);
+                }
+                return error.PreprocessorConflictingDeclarations;
+            }
+        }
+    }
+}
+
+pub fn validateTests(self: *Preprocessor) !void {
+    for (self.tests.items) |inner_test| {
+        switch (inner_test.value) {
+            .fn_test => |fn_test| {
+                try self.validateStatements(inner_test.namespace, fn_test.statements, &.{}, .{ .builtin = .void }, Location.zero);
+            },
+            .query_test => |query_test| {
+                _ = query_test;
+            },
+        }
     }
 }
 
@@ -1652,14 +1712,38 @@ pub fn initForLoopAssociatedActions(self: *Preprocessor) !std.ArrayList(Associat
     return for_loop_associated_actions;
 }
 
-pub fn Namespaced(comptime T: type) type {
-    return struct {
-        value: T,
-        namespace: Namespace,
+pub fn createDeclaration(variant: DeclarationVariant, namespace: Namespace, name: Terminal(V.IDENTIFIER)) !Declaration {
+    var hasher = std.hash.XxHash3.init(namespace.hash);
+    hasher.update(name.term_value.?);
+
+    return .{
+        .qualified_hash = hasher.final(),
+        .namespace = namespace,
+        .name = name.term_value.?,
+        .location = name.location,
+        .variant = variant,
     };
 }
 
-pub fn appendToNamespace(allocator: std.mem.Allocator, rules: *std.ArrayList(Namespaced(rule.Rule)), templates: *std.ArrayList(Namespaced(template.Template)), functions: *std.ArrayList(Namespaced(function.Function)), items: std.ArrayList(Importer.ImportedItem), sub_namespaces: []const []const u8) !void {
+pub fn initDeclarations(self: *Preprocessor) !std.ArrayList(Declaration) {
+    var declarations = std.ArrayList(Declaration).init(self.allocator);
+
+    for (self.rules.items) |inner_rule| {
+        try declarations.append(try createDeclaration(.{ .rule = inner_rule.value }, inner_rule.namespace, inner_rule.value.head.name));
+    }
+
+    for (self.imports.items) |inner_import| {
+        try declarations.append(try createDeclaration(.{ .import = inner_import.value }, inner_import.namespace, inner_import.value.name));
+    }
+
+    for (self.functions.items) |inner_import| {
+        try declarations.append(try createDeclaration(.{ .function = inner_import.value }, inner_import.namespace, inner_import.value.name));
+    }
+
+    return declarations;
+}
+
+pub fn appendToNamespace(allocator: std.mem.Allocator, rules: *std.ArrayList(Namespaced(rule.Rule)), templates: *std.ArrayList(Namespaced(template.Template)), functions: *std.ArrayList(Namespaced(function.Function)), imports: *std.ArrayList(Namespaced(import.Import)), tests: *std.ArrayList(Namespaced(Test)), items: std.ArrayList(Importer.ImportedItem), sub_namespaces: []const []const u8) !void {
     for (items.items) |item| {
         const new_namespace = Namespace.init(item.namespace_file, sub_namespaces);
 
@@ -1677,21 +1761,20 @@ pub fn appendToNamespace(allocator: std.mem.Allocator, rules: *std.ArrayList(Nam
                     });
                 }
 
-                try appendToNamespace(allocator, rules, templates, functions, imported_items, new_sub_namespace.items);
+                try appendToNamespace(allocator, rules, templates, functions, imports, tests, imported_items, new_sub_namespace.items);
             },
             .function => |inner_function| {
                 try functions.append(.{ .value = inner_function, .namespace = new_namespace });
             },
-            .import => {
-                // these are handled in the Importer
+            .import => |inner_import| {
+                try imports.append(.{ .value = inner_import, .namespace = new_namespace });
             },
             .migrations => |migrations| {
                 // TODO validate migrations
                 _ = migrations;
             },
-            .test_variant => |test_variant| {
-                // TODO validate test_variant
-                _ = test_variant;
+            .test_variant => |inner_test| {
+                try tests.append(.{ .value = inner_test, .namespace = new_namespace });
             },
             .rule => |inner_rule| {
                 try rules.append(.{ .value = inner_rule, .namespace = new_namespace });
@@ -1709,15 +1792,18 @@ pub fn init(allocator: std.mem.Allocator, items: std.ArrayList(Importer.Imported
     var rules = std.ArrayList(Namespaced(rule.Rule)).init(allocator);
     var templates = std.ArrayList(Namespaced(template.Template)).init(allocator);
     var functions = std.ArrayList(Namespaced(function.Function)).init(allocator);
-    // var tests = std.ArrayList(Test).init(allocator);
+    var imports = std.ArrayList(Namespaced(import.Import)).init(allocator);
+    var tests = std.ArrayList(Namespaced(Test)).init(allocator);
 
-    try appendToNamespace(allocator, &rules, &templates, &functions, items, &.{});
+    try appendToNamespace(allocator, &rules, &templates, &functions, &imports, &tests, items, &.{});
 
     preprocessor.* = .{
         .allocator = allocator,
         .rules = rules,
         .templates = templates,
         .functions = functions,
+        .imports = imports,
+        .tests = tests,
         .reporter = reporter,
         .body_clauses = try initBodyClauses(allocator, rules),
         .check_body_fields = try initCheckBodyField(allocator, rules),
@@ -1727,9 +1813,15 @@ pub fn init(allocator: std.mem.Allocator, items: std.ArrayList(Importer.Imported
         .for_loop_scans = std.ArrayList(ForLoopScan).init(allocator),
         .action_scans = std.ArrayList(ActionScan).init(allocator),
         .inside_save = null,
+        .declarations = undefined,
     };
+
+    preprocessor.declarations = try preprocessor.initDeclarations();
+
+    try preprocessor.validateDeclarations();
     try preprocessor.validateFunctions();
     try preprocessor.validateRules();
+    try preprocessor.validateTests();
     try preprocessor.validateTemplates();
 
     preprocessor.single_save_id_instances = try preprocessor.initSingleSaveIdInstances();

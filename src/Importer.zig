@@ -51,10 +51,9 @@ fn importSource(self: *Importer, src: []const u8, rel_path: []const u8, abs_path
                     try self.import(try std.fs.path.resolve(self.allocator, &.{ prev_dir, inner_path }));
                 }
             },
-            else => {
-                try self.imported_items.append(.{ .item = item, .namespace_file = namespace_file });
-            },
+            else => {},
         }
+        try self.imported_items.append(.{ .item = item, .namespace_file = namespace_file });
     }
 }
 
