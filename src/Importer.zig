@@ -19,6 +19,7 @@ const ImporterErrors = error{
 pub const ImportedItem = struct {
     item: Syntax.Item,
     namespace_file: *NamespaceFile,
+    import_abs_path: ?[]const u8 = null,
 };
 
 fn errorExit(path: []const u8) noreturn {
@@ -48,12 +49,15 @@ fn importSource(self: *Importer, src: []const u8, rel_path: []const u8, abs_path
                     try self.importSource(std_source, "std", "/std/should/never/import/a");
                 } else {
                     const prev_dir = std.fs.path.dirname(abs_path) orelse "/";
-                    try self.import(try std.fs.path.resolve(self.allocator, &.{ prev_dir, inner_path }));
+                    const import_abs_path = try std.fs.path.resolve(self.allocator, &.{ prev_dir, inner_path });
+                    try self.import(import_abs_path);
+                    try self.imported_items.append(.{ .item = item, .namespace_file = namespace_file, .import_abs_path = import_abs_path });
                 }
             },
-            else => {},
+            else => {
+                try self.imported_items.append(.{ .item = item, .namespace_file = namespace_file });
+            },
         }
-        try self.imported_items.append(.{ .item = item, .namespace_file = namespace_file });
     }
 }
 

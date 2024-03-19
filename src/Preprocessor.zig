@@ -39,7 +39,7 @@ reporter: ?*Reporter,
 rules: std.ArrayList(Namespaced(rule.Rule)),
 templates: std.ArrayList(Namespaced(template.Template)),
 functions: std.ArrayList(Namespaced(function.Function)),
-imports: std.ArrayList(Namespaced(import.Import)),
+imports: std.ArrayList(NamespacedImport),
 tests: std.ArrayList(Namespaced(Test)),
 
 pub const NamespaceFile = struct {
@@ -73,6 +73,12 @@ pub fn Namespaced(comptime T: type) type {
         namespace: Namespace,
     };
 }
+
+pub const NamespacedImport = struct {
+    value: import.Import,
+    namespace: Namespace,
+    import_abs_path: []const u8,
+};
 
 pub const DeclarationVariant = union(enum) {
     import: import.Import,
@@ -647,7 +653,6 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
                     _ = args;
                 }
             }
-
 
             if (is_function) {
                 return .{ .builtin = .void };
@@ -1741,7 +1746,7 @@ pub fn initDeclarations(self: *Preprocessor) !std.ArrayList(Declaration) {
     return declarations;
 }
 
-pub fn appendToNamespace(allocator: std.mem.Allocator, rules: *std.ArrayList(Namespaced(rule.Rule)), templates: *std.ArrayList(Namespaced(template.Template)), functions: *std.ArrayList(Namespaced(function.Function)), imports: *std.ArrayList(Namespaced(import.Import)), tests: *std.ArrayList(Namespaced(Test)), items: std.ArrayList(Importer.ImportedItem), sub_namespaces: []const []const u8) !void {
+pub fn appendToNamespace(reporter: ?*Reporter, allocator: std.mem.Allocator, rules: *std.ArrayList(Namespaced(rule.Rule)), templates: *std.ArrayList(Namespaced(template.Template)), functions: *std.ArrayList(Namespaced(function.Function)), imports: *std.ArrayList(NamespacedImport), tests: *std.ArrayList(Namespaced(Test)), items: std.ArrayList(Importer.ImportedItem), sub_namespaces: []const []const u8) !void {
     for (items.items) |item| {
         const new_namespace = Namespace.init(item.namespace_file, sub_namespaces);
 
@@ -1753,19 +1758,30 @@ pub fn appendToNamespace(allocator: std.mem.Allocator, rules: *std.ArrayList(Nam
 
                 var imported_items = std.ArrayList(Importer.ImportedItem).init(allocator);
                 for (namespace.items) |inner_item| {
-                    try imported_items.append(.{
-                        .item = inner_item,
-                        .namespace_file = item.namespace_file,
-                    });
+                    switch (inner_item) {
+                        .import => |inner_import| {
+                            if (reporter) |inner_reporter| {
+                                try inner_reporter.preprocessorImportInsideNamespace(item.namespace_file, Location.range(inner_import._0.location, inner_import.name.location));
+                            }
+                            return error.PreprocessorImportInsideNamespace;
+                        },
+                        else => {
+                            try imported_items.append(.{
+                                .item = inner_item,
+                                .namespace_file = item.namespace_file,
+                            });
+                        },
+                    }
                 }
 
-                try appendToNamespace(allocator, rules, templates, functions, imports, tests, imported_items, new_sub_namespace.items);
+                try appendToNamespace(reporter, allocator, rules, templates, functions, imports, tests, imported_items, new_sub_namespace.items);
             },
             .function => |inner_function| {
                 try functions.append(.{ .value = inner_function, .namespace = new_namespace });
             },
             .import => |inner_import| {
-                try imports.append(.{ .value = inner_import, .namespace = new_namespace });
+                std.debug.print("item: {s} -- {s}\n", .{ inner_import.name.term_value.?, item.import_abs_path orelse "" });
+                try imports.append(.{ .value = inner_import, .namespace = new_namespace, .import_abs_path = item.import_abs_path.? });
             },
             .migrations => |migrations| {
                 // TODO validate migrations
@@ -1790,10 +1806,10 @@ pub fn init(allocator: std.mem.Allocator, items: std.ArrayList(Importer.Imported
     var rules = std.ArrayList(Namespaced(rule.Rule)).init(allocator);
     var templates = std.ArrayList(Namespaced(template.Template)).init(allocator);
     var functions = std.ArrayList(Namespaced(function.Function)).init(allocator);
-    var imports = std.ArrayList(Namespaced(import.Import)).init(allocator);
+    var imports = std.ArrayList(NamespacedImport).init(allocator);
     var tests = std.ArrayList(Namespaced(Test)).init(allocator);
 
-    try appendToNamespace(allocator, &rules, &templates, &functions, &imports, &tests, items, &.{});
+    try appendToNamespace(reporter, allocator, &rules, &templates, &functions, &imports, &tests, items, &.{});
 
     preprocessor.* = .{
         .allocator = allocator,

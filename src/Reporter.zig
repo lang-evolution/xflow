@@ -266,6 +266,11 @@ pub fn preprocessorConflictingDeclarations(self: *Reporter, file: *NamespaceFile
     try self.reportAtLocation(file, try allocPrint(self.allocator, "this other '{s}' declaration", .{declaration1.name}), declaration1.location);
 }
 
+pub fn preprocessorImportInsideNamespace(self: *Reporter, file: *NamespaceFile, location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "imports are not allowed in sub-namespaces", .{}), location);
+}
+
+
 pub fn parseFailures(self: *Reporter, file: *NamespaceFile, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;
