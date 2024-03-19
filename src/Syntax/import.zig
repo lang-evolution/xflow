@@ -29,7 +29,7 @@ pub const Terms = union(enum) {
 
 pub const Import = struct {
     _0: Terminal(V.KEYWORD_IMPORT),
-    terms: Terms,
-    _1: Terminal(V.KEYWORD_FROM),
     path: Terminal(V.QUOTED_TEXT),
+    _1: Terminal(V.KEYWORD_AS),
+    name: Terminal(V.IDENTIFIER),
 };

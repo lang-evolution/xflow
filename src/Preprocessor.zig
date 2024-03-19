@@ -80,17 +80,8 @@ pub const ForLoopField = struct {
     binding: ForLoopBinding,
 };
 
-pub const AggregationFunction = enum {
-    count,
-    sum,
-    min,
-    max,
-    avg,
-};
-
 pub const ForLoopFieldUsage = struct {
     field: u8,
-    aggregation_function: ?AggregationFunction = null,
 };
 
 pub const SortDirection = enum {
@@ -197,7 +188,7 @@ pub const BodyField = struct {
 };
 
 pub const HashedRule = struct {
-    head_name: []const u8,
+    head_name: Namespaced([]const u8),
     head_name_hash: Hash,
     head_attributes: [][]const u8,
     head_attribute_hashes: []Hash,
@@ -358,8 +349,8 @@ pub fn initBodyClauses(allocator: std.mem.Allocator, rules: std.ArrayList(Namesp
 const CheckBodyField = struct {
     rule: Terminal(V.IDENTIFIER),
     rule_hash: Hash,
-    clause_name: Terminal(V.IDENTIFIER),
-    clause_hash: Hash,
+    clause_name: expr.NamespacedIdentifier,
+    // clause_hash: Hash,
     primary_key: ?Terminal(V.AT),
     field: Terminal(V.IDENTIFIER),
     field_hash: Hash,
@@ -369,42 +360,40 @@ const CheckBodyField = struct {
 };
 
 fn initCheckBodyField(allocator: std.mem.Allocator, rules: std.ArrayList(Namespaced(Syntax.Rule))) !std.ArrayList(CheckBodyField) {
-    _ = rules;
-    const check_body_fields = std.ArrayList(CheckBodyField).init(allocator);
+    var check_body_fields = std.ArrayList(CheckBodyField).init(allocator);
 
-    // TODO
+    for (rules.items) |namespaced_rule| {
+        const inner_rule = namespaced_rule.value;
+        for (inner_rule.body.sep_items) |body_item| {
+            for (body_item.attributes.sep_items, 0..) |var_or_literal, attribute_index| {
+                switch (var_or_literal) {
+                    .literal => {},
+                    .variable => |attribute| {
+                        var primary_key: ?Terminal(V.AT) = null;
+                        switch (attribute.primary_key) {
+                            .some => |inner_primary_key| {
+                                primary_key = inner_primary_key;
+                            },
+                            else => {},
+                        }
 
-    // for (rules.items) |inner_rule| {
-    //     for (inner_rule.body.sep_items) |body_item| {
-    //         for (body_item.attributes.sep_items, 0..) |var_or_literal, attribute_index| {
-    //             switch (var_or_literal) {
-    //                 .literal => {},
-    //                 .variable => |attribute| {
-    //                     var primary_key: ?Terminal(V.AT) = null;
-    //                     switch (attribute.primary_key) {
-    //                         .some => |inner_primary_key| {
-    //                             primary_key = inner_primary_key;
-    //                         },
-    //                         else => {},
-    //                     }
-
-    //                     try check_body_fields.append(.{
-    //                         .rule = inner_rule.head.name,
-    //                         .rule_hash = hash(inner_rule.head.name.term_value.?),
-    //                         .clause_name = body_item.name,
-    //                         .clause_hash = hash(body_item.name.term_value.?),
-    //                         .primary_key = primary_key,
-    //                         .field = attribute.name,
-    //                         .field_hash = hash(attribute.name.term_value.?),
-    //                         .ty = attribute.ty,
-    //                         .index = attribute_index,
-    //                         .attribute_len = body_item.attributes.sep_items.len,
-    //                     });
-    //                 },
-    //             }
-    //         }
-    //     }
-    // }
+                        try check_body_fields.append(.{
+                            .rule = inner_rule.head.name,
+                            .rule_hash = hash(inner_rule.head.name.term_value.?),
+                            .clause_name = body_item.namespaced_id,
+                            // .clause_hash = hash(body_item.name.term_value.?),
+                            .primary_key = primary_key,
+                            .field = attribute.name,
+                            .field_hash = hash(attribute.name.term_value.?),
+                            .ty = attribute.ty,
+                            .index = attribute_index,
+                            .attribute_len = body_item.attributes.sep_items.len,
+                        });
+                    },
+                }
+            }
+        }
+    }
 
     return check_body_fields;
 }
@@ -1298,7 +1287,7 @@ fn validateClauseType(self: *Preprocessor, ty: Terminal(V.IDENTIFIER)) !void {
     }
 }
 
-pub fn validateHeadAttribute(self: *Preprocessor, inner_rule: rule.Rule, head_attribute: rule.HeadAttribute) !void {
+pub fn validateHeadAttribute(self: *Preprocessor, namespace: Namespace, inner_rule: rule.Rule, head_attribute: rule.HeadAttribute) !void {
     switch (head_attribute) {
         .variable => |variable| {
             var is_used = false;
@@ -1313,7 +1302,7 @@ pub fn validateHeadAttribute(self: *Preprocessor, inner_rule: rule.Rule, head_at
 
             if (!is_used) {
                 if (self.reporter) |reporter| {
-                    try reporter.preprocessorUndeclaredAttribute(variable);
+                    try reporter.preprocessorUndeclaredAttribute(namespace.file, variable);
                 }
 
                 return error.PreprocessorUndeclaredAttribute;
@@ -1324,12 +1313,11 @@ pub fn validateHeadAttribute(self: *Preprocessor, inner_rule: rule.Rule, head_at
 }
 
 fn validateRules(self: *Preprocessor) !void {
-    _ = self;
-    // for (self.rules.items) |inner_rule| {
-    //     for (inner_rule.head.attributes.sep_items) |head_attribute| {
-    //         try self.validateHeadAttribute(inner_rule, head_attribute);
-    //     }
-    // }
+    for (self.rules.items) |inner_rule| {
+        for (inner_rule.value.head.attributes.sep_items) |head_attribute| {
+            try self.validateHeadAttribute(inner_rule.namespace, inner_rule.value, head_attribute);
+        }
+    }
 
     // // ensure at least one body field is primary
 
