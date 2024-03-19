@@ -44,15 +44,15 @@ pub const NamespaceFile = struct {
 };
 
 pub const Namespace = struct {
-    file: *const NamespaceFile,
+    file: *NamespaceFile,
     sub_namespaces: []const []const u8,
     hash: u64,
 
-    pub fn init(file: *const NamespaceFile, sub_namespaces: []const []const u8) @This() {
+    pub fn init(file: *NamespaceFile, sub_namespaces: []const []const u8) @This() {
         var hasher = std.hash.XxHash3.init(0);
-        hasher.hash(file.abs_path);
+        hasher.update(file.abs_path);
         for (sub_namespaces) |sub_namespace| {
-            hasher.hash(sub_namespace);
+            hasher.update(sub_namespace);
         }
         return .{
             .file = file,
@@ -309,7 +309,7 @@ pub fn hash(src: []const u8) Hash {
 //     return hashed_rules;
 // }
 
-pub fn initBodyClauses(allocator: std.mem.Allocator, rules: std.ArrayList(rule.Rule)) !std.ArrayList(BodyClause) {
+pub fn initBodyClauses(allocator: std.mem.Allocator, rules: std.ArrayList(Namespaced(rule.Rule))) !std.ArrayList(BodyClause) {
     _ = rules;
 
     const body_clauses = std.ArrayList(BodyClause).init(allocator);
@@ -368,7 +368,7 @@ const CheckBodyField = struct {
     attribute_len: usize,
 };
 
-fn initCheckBodyField(allocator: std.mem.Allocator, rules: std.ArrayList(Syntax.Rule)) !std.ArrayList(CheckBodyField) {
+fn initCheckBodyField(allocator: std.mem.Allocator, rules: std.ArrayList(Namespaced(Syntax.Rule))) !std.ArrayList(CheckBodyField) {
     _ = rules;
     const check_body_fields = std.ArrayList(CheckBodyField).init(allocator);
 
@@ -411,7 +411,7 @@ fn initCheckBodyField(allocator: std.mem.Allocator, rules: std.ArrayList(Syntax.
 
 // A type can be either String, Id, Session, HTML or <RuleHeadName>.Item
 
-fn validateType(self: *Preprocessor, ty: expr.Property, namespace: Namespace) !Type {
+fn validateType(self: *Preprocessor, namespace: Namespace, ty: expr.Property) !Type {
     if (ty.sep_items.len == 1) {
         const term_value = ty.sep_items[0].term_value.?;
 
@@ -438,45 +438,46 @@ fn validateType(self: *Preprocessor, ty: expr.Property, namespace: Namespace) !T
             return error.PreprocessorInvalidType;
         }
     } else if (ty.sep_items.len == 2 and std.mem.eql(u8, ty.sep_items[1].term_value.?, "Item")) {
-        const term_value = ty.sep_items[0].term_value.?;
-        const term_location = ty.sep_items[0].location;
-        var found_valid_rule = false;
-        var valid_rules = std.ArrayList([]const u8).init(self.allocator);
+        // const term_value = ty.sep_items[0].term_value.?;
+        // const term_location = ty.sep_items[0].location;
+        // var found_valid_rule = false;
+        // var valid_rules = std.ArrayList([]const u8).init(self.allocator);
 
-        for (self.rules.items) |inner_rule| {
-            const rule_name = inner_rule.head.name.term_value.?;
-            if (std.mem.eql(u8, term_value, rule_name)) {
-                found_valid_rule = true;
-            }
-            try valid_rules.append(rule_name);
-        }
+        // for (self.rules.items) |inner_rule| {
+        //     const rule_name = inner_rule.head.name.term_value.?;
+        //     if (std.mem.eql(u8, term_value, rule_name)) {
+        //         found_valid_rule = true;
+        //     }
+        //     try valid_rules.append(rule_name);
+        // }
 
-        if (!found_valid_rule) {
-            if (self.reporter) |reporter| {
-                try reporter.preprocessorInvalidItemType(term_location, valid_rules.items);
-            }
-            return error.PreprocessorInvalidItemType;
-        }
+        // if (!found_valid_rule) {
+        //     if (self.reporter) |reporter| {
+        //         try reporter.preprocessorInvalidItemType(term_location, valid_rules.items);
+        //     }
+        //     return error.PreprocessorInvalidItemType;
+        // }
 
-        return .{
-            .item = .{ .name = term_value, .location = term_location },
-        };
+        // return .{
+        //     .item = .{ .name = term_value, .location = term_location },
+        // };
+        return error.TODOIMP_ValidateType;
     } else {
         if (self.reporter) |reporter| {
-            try reporter.preprocessorInvalidType(Location.range(ty.sep_items[0].location, ty.sep_items[ty.sep_items.len - 1].location));
+            try reporter.preprocessorInvalidType(namespace.file, Location.range(ty.sep_items[0].location, ty.sep_items[ty.sep_items.len - 1].location));
         }
         return error.PreprocessorInvalidType;
     }
 }
 
-fn validateDotProperty(self: *Preprocessor, base: Terminal(V.IDENTIFIER), property: Terminal(V.IDENTIFIER), outer_ty: Type) !Type {
+fn validateDotProperty(self: *Preprocessor, namespace: Namespace, base: Terminal(V.IDENTIFIER), property: Terminal(V.IDENTIFIER), outer_ty: Type) !Type {
     // Another validation already checks that types with length 2 have the "Item" property
     // if (ty.sep_items.len == 2 and std.mem.eql(u8, ty.sep_items[1].term_value.?, "Item")) {
 
     switch (outer_ty) {
         .builtin => {
             if (self.reporter) |reporter| {
-                try reporter.preprocessorInvalidPropType(try typeToString(self.allocator, outer_ty), base.location);
+                try reporter.preprocessorInvalidPropType(namespace.file, try typeToString(self.allocator, outer_ty), base.location);
             }
             return error.PreprocessorInvalidPropType;
         },
@@ -489,14 +490,14 @@ fn validateDotProperty(self: *Preprocessor, base: Terminal(V.IDENTIFIER), proper
                     try valid_attribute_names.put(check_body_field.field.term_value.?, {});
 
                     if (std.mem.eql(u8, property.term_value.?, check_body_field.field.term_value.?)) {
-                        return try self.validateTypeIdentifier(check_body_field.ty);
+                        return try self.validateTypeIdentifier(namespace, check_body_field.ty);
                     }
                 }
             }
 
             if (valid_ty_exists) {
                 if (self.reporter) |reporter| {
-                    try reporter.preprocessorInvalidQueryPropType(try typeToString(self.allocator, outer_ty), property.term_value.?, try stringHashMapToSlice(self.allocator, valid_attribute_names), property.location);
+                    try reporter.preprocessorInvalidQueryPropType(namespace.file, try typeToString(self.allocator, outer_ty), property.term_value.?, try stringHashMapToSlice(self.allocator, valid_attribute_names), property.location);
                 }
                 return error.PreprocessorInvalidQueryPropType;
             } else {
@@ -533,7 +534,7 @@ pub fn mathOpNameAndLocation(outer_op: expr.Operation) OpNameAndLocation {
     }
 }
 
-fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Variable) !Type {
+fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, variables: []const Variable) !Type {
     switch (value) {
         .math_op => |outer_math_op| {
             const math_op = outer_math_op.anti_loop_inner;
@@ -551,8 +552,8 @@ fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Vari
                 }
             };
 
-            const left_ty = try self.validateValue(left_value, variables);
-            const right_ty = try self.validateValue(right_value, variables);
+            const left_ty = try self.validateValue(namespace, left_value, variables);
+            const right_ty = try self.validateValue(namespace, right_value, variables);
             const left_ty_name = try typeToString(self.allocator, left_ty);
             const right_ty_name = try typeToString(self.allocator, right_ty);
             const math_op_name_and_location = mathOpNameAndLocation(math_op.op);
@@ -572,7 +573,7 @@ fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Vari
                 }
             }
             if (self.reporter) |reporter| {
-                try reporter.preprocessorUnsupportedMathOp(math_op_name_and_location.name, left_ty_name, right_ty_name, math_op_name_and_location.location);
+                try reporter.preprocessorUnsupportedMathOp(namespace.file, math_op_name_and_location.name, left_ty_name, right_ty_name, math_op_name_and_location.location);
             }
             return error.PreprocessorUnsupportedMathOp;
         },
@@ -645,18 +646,18 @@ fn validateValue(self: *Preprocessor, value: expr.Value, variables: []const Vari
 
                     if (found_variable_ty) |inner_found_variable_ty| {
                         if (items.len == 2) {
-                            return try self.validateDotProperty(items[0], items[1], inner_found_variable_ty);
+                            return try self.validateDotProperty(namespace, items[0], items[1], inner_found_variable_ty);
                         }
                         return inner_found_variable_ty;
                     } else {
                         if (self.reporter) |reporter| {
-                            try reporter.preprocessorUndeclaredSingleVar(item.location);
+                            try reporter.preprocessorUndeclaredSingleVar(namespace.file, item.location);
                         }
                         return error.PreprocessorUndeclaredSingleVar;
                     }
                 } else {
                     if (self.reporter) |reporter| {
-                        try reporter.preprocessorMaxOneProperty(Location.range(items[0].location, items[items.len - 1].location));
+                        try reporter.preprocessorMaxOneProperty(namespace.file, Location.range(items[0].location, items[items.len - 1].location));
                     }
                     return error.PreprocessorMaxOneProperty;
                 }
@@ -1223,49 +1224,50 @@ fn validateHtml(self: *Preprocessor, inner_html: html.HTML, variables: []const V
 }
 
 fn validateTemplates(self: *Preprocessor) !void {
-    for (self.templates.items, 0..) |inner_template, inner_template_index| {
-        for (self.templates.items, 0..) |inner2_template, inner2_template_index| {
-            if (inner_template_index != inner2_template_index and std.mem.eql(u8, inner_template.name.term_value.?, inner2_template.name.term_value.?)) {
-                if (self.reporter) |reporter| {
-                    try reporter.preprocessorDuplicateTemplateName(inner_template.name, inner2_template.name);
-                }
-                return error.PreprocessorDuplicateTemplateName;
-            }
-        }
+    _ = self;
+    // for (self.templates.items, 0..) |inner_template, inner_template_index| {
+    //     for (self.templates.items, 0..) |inner2_template, inner2_template_index| {
+    //         if (inner_template_index != inner2_template_index and std.mem.eql(u8, inner_template.name.term_value.?, inner2_template.name.term_value.?)) {
+    //             if (self.reporter) |reporter| {
+    //                 try reporter.preprocessorDuplicateTemplateName(inner_template.name, inner2_template.name);
+    //             }
+    //             return error.PreprocessorDuplicateTemplateName;
+    //         }
+    //     }
 
-        var variables = std.ArrayList(Variable).init(self.allocator);
+    //     var variables = std.ArrayList(Variable).init(self.allocator);
 
-        try variables.append(.{
-            .name = .{
-                .variant = V.IDENTIFIER,
-                .term_value = "session",
-            },
-            .ty = .{
-                .builtin = .session,
-            },
-        });
+    //     try variables.append(.{
+    //         .name = .{
+    //             .variant = V.IDENTIFIER,
+    //             .term_value = "session",
+    //         },
+    //         .ty = .{
+    //             .builtin = .session,
+    //         },
+    //     });
 
-        switch (inner_template.args) {
-            .some => |args| {
-                for (args.sep_items, 0..) |arg, arg_index| {
-                    for (args.sep_items, 0..) |inner_arg, inner_arg_index| {
-                        if (arg_index != inner_arg_index and std.mem.eql(u8, arg.name.term_value.?, inner_arg.name.term_value.?)) {
-                            if (self.reporter) |reporter| {
-                                try reporter.preprocessorDuplicateTemplateArg(arg.name, inner_arg.name);
-                            }
-                            return error.PreprocessorDuplicateTemplateArg;
-                        }
-                    }
+    //     switch (inner_template.args) {
+    //         .some => |args| {
+    //             for (args.sep_items, 0..) |arg, arg_index| {
+    //                 for (args.sep_items, 0..) |inner_arg, inner_arg_index| {
+    //                     if (arg_index != inner_arg_index and std.mem.eql(u8, arg.name.term_value.?, inner_arg.name.term_value.?)) {
+    //                         if (self.reporter) |reporter| {
+    //                             try reporter.preprocessorDuplicateTemplateArg(arg.name, inner_arg.name);
+    //                         }
+    //                         return error.PreprocessorDuplicateTemplateArg;
+    //                     }
+    //                 }
 
-                    const ty = try self.validateType(arg.ty);
-                    try variables.append(.{ .name = arg.name, .ty = ty });
-                }
-            },
-            .none => {},
-        }
+    //                 const ty = try self.validateType(arg.ty);
+    //                 try variables.append(.{ .name = arg.name, .ty = ty });
+    //             }
+    //         },
+    //         .none => {},
+    //     }
 
-        try self.validateHtml(inner_template.html, variables.items);
-    }
+    //     try self.validateHtml(inner_template.html, variables.items);
+    // }
 }
 
 fn isValidClauseType(value: []const u8) bool {
@@ -1322,132 +1324,133 @@ pub fn validateHeadAttribute(self: *Preprocessor, inner_rule: rule.Rule, head_at
 }
 
 fn validateRules(self: *Preprocessor) !void {
-    for (self.rules.items) |inner_rule| {
-        for (inner_rule.head.attributes.sep_items) |head_attribute| {
-            try self.validateHeadAttribute(inner_rule, head_attribute);
-        }
-    }
-
-    // ensure at least one body field is primary
-
-    for (self.rules.items) |inner_rule| {
-        var has_primary = false;
-        for (self.check_body_fields.items) |field| {
-            if (std.mem.eql(u8, field.rule.term_value.?, inner_rule.head.name.term_value.?)) {
-                if (field.primary_key) |_| {
-                    has_primary = true;
-                    break;
-                }
-            }
-        }
-
-        if (!has_primary) {
-            if (self.reporter) |reporter| {
-                try reporter.preprocessorMissingPrimaryKey(inner_rule.head.name);
-            }
-
-            return error.PreprocessorMissingPrimaryKey;
-        }
-    }
-
-    // TODO
+    _ = self;
     // for (self.rules.items) |inner_rule| {
-    //     for (inner_rule.body.sep_items, 0..) |body_clause, index| {
-    //         for (inner_rule.body.sep_items, 0..) |inner_body_clause, inner_index| {
-    //             if (index != inner_index and std.mem.eql(u8, body_clause.name.term_value.?, inner_body_clause.name.term_value.?)) {
-    //                 if (self.reporter) |reporter| {
-    //                     try reporter.preprocessorDuplicateBodyClause(body_clause.name, inner_body_clause.name);
+    //     for (inner_rule.head.attributes.sep_items) |head_attribute| {
+    //         try self.validateHeadAttribute(inner_rule, head_attribute);
+    //     }
+    // }
+
+    // // ensure at least one body field is primary
+
+    // for (self.rules.items) |inner_rule| {
+    //     var has_primary = false;
+    //     for (self.check_body_fields.items) |field| {
+    //         if (std.mem.eql(u8, field.rule.term_value.?, inner_rule.head.name.term_value.?)) {
+    //             if (field.primary_key) |_| {
+    //                 has_primary = true;
+    //                 break;
+    //             }
+    //         }
+    //     }
+
+    //     if (!has_primary) {
+    //         if (self.reporter) |reporter| {
+    //             try reporter.preprocessorMissingPrimaryKey(inner_rule.head.name);
+    //         }
+
+    //         return error.PreprocessorMissingPrimaryKey;
+    //     }
+    // }
+
+    // // TODO
+    // // for (self.rules.items) |inner_rule| {
+    // //     for (inner_rule.body.sep_items, 0..) |body_clause, index| {
+    // //         for (inner_rule.body.sep_items, 0..) |inner_body_clause, inner_index| {
+    // //             if (index != inner_index and std.mem.eql(u8, body_clause.name.term_value.?, inner_body_clause.name.term_value.?)) {
+    // //                 if (self.reporter) |reporter| {
+    // //                     try reporter.preprocessorDuplicateBodyClause(body_clause.name, inner_body_clause.name);
+    // //                 }
+
+    // //                 return error.PreprocessorDuplicateBodyClause;
+    // //             }
+    // //         }
+    // //     }
+    // // }
+
+    // for (self.check_body_fields.items, 0..) |field, index| {
+    //     for (self.check_body_fields.items, 0..) |inner_field, inner_index| {
+    //         if (index != inner_index) {
+    //             try self.validateClauseType(field.ty);
+    //             try self.validateClauseType(inner_field.ty);
+
+    //             // for a rule, all the field names of clauses need to have same type
+
+    //             if (std.mem.eql(u8, field.rule.term_value.?, inner_field.rule.term_value.?) and
+    //                 std.mem.eql(u8, field.field.term_value.?, inner_field.field.term_value.?))
+    //             {
+    //                 if (!std.mem.eql(u8, field.ty.term_value.?, inner_field.ty.term_value.?)) {
+    //                     if (self.reporter) |reporter| {
+    //                         try reporter.preprocessorNamedFieldTypeMismatch(field.field, field.ty, inner_field.ty);
+    //                     }
+    //                     return error.PreprocessorFieldTypeMismatch;
     //                 }
 
-    //                 return error.PreprocessorDuplicateBodyClause;
+    //                 // (Disabled) -- Fields can have different primariness
+
+    //                 // if (field.primary_key) |primary_key| {
+    //                 //     if (inner_field.primary_key) |_| {} else {
+    //                 //         if (self.reporter) |reporter| {
+    //                 //             try reporter.preprocessorNamedFieldPrimarinessMismatch(field.field, inner_field.field, primary_key);
+    //                 //         }
+    //                 //         return error.PreprocessorFieldPrimarinessMismatch;
+    //                 //     }
+    //                 // } else {
+    //                 //     if (inner_field.primary_key) |inner_primary_key| {
+    //                 //         if (self.reporter) |reporter| {
+    //                 //             try reporter.preprocessorNamedFieldPrimarinessMismatch(field.field, field.field, inner_primary_key);
+    //                 //         }
+    //                 //         return error.PreprocessorFieldPrimarinessMismatch;
+    //                 //     }
+    //                 // }
+    //             }
+
+    //             // for a clause, all field indexes need to have same primariness and type (and fields need to have same length)
+
+    //             if (std.mem.eql(u8, field.clause_name.term_value.?, inner_field.clause_name.term_value.?)) {
+    //                 if (field.attribute_len != inner_field.attribute_len) {
+    //                     if (self.reporter) |reporter| {
+    //                         try reporter.preprocessorFieldLenMismatch(field.clause_name, field.attribute_len, inner_field.clause_name, inner_field.attribute_len);
+    //                     }
+    //                     return error.PreprocessorFieldLenMismatch;
+    //                 }
+
+    //                 if (field.index == inner_field.index) {
+    //                     if (!std.mem.eql(u8, field.ty.term_value.?, inner_field.ty.term_value.?)) {
+    //                         if (self.reporter) |reporter| {
+    //                             try reporter.preprocessorIndexedFieldTypeMismatch(field.index, field.ty, inner_field.ty);
+    //                         }
+    //                         return error.PreprocessorFieldTypeMismatch;
+    //                     }
+
+    //                     if (field.primary_key) |primary_key| {
+    //                         if (inner_field.primary_key) |_| {} else {
+    //                             if (self.reporter) |reporter| {
+    //                                 try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.index, inner_field.field, primary_key);
+    //                             }
+    //                             return error.PreprocessorFieldPrimarinessMismatch;
+    //                         }
+    //                     } else {
+    //                         if (inner_field.primary_key) |inner_primary_key| {
+    //                             if (self.reporter) |reporter| {
+    //                                 try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.index, field.field, inner_primary_key);
+    //                             }
+    //                             return error.PreprocessorFieldPrimarinessMismatch;
+    //                         }
+    //                     }
+    //                 }
     //             }
     //         }
     //     }
     // }
-
-    for (self.check_body_fields.items, 0..) |field, index| {
-        for (self.check_body_fields.items, 0..) |inner_field, inner_index| {
-            if (index != inner_index) {
-                try self.validateClauseType(field.ty);
-                try self.validateClauseType(inner_field.ty);
-
-                // for a rule, all the field names of clauses need to have same type
-
-                if (std.mem.eql(u8, field.rule.term_value.?, inner_field.rule.term_value.?) and
-                    std.mem.eql(u8, field.field.term_value.?, inner_field.field.term_value.?))
-                {
-                    if (!std.mem.eql(u8, field.ty.term_value.?, inner_field.ty.term_value.?)) {
-                        if (self.reporter) |reporter| {
-                            try reporter.preprocessorNamedFieldTypeMismatch(field.field, field.ty, inner_field.ty);
-                        }
-                        return error.PreprocessorFieldTypeMismatch;
-                    }
-
-                    // (Disabled) -- Fields can have different primariness
-
-                    // if (field.primary_key) |primary_key| {
-                    //     if (inner_field.primary_key) |_| {} else {
-                    //         if (self.reporter) |reporter| {
-                    //             try reporter.preprocessorNamedFieldPrimarinessMismatch(field.field, inner_field.field, primary_key);
-                    //         }
-                    //         return error.PreprocessorFieldPrimarinessMismatch;
-                    //     }
-                    // } else {
-                    //     if (inner_field.primary_key) |inner_primary_key| {
-                    //         if (self.reporter) |reporter| {
-                    //             try reporter.preprocessorNamedFieldPrimarinessMismatch(field.field, field.field, inner_primary_key);
-                    //         }
-                    //         return error.PreprocessorFieldPrimarinessMismatch;
-                    //     }
-                    // }
-                }
-
-                // for a clause, all field indexes need to have same primariness and type (and fields need to have same length)
-
-                if (std.mem.eql(u8, field.clause_name.term_value.?, inner_field.clause_name.term_value.?)) {
-                    if (field.attribute_len != inner_field.attribute_len) {
-                        if (self.reporter) |reporter| {
-                            try reporter.preprocessorFieldLenMismatch(field.clause_name, field.attribute_len, inner_field.clause_name, inner_field.attribute_len);
-                        }
-                        return error.PreprocessorFieldLenMismatch;
-                    }
-
-                    if (field.index == inner_field.index) {
-                        if (!std.mem.eql(u8, field.ty.term_value.?, inner_field.ty.term_value.?)) {
-                            if (self.reporter) |reporter| {
-                                try reporter.preprocessorIndexedFieldTypeMismatch(field.index, field.ty, inner_field.ty);
-                            }
-                            return error.PreprocessorFieldTypeMismatch;
-                        }
-
-                        if (field.primary_key) |primary_key| {
-                            if (inner_field.primary_key) |_| {} else {
-                                if (self.reporter) |reporter| {
-                                    try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.index, inner_field.field, primary_key);
-                                }
-                                return error.PreprocessorFieldPrimarinessMismatch;
-                            }
-                        } else {
-                            if (inner_field.primary_key) |inner_primary_key| {
-                                if (self.reporter) |reporter| {
-                                    try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.index, field.field, inner_primary_key);
-                                }
-                                return error.PreprocessorFieldPrimarinessMismatch;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
 
-pub fn validateTypeIdentifier(self: *Preprocessor, identifier: Terminal(V.IDENTIFIER)) !Type {
+pub fn validateTypeIdentifier(self: *Preprocessor, namespace: Namespace, identifier: Terminal(V.IDENTIFIER)) !Type {
     const sep_items = try self.allocator.dupe(Terminal(V.IDENTIFIER), &.{identifier});
-    return try self.validateType(.{ .sep_items = sep_items });
+    return try self.validateType(namespace, .{ .sep_items = sep_items });
 }
 
-pub fn validateStatements(self: *Preprocessor, statements: []const function.Statement, variables: []const Variable, return_ty: Type, return_ty_location: Location) !void {
+pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements: []const function.Statement, variables: []const Variable, return_ty: Type, return_ty_location: Location) !void {
     var updated_variables = std.ArrayList(Variable).init(self.allocator);
     try updated_variables.appendSlice(variables);
 
@@ -1470,32 +1473,32 @@ pub fn validateStatements(self: *Preprocessor, statements: []const function.Stat
                 }
 
                 for (inner_values.items) |inner_value| {
-                    const ty = try self.validateValue(inner_value, updated_variables.items);
+                    const ty = try self.validateValue(namespace, inner_value, updated_variables.items);
                     const expected_type = .{ .builtin = .boolean };
 
                     if (!std.meta.eql(ty, expected_type)) {
                         if (self.reporter) |reporter| {
-                            try reporter.preprocessorIfStatementValueNotBool(try typeToString(self.allocator, ty), calcValueLocation(inner_value));
+                            try reporter.preprocessorIfStatementValueNotBool(namespace.file, try typeToString(self.allocator, ty), calcValueLocation(inner_value));
                         }
                         return error.PreprocessorIfStatementValueNotBool;
                     }
                 }
 
-                try self.validateStatements(inner_statements.items, updated_variables.items, return_ty, return_ty_location);
+                try self.validateStatements(namespace, inner_statements.items, updated_variables.items, return_ty, return_ty_location);
             },
             .return_statement => |return_statement| {
-                const ty = try self.validateValue(return_statement.value, updated_variables.items);
+                const ty = try self.validateValue(namespace, return_statement.value, updated_variables.items);
                 if (!std.meta.eql(ty, return_ty)) {
                     if (self.reporter) |reporter| {
-                        try reporter.preprocessorWrongReturnType(try typeToString(self.allocator, ty), try typeToString(self.allocator, return_ty), calcValueLocation(return_statement.value), return_ty_location);
+                        try reporter.preprocessorWrongReturnType(namespace.file, try typeToString(self.allocator, ty), try typeToString(self.allocator, return_ty), calcValueLocation(return_statement.value), return_ty_location);
                     }
                     return error.PreprocessorWrongReturnType;
                 }
             },
             .var_init_statement => |var_init_statement| {
-                const value_ty = try self.validateValue(var_init_statement.value, updated_variables.items);
+                const value_ty = try self.validateValue(namespace, var_init_statement.value, updated_variables.items);
 
-                const ty = try self.validateTypeIdentifier(var_init_statement.ty);
+                const ty = try self.validateTypeIdentifier(namespace, var_init_statement.ty);
                 try updated_variables.append(.{
                     .name = var_init_statement.name,
                     .ty = ty,
@@ -1504,13 +1507,13 @@ pub fn validateStatements(self: *Preprocessor, statements: []const function.Stat
 
                 if (!std.meta.eql(value_ty, ty)) {
                     if (self.reporter) |reporter| {
-                        try reporter.preprocessorAssignNotMatchingType(try typeToString(self.allocator, ty), calcValueLocation(var_init_statement.value));
+                        try reporter.preprocessorAssignNotMatchingType(namespace.file, try typeToString(self.allocator, ty), calcValueLocation(var_init_statement.value));
                     }
                     return error.PreprocessorAssignNotMatchingType;
                 }
             },
             .var_assign_statement => |var_assign_statement| {
-                const value_ty = try self.validateValue(var_assign_statement.value, updated_variables.items);
+                const value_ty = try self.validateValue(namespace, var_assign_statement.value, updated_variables.items);
 
                 var variable_index: usize = updated_variables.items.len;
 
@@ -1521,12 +1524,12 @@ pub fn validateStatements(self: *Preprocessor, statements: []const function.Stat
                     if (std.mem.eql(u8, var_assign_statement.name.term_value.?, variable.name.term_value.?)) {
                         if (!variable.mutable) {
                             if (self.reporter) |reporter| {
-                                try reporter.preprocessorIdentifierIsNotMutable(var_assign_statement.name.term_value.?, var_assign_statement.name.location);
+                                try reporter.preprocessorIdentifierIsNotMutable(namespace.file, var_assign_statement.name.term_value.?, var_assign_statement.name.location);
                             }
                             return error.PreprocessorIdentifierIsNotMutable;
                         } else if (!std.meta.eql(value_ty, variable.ty)) {
                             if (self.reporter) |reporter| {
-                                try reporter.preprocessorExistingAssignNotMatchingType(try typeToString(self.allocator, variable.ty), calcValueLocation(var_assign_statement.value), variable.name.location);
+                                try reporter.preprocessorExistingAssignNotMatchingType(namespace.file, try typeToString(self.allocator, variable.ty), calcValueLocation(var_assign_statement.value), variable.name.location);
                             }
                             return error.PreprocessorExistingAssignNotMatchingType;
                         } else {
@@ -1537,13 +1540,13 @@ pub fn validateStatements(self: *Preprocessor, statements: []const function.Stat
 
                 if (!var_found) {
                     if (self.reporter) |reporter| {
-                        try reporter.preprocessorVariableNotDefined(var_assign_statement.name.location);
+                        try reporter.preprocessorVariableNotDefined(namespace.file, var_assign_statement.name.location);
                     }
                     return error.PreprocessorVariableNotDefined;
                 }
             },
             .value_statement => |value_statement| {
-                _ = try self.validateValue(value_statement.value, updated_variables.items);
+                _ = try self.validateValue(namespace, value_statement.value, updated_variables.items);
             },
         }
     }
@@ -1553,18 +1556,18 @@ pub fn validateFunctions(self: *Preprocessor) !void {
     for (self.functions.items) |inner_function| {
         var variables = std.ArrayList(Variable).init(self.allocator);
 
-        if (optToOpt(inner_function.args)) |args| {
+        if (optToOpt(inner_function.value.args)) |args| {
             for (args.sep_items) |arg| {
-                const ty = try self.validateTypeIdentifier(arg.ty);
+                const ty = try self.validateTypeIdentifier(inner_function.namespace, arg.ty);
                 try variables.append(.{
                     .name = arg.name,
                     .ty = ty,
                 });
             }
         }
-        const return_ty = try self.validateTypeIdentifier(inner_function.return_type);
+        const return_ty = try self.validateTypeIdentifier(inner_function.namespace, inner_function.value.return_type);
 
-        try self.validateStatements(inner_function.statements, variables.items, return_ty, inner_function.return_type.location);
+        try self.validateStatements(inner_function.namespace, inner_function.value.statements, variables.items, return_ty, inner_function.value.return_type.location);
     }
 }
 

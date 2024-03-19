@@ -30,7 +30,7 @@ pub fn main() !void {
     };
     _ = preprocessor;
 
-    // std.debug.print("Preprocessor succeeded!\n", .{});
+    std.debug.print("Preprocessor succeeded!\n", .{});
 
     // const preprocessor = Preprocessor.init(alloc, importer.xflow_files, reporter) catch {
     //     std.os.exit(1);
