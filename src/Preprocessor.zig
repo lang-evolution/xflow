@@ -1388,6 +1388,23 @@ fn validateRules(self: *Preprocessor) !void {
         }
     }
 
+    // duplicate rules are not allowed
+
+    for (self.rules.items, 0..) |namespaced_rule, index| {
+        for (self.rules.items, 0..) |inner_namespaced_rule, inner_index| {
+            const name = namespaced_rule.value.head.name.term_value.?;
+            const inner_name = inner_namespaced_rule.value.head.name.term_value.?;
+            if (index != inner_index and namespaced_rule.namespace.hash == inner_namespaced_rule.namespace.hash and std.mem.eql(u8, name, inner_name)) {
+                if (self.reporter) |reporter| {
+                    const location = namespaced_rule.value.head.name.location;
+                    const inner_location = inner_namespaced_rule.value.head.name.location;
+                    try reporter.preprocessorDuplicateRuleName(namespaced_rule.namespace.file, location, inner_location);
+                }
+                return error.PreprocessorDuplicateRuleName;
+            }
+        }
+    }
+
     for (self.check_body_fields.items, 0..) |field, index| {
         for (self.check_body_fields.items, 0..) |inner_field, inner_index| {
             if (index != inner_index and field.namespace.hash == inner_field.namespace.hash) {

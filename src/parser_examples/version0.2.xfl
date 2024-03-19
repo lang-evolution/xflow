@@ -12,7 +12,7 @@ namespace Comment {
             Body(@session: Session, @post_id: Id, body: String), 
             Deleted(@session: Session, @post_id: Id, deleted: Bool).
             
-        Form2(session, post_id, id, body, deleted) :-
+        Form(session, post_id, id, body, deleted) :-
             Id(@session: Session, @post_id: Id, @id: Id),
             Body(@session: Session, @post_id: Id, body: String), 
             Deleted(@session: Session, @post_id: Id, deleted: Bool).

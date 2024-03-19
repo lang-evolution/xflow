@@ -255,6 +255,11 @@ pub fn preprocessorMissingPrimaryKey(self: *Reporter, file: *NamespaceFile, rule
     try self.reportAtLocation(file, try allocPrint(self.allocator, "rule '{s}' is missing a primary key in a body clause (add '@' to a field)", .{rule_head.term_value.?}), rule_head.location);
 }
 
+pub fn preprocessorDuplicateRuleName(self: *Reporter, file: *NamespaceFile, location0: Location, location1: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "rule was define twice: once here ", .{}), location0);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "and again here", .{}), location1);
+}
+
 pub fn parseFailures(self: *Reporter, file: *NamespaceFile, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;
