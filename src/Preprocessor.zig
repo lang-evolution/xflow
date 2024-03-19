@@ -357,6 +357,7 @@ const CheckBodyField = struct {
     ty: Terminal(V.IDENTIFIER),
     index: usize,
     attribute_len: usize,
+    namespace: Namespace,
 };
 
 fn initCheckBodyField(allocator: std.mem.Allocator, rules: std.ArrayList(Namespaced(Syntax.Rule))) !std.ArrayList(CheckBodyField) {
@@ -388,6 +389,7 @@ fn initCheckBodyField(allocator: std.mem.Allocator, rules: std.ArrayList(Namespa
                             .ty = attribute.ty,
                             .index = attribute_index,
                             .attribute_len = body_item.attributes.sep_items.len,
+                            .namespace = namespaced_rule.namespace,
                         });
                     },
                 }
@@ -752,14 +754,14 @@ pub fn typeToString(allocator: std.mem.Allocator, ty: Type) ![]const u8 {
 
 fn validateQuery(self: *Preprocessor, query: expr.Query, variables: []const Variable) !Type {
     const valid_head_clause: ?[]const u8 = null;
-    // var valid_rule_head_names = std.ArrayList([]const u8).init(self.allocator);
-    // for (self.rules.items) |inner_rule| {
-    //     const rule_head_name = inner_rule.head.name.term_value.?;
-    //     if (std.mem.eql(u8, rule_head_name, query.head_clause_name.term_value.?)) {
-    //         valid_head_clause = rule_head_name;
-    //     }
-    //     try valid_rule_head_names.append(rule_head_name);
-    // }
+    var valid_rule_head_names = std.ArrayList([]const u8).init(self.allocator);
+    for (self.rules.items) |inner_rule| {
+        const rule_head_name = inner_rule.head.name.term_value.?;
+        if (std.mem.eql(u8, rule_head_name, query.head_clause_name.term_value.?)) {
+            valid_head_clause = rule_head_name;
+        }
+        try valid_rule_head_names.append(rule_head_name);
+    }
 
     if (valid_head_clause) |inner_valid_head_clause| {
         if (optToOpt(query.query_vals)) |query_vals| {
@@ -831,12 +833,10 @@ fn validateQuery(self: *Preprocessor, query: expr.Query, variables: []const Vari
             .location = query.head_clause_name.location,
         } };
     } else {
-        // TODO
-        // if (self.reporter) |reporter| {
-        //     try reporter.preprocessorInvalidQueryName(query.head_clause_name, valid_rule_head_names.items);
-        // }
-        // return error.PreprocessorInvalidQueryName;
-        unreachable;
+        if (self.reporter) |reporter| {
+            try reporter.preprocessorInvalidQueryName(query.head_clause_name, valid_rule_head_names.items);
+        }
+        return error.PreprocessorInvalidQueryName;
     }
 }
 
@@ -1277,11 +1277,11 @@ fn isValidClauseType(value: []const u8) bool {
     return false;
 }
 
-fn validateClauseType(self: *Preprocessor, ty: Terminal(V.IDENTIFIER)) !void {
+fn validateClauseType(self: *Preprocessor, namespace: Namespace, ty: Terminal(V.IDENTIFIER)) !void {
     const value = ty.term_value.?;
     if (!isValidClauseType(value)) {
         if (self.reporter) |reporter| {
-            try reporter.preprocessorInvalidClauseType(ty, "'Id', 'Session', 'Int', 'Float', 'Bool' or 'String'");
+            try reporter.preprocessorInvalidClauseType(namespace.file, ty, "'Id', 'Session', 'Int', 'Float', 'Bool' or 'String'");
             return error.PreprocessorInvalidClauseType;
         }
     }
@@ -1388,81 +1388,81 @@ fn validateRules(self: *Preprocessor) !void {
         }
     }
 
-    // for (self.check_body_fields.items, 0..) |field, index| {
-    //     for (self.check_body_fields.items, 0..) |inner_field, inner_index| {
-    //         if (index != inner_index) {
-    //             try self.validateClauseType(field.ty);
-    //             try self.validateClauseType(inner_field.ty);
+    for (self.check_body_fields.items, 0..) |field, index| {
+        for (self.check_body_fields.items, 0..) |inner_field, inner_index| {
+            if (index != inner_index and field.namespace.hash == inner_field.namespace.hash) {
+                try self.validateClauseType(field.namespace, field.ty);
+                try self.validateClauseType(inner_field.namespace, inner_field.ty);
 
-    //             // for a rule, all the field names of clauses need to have same type
+                // for a rule, all the field names of clauses need to have same type
 
-    //             if (std.mem.eql(u8, field.rule.term_value.?, inner_field.rule.term_value.?) and
-    //                 std.mem.eql(u8, field.field.term_value.?, inner_field.field.term_value.?))
-    //             {
-    //                 if (!std.mem.eql(u8, field.ty.term_value.?, inner_field.ty.term_value.?)) {
-    //                     if (self.reporter) |reporter| {
-    //                         try reporter.preprocessorNamedFieldTypeMismatch(field.field, field.ty, inner_field.ty);
-    //                     }
-    //                     return error.PreprocessorFieldTypeMismatch;
-    //                 }
+                if (std.mem.eql(u8, field.rule.term_value.?, inner_field.rule.term_value.?) and
+                    std.mem.eql(u8, field.field.term_value.?, inner_field.field.term_value.?))
+                {
+                    if (!std.mem.eql(u8, field.ty.term_value.?, inner_field.ty.term_value.?)) {
+                        if (self.reporter) |reporter| {
+                            try reporter.preprocessorNamedFieldTypeMismatch(field.namespace.file, field.field, field.ty, inner_field.ty);
+                        }
+                        return error.PreprocessorFieldTypeMismatch;
+                    }
 
-    //                 // (Disabled) -- Fields can have different primariness
+                    if (field.primary_key) |primary_key| {
+                        if (inner_field.primary_key) |_| {} else {
+                            if (self.reporter) |reporter| {
+                                try reporter.preprocessorNamedFieldPrimarinessMismatch(field.namespace.file, field.field, inner_field.field, primary_key);
+                            }
+                            return error.PreprocessorFieldPrimarinessMismatch;
+                        }
+                    } else {
+                        if (inner_field.primary_key) |inner_primary_key| {
+                            if (self.reporter) |reporter| {
+                                try reporter.preprocessorNamedFieldPrimarinessMismatch(field.namespace.file, field.field, field.field, inner_primary_key);
+                            }
+                            return error.PreprocessorFieldPrimarinessMismatch;
+                        }
+                    }
+                }
 
-    //                 // if (field.primary_key) |primary_key| {
-    //                 //     if (inner_field.primary_key) |_| {} else {
-    //                 //         if (self.reporter) |reporter| {
-    //                 //             try reporter.preprocessorNamedFieldPrimarinessMismatch(field.field, inner_field.field, primary_key);
-    //                 //         }
-    //                 //         return error.PreprocessorFieldPrimarinessMismatch;
-    //                 //     }
-    //                 // } else {
-    //                 //     if (inner_field.primary_key) |inner_primary_key| {
-    //                 //         if (self.reporter) |reporter| {
-    //                 //             try reporter.preprocessorNamedFieldPrimarinessMismatch(field.field, field.field, inner_primary_key);
-    //                 //         }
-    //                 //         return error.PreprocessorFieldPrimarinessMismatch;
-    //                 //     }
-    //                 // }
-    //             }
+                // for a clause, all field indexes need to have same primariness and type (and fields need to have same length)
 
-    //             // for a clause, all field indexes need to have same primariness and type (and fields need to have same length)
+                if (compareNamespacedIdentifiers(field.clause_name, inner_field.clause_name)) {
+                    if (field.attribute_len != inner_field.attribute_len) {
+                        if (self.reporter) |reporter| {
+                            const location0 = namespacedIdLocation(field.clause_name);
+                            const location1 = namespacedIdLocation(inner_field.clause_name);
+                            try reporter.preprocessorFieldLenMismatch(field.namespace.file, location0, field.attribute_len, location1, inner_field.attribute_len);
+                        }
+                        return error.PreprocessorFieldLenMismatch;
+                    }
 
-    //             if (std.mem.eql(u8, field.clause_name.term_value.?, inner_field.clause_name.term_value.?)) {
-    //                 if (field.attribute_len != inner_field.attribute_len) {
-    //                     if (self.reporter) |reporter| {
-    //                         try reporter.preprocessorFieldLenMismatch(field.clause_name, field.attribute_len, inner_field.clause_name, inner_field.attribute_len);
-    //                     }
-    //                     return error.PreprocessorFieldLenMismatch;
-    //                 }
+                    if (field.index == inner_field.index) {
+                        if (!std.mem.eql(u8, field.ty.term_value.?, inner_field.ty.term_value.?)) {
+                            if (self.reporter) |reporter| {
+                                try reporter.preprocessorIndexedFieldTypeMismatch(field.namespace.file, field.index, field.ty, inner_field.ty);
+                            }
+                            return error.PreprocessorFieldTypeMismatch;
+                        }
 
-    //                 if (field.index == inner_field.index) {
-    //                     if (!std.mem.eql(u8, field.ty.term_value.?, inner_field.ty.term_value.?)) {
-    //                         if (self.reporter) |reporter| {
-    //                             try reporter.preprocessorIndexedFieldTypeMismatch(field.index, field.ty, inner_field.ty);
-    //                         }
-    //                         return error.PreprocessorFieldTypeMismatch;
-    //                     }
-
-    //                     if (field.primary_key) |primary_key| {
-    //                         if (inner_field.primary_key) |_| {} else {
-    //                             if (self.reporter) |reporter| {
-    //                                 try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.index, inner_field.field, primary_key);
-    //                             }
-    //                             return error.PreprocessorFieldPrimarinessMismatch;
-    //                         }
-    //                     } else {
-    //                         if (inner_field.primary_key) |inner_primary_key| {
-    //                             if (self.reporter) |reporter| {
-    //                                 try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.index, field.field, inner_primary_key);
-    //                             }
-    //                             return error.PreprocessorFieldPrimarinessMismatch;
-    //                         }
-    //                     }
-    //                 }
-    //             }
-    //         }
-    //     }
-    // }
+                        if (field.primary_key) |primary_key| {
+                            if (inner_field.primary_key) |_| {} else {
+                                if (self.reporter) |reporter| {
+                                    try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.namespace.file, field.index, inner_field.field, primary_key);
+                                }
+                                return error.PreprocessorFieldPrimarinessMismatch;
+                            }
+                        } else {
+                            if (inner_field.primary_key) |inner_primary_key| {
+                                if (self.reporter) |reporter| {
+                                    try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.namespace.file, field.index, field.field, inner_primary_key);
+                                }
+                                return error.PreprocessorFieldPrimarinessMismatch;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 pub fn validateTypeIdentifier(self: *Preprocessor, namespace: Namespace, identifier: Terminal(V.IDENTIFIER)) !Type {

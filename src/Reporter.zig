@@ -71,9 +71,9 @@ pub fn preprocessorInvalidClauseType(self: *Reporter, file: *NamespaceFile, ty: 
     try self.reportAtLocation(file, try allocPrint(self.allocator, "type '{s}' is not valid - only {s} are valid types", .{ ty.term_value.?, valid_types }), ty.location);
 }
 
-pub fn preprocessorFieldLenMismatch(self: *Reporter, file: *NamespaceFile, clause0: Terminal(V.IDENTIFIER), clause0_len: usize, clause1: Terminal(V.IDENTIFIER), clause1_len: usize) !void {
-    try self.reportAtLocation(file, try allocPrint(self.allocator, "clause has length {} here ", .{clause0_len}), clause0.location);
-    try self.reportAtLocation(file, try allocPrint(self.allocator, "but length {} here", .{clause1_len}), clause1.location);
+pub fn preprocessorFieldLenMismatch(self: *Reporter, file: *NamespaceFile, location0: Location, clause0_len: usize, location1: Location, clause1_len: usize) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "clause has length {} here ", .{clause0_len}), location0);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "but length {} here", .{clause1_len}), location1);
 }
 
 pub fn preprocessorIndexedFieldTypeMismatch(self: *Reporter, file: *NamespaceFile, field_index: usize, ty0: Terminal(V.IDENTIFIER), ty1: Terminal(V.IDENTIFIER)) !void {
