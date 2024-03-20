@@ -127,7 +127,8 @@ fn deletedMessage(deleted: Bool) String {
 
 ```Home()
 <div>
-    <form class="p-8" .save=[PostForm{ session, other: "asdf" } as PostId]>
+    // <form class="p-8" .save=[PostForm{ session, other: "asdf", wrong: 1 } as PostId]>
+    <div class="p-8">
         // <input type="hidden" .save=[PostId(session,  &post_id)] />
         <input class=[concat("p-4 border border-zinc-400 mr-2", keep(false, ""))] placeholder="Id" .save=[PostId(session, &post_id)] />
         <input class="p-4 border border-zinc-400 mr-2" placeholder="SetDeletedFalse" .save=[PostDeleted(session, false)] />
@@ -152,16 +153,16 @@ fn deletedMessage(deleted: Bool) String {
         <div .for=[comment_form in Post.Form{ deleted: false }]>
             <div>"Something Instance Id: " [&something]</div>
             <div class="text-2xl text-amber-300">"Comment Form Id: " [comment_form.id]</div>
-            <form .save=[comment_form as Comment]>
+            // <form .save=[comment_form as Comment]>
                 <input class="p-4 border border-zinc-400" placeholder="Body" .save=[CommentBody(session, comment_form.id, save_string)] />
-            </form>
+            // </form>
             <form .save=[CommentDeleted(session, comment_form.id, true)]>
                 <button type="submit" class="p-4 bg-amber-300 mt-2" type="submit">"Delete Comment"</button>
             </form>
         </div>
 
         <button class="p-4 bg-slate-400 mt-2" type="submit">"Create Post"</button>
-    </form>
+    </div>
 
     <div .for=[post in AllPosts{}]>
         <.Post2(post)>

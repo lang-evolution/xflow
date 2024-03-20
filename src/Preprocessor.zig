@@ -1121,45 +1121,45 @@ fn validateSaveExpr(self: *Preprocessor, namespace: Namespace, save_expr: expr.S
 
     for (save_expr.ptr.sep_items) |inner_save_expr| {
         switch (inner_save_expr) {
-            .ident => |ident| {
-                var matching_ty: ?Type = null;
-                for (updated_variables.items) |variable| {
-                    if (std.mem.eql(u8, ident.ident.term_value.?, variable.name.term_value.?)) {
-                        matching_ty = variable.ty;
-                    }
-                }
+            // .ident => |ident| {
+            //     var matching_ty: ?Type = null;
+            //     for (updated_variables.items) |variable| {
+            //         if (std.mem.eql(u8, ident.ident.term_value.?, variable.name.term_value.?)) {
+            //             matching_ty = variable.ty;
+            //         }
+            //     }
 
-                if (matching_ty) |inner_matching_ty| {
-                    switch (inner_matching_ty) {
-                        .item => {
-                            // Nothing to do
-                        },
-                        else => {
-                            if (self.reporter) |reporter| {
-                                try reporter.preprocessorWrongQueryPropType(namespace, try typeToString(self.allocator, inner_matching_ty), "<HeadClause>.Query", ident.ident.location);
-                            }
-                            return error.PreprocessorWrongQueryPropType;
-                        },
-                    }
-                } else {
-                    if (self.reporter) |reporter| {
-                        try reporter.preprocessorUndeclaredSingleVar(namespace, ident.ident.location);
-                    }
-                    return error.PreprocessorUndeclaredSingleVar;
-                }
-                _ = try self.namespacedIdentifierMatchesDeclaration(rule.BodyClause, namespace, ident.namespaced_var_name);
+            //     if (matching_ty) |inner_matching_ty| {
+            //         switch (inner_matching_ty) {
+            //             .item => {
+            //                 // Nothing to do
+            //             },
+            //             else => {
+            //                 if (self.reporter) |reporter| {
+            //                     try reporter.preprocessorWrongQueryPropType(namespace, try typeToString(self.allocator, inner_matching_ty), "<HeadClause>.Query", ident.ident.location);
+            //                 }
+            //                 return error.PreprocessorWrongQueryPropType;
+            //             },
+            //         }
+            //     } else {
+            //         if (self.reporter) |reporter| {
+            //             try reporter.preprocessorUndeclaredSingleVar(namespace, ident.ident.location);
+            //         }
+            //         return error.PreprocessorUndeclaredSingleVar;
+            //     }
+            //     _ = try self.namespacedIdentifierMatchesDeclaration(rule.BodyClause, namespace, ident.namespaced_var_name);
 
-                // TODO validate that correct fields exist
+            //     // TODO validate that correct fields exist
 
-                // const check_body_field = try self.validateBodyClause(ident.var_name, null);
-                // try rule_heads.append(check_body_field.rule.term_value.?);
-            },
-            .query => |query| {
-                _ = try self.validateQuery(namespace, query.query, updated_variables.items);
-                // const check_body_field = try self.validateBodyClause(query.var_name, null);
-                // try rule_heads.append(check_body_field.rule.term_value.?);
-                _ = try self.namespacedIdentifierMatchesDeclaration(rule.BodyClause, namespace, query.namespaced_var_name);
-            },
+            //     // const check_body_field = try self.validateBodyClause(ident.var_name, null);
+            //     // try rule_heads.append(check_body_field.rule.term_value.?);
+            // },
+            // .query => |query| {
+            //     _ = try self.validateQuery(namespace, query.query, updated_variables.items);
+            //     // const check_body_field = try self.validateBodyClause(query.var_name, null);
+            //     // try rule_heads.append(check_body_field.rule.term_value.?);
+            //     _ = try self.namespacedIdentifierMatchesDeclaration(rule.BodyClause, namespace, query.namespaced_var_name);
+            // },
             .str => |str| {
                 try self.validateSaveOrDeleteStruct(namespace, str, updated_variables.items);
                 // try rule_heads.append(rule_name);

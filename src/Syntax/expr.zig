@@ -168,16 +168,16 @@ pub const SaveOrDeleteStruct = struct {
 // };
 
 pub const SaveStructOrQuery = union(enum) {
-    ident: struct {
-        ident: Terminal(V.IDENTIFIER),
-        _0: Terminal(V.KEYWORD_AS),
-        namespaced_var_name: NamespacedIdentifier,
-    },
-    query: struct {
-        query: Query,
-        _0: Terminal(V.KEYWORD_AS),
-        namespaced_var_name: NamespacedIdentifier,
-    },
+    // ident: struct {
+    //     ident: Terminal(V.IDENTIFIER),
+    //     _0: Terminal(V.KEYWORD_AS),
+    //     namespaced_var_name: NamespacedIdentifier,
+    // },
+    // query: struct {
+    //     query: Query,
+    //     _0: Terminal(V.KEYWORD_AS),
+    //     namespaced_var_name: NamespacedIdentifier,
+    // },
     str: SaveOrDeleteStruct,
 };
 
