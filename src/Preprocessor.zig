@@ -616,26 +616,13 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
             }
 
             if (optToOpt(prop_or_call.call_w_braces)) |call_w_braces| {
-                var inner_namespace = namespace;
-                var function_within_namespace = items[0];
+                const namespaced_inner_function = try self.namespacedIdentifierMatchesDeclaration(function.Function, namespace, prop_or_call.property);
+                const inner_function = namespaced_inner_function.value;
 
-                if (items.len == 2) {
-                    function_within_namespace = items[1];
+                var function_args: []const function.FunctionArg = &.{};
 
-                    var found_import = false;
-                    for (self.imports.items) |inner_import| {
-                        if (std.mem.eql(u8, items[0].term_value.?, inner_import.value.name.term_value.?)) {
-                            inner_namespace = inner_import.import_namespace;
-                            found_import = true;
-                            break;
-                        }
-                    }
-                    if (!found_import) {
-                        if (self.reporter) |reporter| {
-                            try reporter.preprocessorImportMissing(namespace, items[0].term_value.?, items[0].location);
-                        }
-                        return error.PreprocessorImportMissing;
-                    }
+                if (optToOpt(inner_function.args)) |args| {
+                    function_args = args.sep_items;
                 }
 
                 var function_called_with: []const expr.Value = &.{};
@@ -644,59 +631,28 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
                     function_called_with = args.sep_items;
                 }
 
-                for (self.declarations.items) |declaration| {
-                    if (declaration.namespace.hash == inner_namespace.hash) {
-                        switch (declaration.variant) {
-                            .function => |inner_function| {
-                                if (std.mem.eql(u8, inner_function.name.term_value.?, function_within_namespace.term_value.?)) {
-                                    var function_args: []const function.FunctionArg = &.{};
+                if (function_called_with.len != function_args.len) {
+                    if (self.reporter) |reporter| {
+                        try reporter.preprocessorWrongArity(namespace, namespaced_inner_function.namespace, items[1], inner_function.name, function_called_with.len, function_args.len);
+                    }
+                    return error.PreprocessorWrongArity;
+                } else {
+                    for (function_called_with, function_args) |called_with, arg| {
+                        const arg_ty = try self.validateTypeIdentifier(namespace, arg.ty);
+                        const called_with_ty = try self.validateValue(namespace, called_with, variables);
+                        const arg_str = try typeToString(self.allocator, arg_ty);
+                        const called_with_str = try typeToString(self.allocator, called_with_ty);
 
-                                    if (optToOpt(inner_function.args)) |args| {
-                                        function_args = args.sep_items;
-                                    }
-
-                                    if (function_called_with.len != function_args.len) {
-                                        if (self.reporter) |reporter| {
-                                            try reporter.preprocessorWrongArity(namespace, inner_namespace, items[1], inner_function.name, function_called_with.len, function_args.len);
-                                        }
-                                        return error.PreprocessorWrongArity;
-                                    } else {
-                                        for (function_called_with, function_args) |called_with, arg| {
-                                            const arg_ty = try self.validateTypeIdentifier(namespace, arg.ty);
-                                            const called_with_ty = try self.validateValue(namespace, called_with, variables);
-                                            const arg_str = try typeToString(self.allocator, arg_ty);
-                                            const called_with_str = try typeToString(self.allocator, called_with_ty);
-
-                                            if (!compareTypes(arg_ty, called_with_ty)) {
-                                                if (self.reporter) |reporter| {
-                                                    try reporter.preprocessorWrongArgType(namespace, inner_namespace, arg_str, called_with_str, calcValueLocation(called_with), Location.range(arg.name.location, arg.ty.location));
-                                                }
-                                                return error.PreprocessorWrongArgType;
-                                            }
-                                        }
-                                    }
-
-                                    return try self.validateTypeIdentifier(namespace, inner_function.return_type);
-                                }
-                            },
-                            else => {},
+                        if (!compareTypes(arg_ty, called_with_ty)) {
+                            if (self.reporter) |reporter| {
+                                try reporter.preprocessorWrongArgType(namespace, namespaced_inner_function.namespace, arg_str, called_with_str, calcValueLocation(called_with), Location.range(arg.name.location, arg.ty.location));
+                            }
+                            return error.PreprocessorWrongArgType;
                         }
                     }
                 }
 
-                // Function not Found
-
-                if (items.len == 2) {
-                    if (self.reporter) |reporter| {
-                        try reporter.preprocessorImportDoesNotContainFunction(namespace, items[0], items[1]);
-                    }
-                    return error.PreprocessorImportDoesNotContainFunction;
-                } else {
-                    if (self.reporter) |reporter| {
-                        try reporter.preprocessorCurrentNamespaceDoesNotContainFunction(namespace, items[0]);
-                    }
-                    return error.PreprocessorCurrentNamespaceDoesNotContainFunction;
-                }
+                return try self.validateTypeIdentifier(namespace, inner_function.return_type);
             } else {
                 if (items.len == 1 or items.len == 2) {
                     const item = items[0];
@@ -822,9 +778,9 @@ pub fn typeToString(allocator: std.mem.Allocator, ty: Type) ![]const u8 {
     unreachable;
 }
 
-fn namespacedIdentifierMatchesRule(self: *Preprocessor, namespace: Namespace, namespaced_ident: expr.NamespacedIdentifier) !Namespaced(rule.Rule) {
+fn namespacedIdentifierMatchesDeclaration(self: *Preprocessor, comptime T: type, namespace: Namespace, namespaced_ident: expr.NamespacedIdentifier) !Namespaced(T) {
     const items = namespaced_ident.sep_items;
-    var rule_within_namespace = items[0];
+    var decl_within_namespace = items[0];
 
     if (items.len > 2) {
         if (self.reporter) |reporter| {
@@ -832,7 +788,7 @@ fn namespacedIdentifierMatchesRule(self: *Preprocessor, namespace: Namespace, na
         }
         return error.PreprocessorMaxOneProperty;
     } else if (items.len == 2) {
-        rule_within_namespace = items[1];
+        decl_within_namespace = items[1];
     }
 
     const prev_namespace = namespace;
@@ -857,21 +813,40 @@ fn namespacedIdentifierMatchesRule(self: *Preprocessor, namespace: Namespace, na
 
     for (self.declarations.items) |declaration| {
         if (declaration.namespace.hash == inner_namespace.hash) {
-            switch (declaration.variant) {
-                .rule => |inner_rule| {
-                    if (std.mem.eql(u8, inner_rule.head.name.term_value.?, rule_within_namespace.term_value.?)) {
-                        return .{ .value = inner_rule, .namespace = inner_namespace };
-                    }
-                },
-                else => {},
+            if (comptime T == rule.Rule) {
+                switch (declaration.variant) {
+                    .rule => |inner_rule| {
+                        if (std.mem.eql(u8, inner_rule.head.name.term_value.?, decl_within_namespace.term_value.?)) {
+                            return .{ .value = inner_rule, .namespace = inner_namespace };
+                        }
+                    },
+                    else => {},
+                }
+            } else if (comptime T == function.Function) {
+                switch (declaration.variant) {
+                    .function => |inner_function| {
+                        if (std.mem.eql(u8, inner_function.name.term_value.?, decl_within_namespace.term_value.?)) {
+                            return .{ .value = inner_function, .namespace = inner_namespace };
+                        }
+                    },
+                    else => {},
+                }
+            } else {
+                @compileError("Unsupported Declaration Type");
             }
         }
     }
 
     if (self.reporter) |reporter| {
-        try reporter.preprocessorInvalidQueryName(namespace, rule_within_namespace, inner_namespace.rel_path);
+        var declaration_ty_str: []const u8 = "";
+        if (comptime T == rule.Rule) {
+            declaration_ty_str = "rule head";
+        } else if (comptime T == function.Function) {
+            declaration_ty_str = "function";
+        }
+        try reporter.preprocessorInvalidDeclarationName(namespace, declaration_ty_str, decl_within_namespace, inner_namespace.rel_path);
     }
-    return error.PreprocessorInvalidQueryName;
+    return error.PreprocessorInvalidDeclarationName;
 }
 
 fn namespacedIdentifierToNameAndLocation(self: *Preprocessor, namespaced_ident: expr.NamespacedIdentifier) !NameAndLocation {
@@ -894,7 +869,7 @@ fn namespacedIdentifierToNameAndLocation(self: *Preprocessor, namespaced_ident: 
 }
 
 fn validateQuery(self: *Preprocessor, namespace: Namespace, query: expr.Query, variables: []const Variable) !Type {
-    const valid_namespaced_rule = try self.namespacedIdentifierMatchesRule(namespace, query.namespaced_head_clause_name);
+    const valid_namespaced_rule = try self.namespacedIdentifierMatchesDeclaration(rule.Rule, namespace, query.namespaced_head_clause_name);
     const valid_head_clause = valid_namespaced_rule.value.head.name.term_value.?;
     const query_name_and_location = try self.namespacedIdentifierToNameAndLocation(query.namespaced_head_clause_name);
 
@@ -959,8 +934,6 @@ fn validateQuery(self: *Preprocessor, namespace: Namespace, query: expr.Query, v
                 }
                 return error.PreprocessorNonExistantQueryProp;
             }
-
-            // TODO ensure field type matches attribute of rule
         }
     }
 
@@ -1745,9 +1718,6 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
 }
 
 pub fn validateFunctions(self: *Preprocessor) !void {
-
-    // TODO validate that return exists
-
     for (self.functions.items) |inner_function| {
         var variables = std.ArrayList(Variable).init(self.allocator);
 

@@ -138,8 +138,8 @@ pub fn preprocessorInvalidRulePropType(self: *Reporter, file: Namespace, ty: Ter
     try self.reportAtLocation(file, try allocPrint(self.allocator, "type '{s}' was defined here", .{ty.term_value.?}), ty.location);
 }
 
-pub fn preprocessorInvalidQueryName(self: *Reporter, file: Namespace, query_head: Terminal(V.IDENTIFIER), rel_path: []const u8) !void {
-    try self.reportAtLocation(file, try allocPrint(self.allocator, "rule head '{s}' is not defined in file {s}", .{ query_head.term_value.?, rel_path }), query_head.location);
+pub fn preprocessorInvalidDeclarationName(self: *Reporter, file: Namespace, variant: []const u8, name: Terminal(V.IDENTIFIER), rel_path: []const u8) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "{s} '{s}' is not defined in file {s}", .{ variant, name.term_value.?, rel_path }), name.location);
 }
 
 pub fn preprocessorNonExistantQueryProp(self: *Reporter, file: Namespace, rule_head: Preprocessor.NameAndLocation, query_head: Terminal(V.IDENTIFIER), valid_attribute_names: []const []const u8) !void {

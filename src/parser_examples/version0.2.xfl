@@ -64,7 +64,7 @@ fn right(a: Int) Int {
     if(false) {
         return 0;
     } else if (false) {
-        // return 0;
+        return 0;
     } else {
         return 0;
     }
@@ -86,18 +86,14 @@ fn addOneToFloat(float: Float) Float {
 }
 
 fn sum(prev: Int, next: Int) Int {
-    // return add(prev, next);
-    return 0;
+    return std.asdf() + next;
 }
 
 fn max(prev: Int, next: Int) Int {
-    if (false) {
+    if (next > prev) {
         return next;
-    } else if (false) {
-        // ignore this
-        var a: String = "";
     } else {
-        return 0;
+        return prev;
     }
 }
 
