@@ -134,7 +134,7 @@ pub fn preprocessorInvalidPropType(self: *Reporter, file: Namespace, ty_name: []
 
 pub fn preprocessorInvalidRulePropType(self: *Reporter, file: Namespace, ty: Terminal(V.IDENTIFIER), property: Terminal(V.IDENTIFIER), valid_item_properties: []const []const u8) !void {
     const valid_types = try std.mem.join(self.allocator, ", ", valid_item_properties);
-    try self.reportAtLocation(file, try allocPrint(self.allocator, "invalid property '{s}' - type '{s}' has properties: {s}", .{ property.term_value.?, ty.term_value.?, valid_types }), property.location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "invalid property '{s}' - type '{s}' has propertie(s): {s}", .{ property.term_value.?, ty.term_value.?, valid_types }), property.location);
     try self.reportAtLocation(file, try allocPrint(self.allocator, "type '{s}' was defined here", .{ty.term_value.?}), ty.location);
 }
 
@@ -172,7 +172,7 @@ pub fn preprocessorNonMatchingBodyClause(self: *Reporter, file: Namespace, rule:
 }
 
 pub fn preprocessorClauseLenMismatch(self: *Reporter, file: Namespace, clause: Terminal(V.IDENTIFIER), expected_len: usize, actual_len: usize) !void {
-    try self.reportAtLocation(file, try allocPrint(self.allocator, "clause '{s}' needs {} params, but was given {}", .{ clause.term_value.?, expected_len, actual_len }), clause.location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "clause '{s}' needs {} param(s), but was given {}", .{ clause.term_value.?, expected_len, actual_len }), clause.location);
 }
 
 pub fn preprocessorUndeclaredTemplateName(self: *Reporter, file: Namespace, template_ref: Terminal(V.TEMPLATE_REF), valid_template_names: []const []const u8) !void {
