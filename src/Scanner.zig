@@ -290,7 +290,8 @@ fn scanToken(self: *Scanner) void {
                 self.appendToken(V.DOT_KEYWORD_INIT);
             } else if (self.matchKeyword("save", true)) {
                 self.appendToken(V.DOT_KEYWORD_SAVE);
-            } else if (!self.templateRef()) {
+            } else {
+            // } else if (!self.templateRef()) {
                 self.appendToken(V.DOT);
             }
         },

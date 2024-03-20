@@ -125,7 +125,7 @@ pub fn preprocessorUndeclaredSingleVar(self: *Reporter, file: Namespace, locatio
 }
 
 pub fn preprocessorMaxOneProperty(self: *Reporter, file: Namespace, location: Location) !void {
-    try self.reportAtLocation(file, try allocPrint(self.allocator, "variables with more than one property are not supported", .{}), location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "more than one sub-property is not supported", .{}), location);
 }
 
 pub fn preprocessorInvalidPropType(self: *Reporter, file: Namespace, ty_name: []const u8, location: Location) !void {
@@ -180,19 +180,19 @@ pub fn preprocessorUndeclaredTemplateName(self: *Reporter, file: Namespace, temp
     try self.reportAtLocation(file, try allocPrint(self.allocator, "template '{s}' is not declared - template must be one of: {s}", .{ template_ref.term_value.?, valid_template_names_combined }), template_ref.location);
 }
 
-pub fn preprocessorTemplateMissingChildrenArg(self: *Reporter, file: Namespace, template_ref: Terminal(V.TEMPLATE_REF), template_args_location: Location) !void {
+pub fn preprocessorTemplateMissingChildrenArg(self: *Reporter, file: Namespace, template_ref: Preprocessor.NameAndLocation, template_args_location: Location) !void {
     try self.reportAtLocation(file, try allocPrint(self.allocator, "template missing 'children: HTML' as its first arg", .{}), template_args_location);
-    try self.reportAtLocation(file, try allocPrint(self.allocator, "or convert this template call to immediate closing in the format '<.{s} ... />'", .{template_ref.term_value.?}), template_ref.location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "or convert this template call to immediate closing in the format '<.{s} ... />'", .{template_ref.name}), template_ref.location);
 }
 
-pub fn preprocessorDelayedTemplateArgLenMismatch(self: *Reporter, file: Namespace, template_call: Terminal(V.TEMPLATE_REF), expected_len: usize, actual_len: usize, template_args_location: Location, template_call_args_location: Location) !void {
-    const template_name = template_call.term_value.?;
+pub fn preprocessorDelayedTemplateArgLenMismatch(self: *Reporter, file: Namespace, template_call: Preprocessor.NameAndLocation, expected_len: usize, actual_len: usize, template_args_location: Location, template_call_args_location: Location) !void {
+    const template_name = template_call.name;
     try self.reportAtLocation(file, try allocPrint(self.allocator, "template call '{s}' needs {} params, but was given {}\n(note: for elements in the format '<.{s} ..>..<.{s}/>' the template definition has additional implicit first 'children: HTML' arg)", .{ template_name, expected_len, actual_len, template_name, template_name }), template_call_args_location);
     try self.reportAtLocation(file, try allocPrint(self.allocator, "template '{s}' args are defined here", .{template_name}), template_args_location);
 }
 
-pub fn preprocessorImmediateTemplateArgLenMismatch(self: *Reporter, file: Namespace, template_call: Terminal(V.TEMPLATE_REF), expected_len: usize, actual_len: usize, template_args_location: Location, template_call_args_location: Location) !void {
-    const template_name = template_call.term_value.?;
+pub fn preprocessorImmediateTemplateArgLenMismatch(self: *Reporter, file: Namespace, template_call: Preprocessor.NameAndLocation, expected_len: usize, actual_len: usize, template_args_location: Location, template_call_args_location: Location) !void {
+    const template_name = template_call.name;
     try self.reportAtLocation(file, try allocPrint(self.allocator, "template call '{s}' needs {} params, but was given {}", .{ template_name, expected_len, actual_len }), template_call_args_location);
     try self.reportAtLocation(file, try allocPrint(self.allocator, "template '{s}' args are defined here", .{template_name}), template_args_location);
 }

@@ -65,6 +65,7 @@ pub const DeclarationVariant = union(enum) {
     import: import.Import,
     function: function.Function,
     rule: rule.Rule,
+    template: template.Template,
 };
 
 pub const Declaration = struct {
@@ -831,6 +832,15 @@ fn namespacedIdentifierMatchesDeclaration(self: *Preprocessor, comptime T: type,
                     },
                     else => {},
                 }
+            } else if (comptime T == template.Template) {
+                switch (declaration.variant) {
+                    .template => |inner_template| {
+                        if (std.mem.eql(u8, inner_template.name.term_value.?, decl_within_namespace.term_value.?)) {
+                            return .{ .value = inner_template, .namespace = inner_namespace };
+                        }
+                    },
+                    else => {},
+                }
             } else {
                 @compileError("Unsupported Declaration Type");
             }
@@ -843,14 +853,16 @@ fn namespacedIdentifierMatchesDeclaration(self: *Preprocessor, comptime T: type,
             declaration_ty_str = "rule head";
         } else if (comptime T == function.Function) {
             declaration_ty_str = "function";
+        } else if (comptime T == template.Template) {
+            declaration_ty_str = "template";
         }
         try reporter.preprocessorInvalidDeclarationName(namespace, declaration_ty_str, decl_within_namespace, inner_namespace.rel_path);
     }
     return error.PreprocessorInvalidDeclarationName;
 }
 
-fn namespacedIdentifierToNameAndLocation(self: *Preprocessor, namespaced_ident: expr.NamespacedIdentifier) !NameAndLocation {
-    var list = std.ArrayList([]const u8).init(self.allocator);
+pub fn namespacedIdentifierToNameAndLocation(allocator: std.mem.Allocator, namespaced_ident: expr.NamespacedIdentifier) !NameAndLocation {
+    var list = std.ArrayList([]const u8).init(allocator);
     const items = namespaced_ident.sep_items;
     var location = items[0].location;
     if (items.len > 1) {
@@ -861,7 +873,7 @@ fn namespacedIdentifierToNameAndLocation(self: *Preprocessor, namespaced_ident: 
         try list.append(terminal.term_value.?);
     }
 
-    const name = try std.mem.join(self.allocator, ".", list.items);
+    const name = try std.mem.join(allocator, ".", list.items);
     return .{
         .name = name,
         .location = location,
@@ -871,7 +883,7 @@ fn namespacedIdentifierToNameAndLocation(self: *Preprocessor, namespaced_ident: 
 fn validateQuery(self: *Preprocessor, namespace: Namespace, query: expr.Query, variables: []const Variable) !Type {
     const valid_namespaced_rule = try self.namespacedIdentifierMatchesDeclaration(rule.Rule, namespace, query.namespaced_head_clause_name);
     const valid_head_clause = valid_namespaced_rule.value.head.name.term_value.?;
-    const query_name_and_location = try self.namespacedIdentifierToNameAndLocation(query.namespaced_head_clause_name);
+    const query_name_and_location = try namespacedIdentifierToNameAndLocation(self.allocator, query.namespaced_head_clause_name);
 
     if (optToOpt(query.query_vals)) |query_vals| {
         for (query_vals.sep_items) |query_val| {
@@ -1203,98 +1215,73 @@ fn validateAttributes(self: *Preprocessor, namespace: Namespace, attributes: Opt
     return new_variables.items;
 }
 
-fn validateRef(self: *Preprocessor, namespace: Namespace, ref: Terminal(V.TEMPLATE_REF), args: Optional(html.RefArgs), variables: []const Variable, delayed: bool, template_call_args_location: Location) !void {
+fn validateRef(self: *Preprocessor, namespace: Namespace, namespaced_ident: expr.NamespacedIdentifier, args: Optional(html.RefArgs), variables: []const Variable, delayed: bool, template_call_args_location: Location) !void {
+    const namespaced_matching_template = try self.namespacedIdentifierMatchesDeclaration(template.Template, namespace, namespaced_ident);
+    const inner_matching_template = namespaced_matching_template.value;
+    const template_args_location = Location.range(inner_matching_template._1.location, inner_matching_template._2.location);
+    const namespaced_ident_name_and_location = try namespacedIdentifierToNameAndLocation(self.allocator, namespaced_ident);
 
-    // TODO
+    if (delayed) {
+        if (optToOpt(inner_matching_template.args)) |inner_args| {
+            if (inner_args.sep_items.len < 1 or inner_args.sep_items[0].ty.sep_items.len != 1 or
+                !std.mem.eql(u8, inner_args.sep_items[0].ty.sep_items[0].term_value.?, "HTML"))
+            {
+                if (self.reporter) |reporter| {
+                    try reporter.preprocessorTemplateMissingChildrenArg(namespace, namespaced_ident_name_and_location, template_args_location);
+                }
+                return error.PreprocessorTemplateMissingChildrenArg;
+            }
+        } else {
+            if (self.reporter) |reporter| {
+                try reporter.preprocessorTemplateMissingChildrenArg(namespace, namespaced_ident_name_and_location, template_args_location);
+            }
+            return error.PreprocessorTemplateMissingChildrenArg;
+        }
+    }
 
-    _ = self;
-    _ = namespace;
-    _ = ref;
-    _ = args;
-    _ = variables;
-    _ = delayed;
-    _ = template_call_args_location;
+    var template_args = std.ArrayList(template.TemplateArg).init(self.allocator);
+    var call_args = std.ArrayList(expr.Value).init(self.allocator);
 
-    // var valid_template_names = std.ArrayList([]const u8).init(self.allocator);
-    // var matching_template: ?template.Template = null;
+    if (optToOpt(inner_matching_template.args)) |inner_template_args| {
+        for (inner_template_args.sep_items, 0..) |template_arg, template_arg_index| {
+            // Skip the 'children: HTML' arg since it's added later
+            if (!delayed or template_arg_index != 0) {
+                try template_args.append(template_arg);
+            }
+        }
+    }
 
-    // for (self.templates.items) |inner_template| {
-    //     if (std.mem.eql(u8, ref.term_value.?, inner_template.name.term_value.?)) {
-    //         matching_template = inner_template;
-    //     }
-    //     try valid_template_names.append(inner_template.name.term_value.?);
-    // }
+    if (optToOpt(args)) |inner_args| {
+        try call_args.appendSlice(inner_args.sep_items);
+    }
 
-    // if (matching_template) |inner_matching_template| {
-    //     const template_args_location = Location.range(inner_matching_template._1.location, inner_matching_template._2.location);
+    if (template_args.items.len != call_args.items.len) {
+        if (delayed) {
+            if (self.reporter) |reporter| {
+                try reporter.preprocessorDelayedTemplateArgLenMismatch(namespace, namespaced_ident_name_and_location, template_args.items.len, call_args.items.len, template_args_location, template_call_args_location);
+            }
+            return error.PreprocessorDelayedTemplateArgLenMismatch;
+        } else {
+            if (self.reporter) |reporter| {
+                try reporter.preprocessorImmediateTemplateArgLenMismatch(namespace, namespaced_ident_name_and_location, template_args.items.len, call_args.items.len, template_args_location, template_call_args_location);
+            }
+            return error.PreprocessorImmediateTemplateArgLenMismatch;
+        }
+    } else {
+        for (template_args.items, call_args.items) |template_arg, call_arg| {
+            const call_arg_ty = try self.validateValue(namespace, call_arg, variables);
+            const call_arg_ty_str = try typeToString(self.allocator, call_arg_ty);
+            const template_arg_ty = try self.validateType(namespace, template_arg.ty);
+            const template_arg_ty_str = try typeToString(self.allocator, template_arg_ty);
 
-    //     if (delayed) {
-    //         if (optToOpt(inner_matching_template.args)) |inner_args| {
-    //             if (inner_args.sep_items.len < 1 or inner_args.sep_items[0].ty.sep_items.len != 1 or
-    //                 !std.mem.eql(u8, inner_args.sep_items[0].ty.sep_items[0].term_value.?, "HTML"))
-    //             {
-    //                 if (self.reporter) |reporter| {
-    //                     try reporter.preprocessorTemplateMissingChildrenArg(namespace, ref, template_args_location);
-    //                 }
-    //                 return error.PreprocessorTemplateMissingChildrenArg;
-    //             }
-    //         } else {
-    //             if (self.reporter) |reporter| {
-    //                 try reporter.preprocessorTemplateMissingChildrenArg(namespace, ref, template_args_location);
-    //             }
-    //             return error.PreprocessorTemplateMissingChildrenArg;
-    //         }
-    //     }
-
-    //     var template_args = std.ArrayList(template.TemplateArg).init(self.allocator);
-    //     var call_args = std.ArrayList(expr.Value).init(self.allocator);
-
-    //     if (optToOpt(inner_matching_template.args)) |inner_template_args| {
-    //         for (inner_template_args.sep_items, 0..) |template_arg, template_arg_index| {
-    //             // Skip the 'children: HTML' arg since it's added later
-    //             if (!delayed or template_arg_index != 0) {
-    //                 try template_args.append(template_arg);
-    //             }
-    //         }
-    //     }
-
-    //     if (optToOpt(args)) |inner_args| {
-    //         try call_args.appendSlice(inner_args.sep_items);
-    //     }
-
-    //     if (template_args.items.len != call_args.items.len) {
-    //         if (delayed) {
-    //             if (self.reporter) |reporter| {
-    //                 try reporter.preprocessorDelayedTemplateArgLenMismatch(namespace, ref, template_args.items.len, call_args.items.len, template_args_location, template_call_args_location);
-    //             }
-    //             return error.PreprocessorDelayedTemplateArgLenMismatch;
-    //         } else {
-    //             if (self.reporter) |reporter| {
-    //                 try reporter.preprocessorImmediateTemplateArgLenMismatch(namespace, ref, template_args.items.len, call_args.items.len, template_args_location, template_call_args_location);
-    //             }
-    //             return error.PreprocessorImmediateTemplateArgLenMismatch;
-    //         }
-    //     } else {
-    //         for (template_args.items, call_args.items) |template_arg, call_arg| {
-    //             const call_arg_ty = try self.validateValue(call_arg, variables);
-    //             const call_arg_ty_str = try typeToString(self.allocator, call_arg_ty);
-    //             const template_arg_ty = try self.validateType(template_arg.ty);
-    //             const template_arg_ty_str = try typeToString(self.allocator, template_arg_ty);
-
-    //             if (!compareTypes(call_arg_ty, template_arg_ty)) {
-    //                 if (self.reporter) |reporter| {
-    //                     try reporter.preprocessorWrongQueryPropType(namespace, call_arg_ty_str, template_arg_ty_str, calcValueLocation(call_arg));
-    //                 }
-    //                 return error.PreprocessorWrongQueryPropType;
-    //             }
-    //         }
-    //     }
-    // } else {
-    //     if (self.reporter) |reporter| {
-    //         try reporter.preprocessorUndeclaredTemplateName(namespace, ref, valid_template_names.items);
-    //     }
-    //     return error.PreprocessorUndeclaredTemplateName;
-    // }
+            if (!compareTypes(call_arg_ty, template_arg_ty)) {
+                if (self.reporter) |reporter| {
+                    try reporter.preprocessorWrongQueryPropType(namespace, call_arg_ty_str, template_arg_ty_str, calcValueLocation(call_arg));
+                }
+                return error.PreprocessorWrongQueryPropType;
+            }
+        }
+    }
 }
 
 fn validateHtml(self: *Preprocessor, namespace: Namespace, inner_html: html.HTML, variables: []const Variable) !void {
@@ -1840,6 +1827,10 @@ pub fn initDeclarations(self: *Preprocessor) !std.ArrayList(Declaration) {
 
     for (self.functions.items) |inner_import| {
         try declarations.append(try createDeclaration(.{ .function = inner_import.value }, inner_import.namespace, inner_import.value.name));
+    }
+
+    for (self.templates.items) |inner_import| {
+        try declarations.append(try createDeclaration(.{ .template = inner_import.value }, inner_import.namespace, inner_import.value.name));
     }
 
     return declarations;

@@ -86,7 +86,7 @@ fn addOneToFloat(float: Float) Float {
 }
 
 fn sum(prev: Int, next: Int) Int {
-    return std.asdf() + next;
+    return prev + next;
 }
 
 fn max(prev: Int, next: Int) Int {
@@ -105,7 +105,7 @@ fn deletedMessage(deleted: Bool) String {
     }
 }
 
-```Post(children: HTML, post: AllPosts.Item)
+```Post2(children: HTML, post: AllPosts.Item)
 <div>
     // <div .init=['asdf' as something]>
     //     <div>[something]</div>
@@ -164,9 +164,9 @@ fn deletedMessage(deleted: Bool) String {
     </form>
 
     <div .for=[post in AllPosts{}]>
-        <.Post(post)>
+        <.Post2(post, 1)>
             "stuff"
-        </.Post>
+        </.Post2>
     </div>
 </div>
 ```

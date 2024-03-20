@@ -164,6 +164,17 @@ const ParserErrors = error{
     B_match_open_missing,
 };
 
+fn fieldValueToNameAndLocation(self: *Parser, value: anytype) !Preprocessor.NameAndLocation {
+    if (@TypeOf(value) == Terminal(V.IDENTIFIER)) {
+        return .{
+            .name = value.term_value.?,
+            .location = value.location,
+        };
+    } else {
+        return Preprocessor.namespacedIdentifierToNameAndLocation(self.allocator, value);
+    }
+}
+
 fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) {
     if (comptime getSeparator(T)) |separator| {
         const arr_type = @typeInfo(T).Struct.fields[0].type;
@@ -271,14 +282,16 @@ fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) 
                             try prev_failures.appendSlice(success.prev_failures.items);
                             @field(result, field.name) = field_value;
                             if (comptime std.mem.eql(u8, field.name, "B_match_open")) {
-                                matching_field = field_value.term_value.?;
-                                matching_field_location = field_value.location;
+                                const name_and_location = try self.fieldValueToNameAndLocation(field_value);
+                                matching_field = name_and_location.name;
+                                matching_field_location = name_and_location.location;
                             }
                             if (comptime std.mem.eql(u8, field.name, "B_match_close")) {
+                                const name_and_location = try self.fieldValueToNameAndLocation(field_value);
                                 if (matching_field) |matching_field_inner| {
-                                    if (!std.mem.eql(u8, matching_field_inner, field_value.term_value.?)) {
+                                    if (!std.mem.eql(u8, matching_field_inner, name_and_location.name)) {
                                         if (self.reporter) |reporter| {
-                                            try reporter.parseOpenCloseMismatch(self.namespace, matching_field_inner, matching_field_location.?, field_value.term_value.?, field_value.location);
+                                            try reporter.parseOpenCloseMismatch(self.namespace, matching_field_inner, matching_field_location.?, name_and_location.name, name_and_location.location);
                                         }
                                         return error.ParserOpenCloseMismatch;
                                     }

@@ -74,28 +74,31 @@ pub const RefArgs = Separated(V.COMMA, expr.Value);
 
 pub const ImmediateRef = struct {
     _0: Terminal(V.LESS_THAN),
-    ref: Terminal(V.TEMPLATE_REF),
-    _1: Terminal(V.LEFT_BRACE),
+    _1: Terminal(V.DOT),
+    ref: expr.NamespacedIdentifier,
+    _2: Terminal(V.LEFT_BRACE),
     args: Optional(RefArgs),
-    _2: Terminal(V.RIGHT_BRACE),
-    _3: Terminal(V.FORWARD_SLASH),
-    _4: Terminal(V.GREATER_THAN),
+    _3: Terminal(V.RIGHT_BRACE),
+    _4: Terminal(V.FORWARD_SLASH),
+    _5: Terminal(V.GREATER_THAN),
 };
 
 pub const DelayedRef = struct {
     _0: Terminal(V.LESS_THAN),
-    B_match_open: Terminal(V.TEMPLATE_REF),
-    _1: Terminal(V.LEFT_BRACE),
+    _1: Terminal(V.DOT),
+    B_match_open: expr.NamespacedIdentifier,
+    _2: Terminal(V.LEFT_BRACE),
     args: Optional(RefArgs),
-    _2: Terminal(V.RIGHT_BRACE),
-    _3: Terminal(V.GREATER_THAN),
+    _3: Terminal(V.RIGHT_BRACE),
+    _4: Terminal(V.GREATER_THAN),
 
     children: []HTML,
 
-    _4: Terminal(V.LESS_THAN),
-    _5: Terminal(V.FORWARD_SLASH),
-    B_match_close: Terminal(V.TEMPLATE_REF),
-    _6: Terminal(V.GREATER_THAN),
+    _5: Terminal(V.LESS_THAN),
+    _6: Terminal(V.FORWARD_SLASH),
+    _7: Terminal(V.DOT),
+    B_match_close: expr.NamespacedIdentifier,
+    _8: Terminal(V.GREATER_THAN),
 };
 
 pub const EmbeddedValue = struct {
