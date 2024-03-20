@@ -105,7 +105,7 @@ fn deletedMessage(deleted: Bool) String {
     }
 }
 
-```Post2(children: HTML, post: PostForm.Item)
+```Post2(children: HTML, post: AllPosts.Item)
 <div>
     // <div .init=['asdf' as something]>
     //     <div>[something]</div>
@@ -127,7 +127,7 @@ fn deletedMessage(deleted: Bool) String {
 
 ```Home()
 <div>
-    <form class="p-8" .save=[Inner.PostForm{ session } as Inner.Post]>
+    <form class="p-8" .save=[Wrong.PostForm{ session } as Post]>
         // <input type="hidden" .save=[PostId(session,  &post_id)] />
         <input class=[concat("p-4 border border-zinc-400 mr-2", keep(false, ""))] placeholder="Id" .save=[PostId(session, &post_id)] />
         <input class="p-4 border border-zinc-400 mr-2" placeholder="SetDeletedFalse" .save=[PostDeleted(session, false)] />
@@ -153,9 +153,9 @@ fn deletedMessage(deleted: Bool) String {
             <div>"Something Instance Id: " [&something]</div>
             <div class="text-2xl text-amber-300">"Comment Form Id: " [comment_form.id]</div>
             <form .save=[comment_form as Inner.Comment]>
-                <input class="p-4 border border-zinc-400" placeholder="Body" .save=[CommentBody(session, comment_form.post_id, save_string)] />
+                <input class="p-4 border border-zinc-400" placeholder="Body" .save=[CommentBody(session, comment_form.id, save_string)] />
             </form>
-            <form .save=[CommentDeleted(session, comment_form.post_id, true)]>
+            <form .save=[CommentDeleted(session, comment_form.id, true)]>
                 <button type="submit" class="p-4 bg-amber-300 mt-2" type="submit">"Delete Comment"</button>
             </form>
         </div>

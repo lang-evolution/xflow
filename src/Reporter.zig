@@ -270,21 +270,25 @@ pub fn preprocessorImportDoesNotContainFunction(self: *Reporter, file: Namespace
 }
 
 pub fn preprocessorCurrentNamespaceDoesNotContainFunction(self: *Reporter, file: Namespace, function: Terminal(V.IDENTIFIER)) !void {
-    try self.reportAtLocation(file, try allocPrint(self.allocator, "current namespace does not define function '{s}'", .{ function.term_value.? }), function.location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "current namespace does not define function '{s}'", .{function.term_value.?}), function.location);
 }
 
 pub fn preprocessorWrongArity(self: *Reporter, use_file: Namespace, def_file: Namespace, function_use: Terminal(V.IDENTIFIER), function_def: Terminal(V.IDENTIFIER), expected_arg_count: usize, actual_arg_count: usize) !void {
     try self.reportAtLocation(use_file, try allocPrint(self.allocator, "function '{s}' needs {} argument(s) but was given {}", .{ function_use.term_value.?, expected_arg_count, actual_arg_count }), function_use.location);
-    try self.reportAtLocation(def_file, try allocPrint(self.allocator, "function '{s}' was defined here", .{ function_def.term_value.? }), function_def.location);
+    try self.reportAtLocation(def_file, try allocPrint(self.allocator, "function '{s}' was defined here", .{function_def.term_value.?}), function_def.location);
 }
 
 pub fn preprocessorWrongArgType(self: *Reporter, use_file: Namespace, def_file: Namespace, expected_type: []const u8, actual_type: []const u8, called_with_location: Location, arg_location: Location) !void {
-    try self.reportAtLocation(use_file, try allocPrint(self.allocator, "arg should have type '{s}' but it has type '{s}'", .{expected_type, actual_type}), called_with_location);
+    try self.reportAtLocation(use_file, try allocPrint(self.allocator, "arg should have type '{s}' but it has type '{s}'", .{ expected_type, actual_type }), called_with_location);
     try self.reportAtLocation(def_file, try allocPrint(self.allocator, "arg was defined here", .{}), arg_location);
 }
 
 pub fn preprocessorMissingReturn(self: *Reporter, file: Namespace, function_name: Terminal(V.IDENTIFIER), return_ty_str: []const u8) !void {
-    try self.reportAtLocation(file, try allocPrint(self.allocator, "function '{s}' with non 'Void' return type '{s}' does not return on all branches", .{function_name.term_value.?, return_ty_str}), function_name.location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "function '{s}' with non 'Void' return type '{s}' does not return on all branches", .{ function_name.term_value.?, return_ty_str }), function_name.location);
+}
+
+pub fn preprocessorWrongDeclarationType(self: *Reporter, file: Namespace, expected_variant: []const u8, actual_variant: []const u8, name: Terminal(V.IDENTIFIER)) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "expected declaration '{s}' to be a {s} but it is a {s}", .{ name.term_value.?, expected_variant, actual_variant }), name.location);
 }
 
 pub fn parseFailures(self: *Reporter, file: Namespace, failure_options: Parser.FailureOptions) !void {

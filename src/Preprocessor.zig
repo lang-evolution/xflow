@@ -784,6 +784,16 @@ pub fn typeToString(allocator: std.mem.Allocator, ty: Type) ![]const u8 {
     unreachable;
 }
 
+fn declarationVariantToString(variant: DeclarationVariant) []const u8 {
+    return switch (variant) {
+        .body_clause => "body clause",
+        .function => "function",
+        .import => "import",
+        .rule => "rule head",
+        .template => "template",
+    };
+}
+
 fn namespacedIdentifierMatchesDeclaration(self: *Preprocessor, comptime T: type, namespace: Namespace, namespaced_ident: expr.NamespacedIdentifier) !Namespaced(T) {
     const items = namespaced_ident.sep_items;
     var decl_within_namespace = items[0];
@@ -817,64 +827,85 @@ fn namespacedIdentifierMatchesDeclaration(self: *Preprocessor, comptime T: type,
         }
     }
 
+    var declaration_ty_str: []const u8 = "";
+    if (comptime T == rule.Rule) {
+        declaration_ty_str = "rule head";
+    } else if (comptime T == function.Function) {
+        declaration_ty_str = "function";
+    } else if (comptime T == template.Template) {
+        declaration_ty_str = "template";
+    } else if (comptime T == rule.BodyClause) {
+        declaration_ty_str = "body clause";
+    } else {
+        @compileError("String conversion not defined for declaration type");
+    }
+
+    var wrong_ty: ?[]const u8 = null;
+
     for (self.declarations.items) |declaration| {
+        const inner_wrong_ty = declarationVariantToString(declaration.variant);
         if (declaration.namespace.hash == inner_namespace.hash) {
-            if (comptime T == rule.Rule) {
-                switch (declaration.variant) {
-                    .rule => |inner_rule| {
-                        if (std.mem.eql(u8, inner_rule.head.name.term_value.?, decl_within_namespace.term_value.?)) {
+            switch (declaration.variant) {
+                .rule => |inner_rule| {
+                    if (std.mem.eql(u8, inner_rule.head.name.term_value.?, decl_within_namespace.term_value.?)) {
+                        if (comptime T == rule.Rule) {
                             return .{ .value = inner_rule, .namespace = inner_namespace };
+                        } else {
+                            wrong_ty = inner_wrong_ty;
                         }
-                    },
-                    else => {},
-                }
-            } else if (comptime T == function.Function) {
-                switch (declaration.variant) {
-                    .function => |inner_function| {
-                        if (std.mem.eql(u8, inner_function.name.term_value.?, decl_within_namespace.term_value.?)) {
+                    }
+                },
+                .function => |inner_function| {
+                    if (std.mem.eql(u8, inner_function.name.term_value.?, decl_within_namespace.term_value.?)) {
+                        if (comptime T == function.Function) {
                             return .{ .value = inner_function, .namespace = inner_namespace };
+                        } else {
+                            wrong_ty = inner_wrong_ty;
                         }
-                    },
-                    else => {},
-                }
-            } else if (comptime T == template.Template) {
-                switch (declaration.variant) {
-                    .template => |inner_template| {
-                        if (std.mem.eql(u8, inner_template.name.term_value.?, decl_within_namespace.term_value.?)) {
+                    }
+                },
+                .template => |inner_template| {
+                    if (std.mem.eql(u8, inner_template.name.term_value.?, decl_within_namespace.term_value.?)) {
+                        if (comptime T == template.Template) {
                             return .{ .value = inner_template, .namespace = inner_namespace };
+                        } else {
+                            wrong_ty = inner_wrong_ty;
                         }
-                    },
-                    else => {},
-                }
-            } else if (comptime T == rule.BodyClause) {
-                switch (declaration.variant) {
-                    .body_clause => |inner_body_clause| {
-                        if (std.mem.eql(u8, declaration.name, decl_within_namespace.term_value.?)) {
+                    }
+                },
+                .import => |inner_import| {
+                    if (std.mem.eql(u8, inner_import.name.term_value.?, decl_within_namespace.term_value.?)) {
+                        if (comptime T == import.Import) {
+                            return .{ .value = inner_import, .namespace = inner_namespace };
+                        } else {
+                            wrong_ty = inner_wrong_ty;
+                        }
+                    }
+                },
+                .body_clause => |inner_body_clause| {
+                    if (std.mem.eql(u8, declaration.name, decl_within_namespace.term_value.?)) {
+                        if (comptime T == rule.BodyClause) {
                             return .{ .value = inner_body_clause, .namespace = inner_namespace };
+                        } else {
+                            wrong_ty = inner_wrong_ty;
                         }
-                    },
-                    else => {},
-                }
-            } else {
-                @compileError("Unsupported Declaration Type");
+                    }
+                },
             }
         }
     }
 
-    if (self.reporter) |reporter| {
-        var declaration_ty_str: []const u8 = "";
-        if (comptime T == rule.Rule) {
-            declaration_ty_str = "rule head";
-        } else if (comptime T == function.Function) {
-            declaration_ty_str = "function";
-        } else if (comptime T == template.Template) {
-            declaration_ty_str = "template";
-        } else if (comptime T == rule.BodyClause) {
-            declaration_ty_str = "body clause";
+    if (wrong_ty) |inner_wrong_ty| {
+        if (self.reporter) |reporter| {
+            try reporter.preprocessorWrongDeclarationType(namespace, declaration_ty_str, inner_wrong_ty, decl_within_namespace);
         }
-        try reporter.preprocessorInvalidDeclarationName(namespace, declaration_ty_str, decl_within_namespace, inner_namespace.rel_path);
+        return error.PreprocessorWrongDeclarationType;
+    } else {
+        if (self.reporter) |reporter| {
+            try reporter.preprocessorInvalidDeclarationName(namespace, declaration_ty_str, decl_within_namespace, inner_namespace.rel_path);
+        }
+        return error.PreprocessorInvalidDeclarationName;
     }
-    return error.PreprocessorInvalidDeclarationName;
 }
 
 pub fn namespacedIdentifierToNameAndLocation(allocator: std.mem.Allocator, namespaced_ident: expr.NamespacedIdentifier) !NameAndLocation {
@@ -1091,42 +1122,43 @@ fn validateSaveExpr(self: *Preprocessor, namespace: Namespace, save_expr: expr.S
     for (save_expr.ptr.sep_items) |inner_save_expr| {
         switch (inner_save_expr) {
             .ident => |ident| {
-                _ = ident;
-                // TODO
-                // var matching_ty: ?Type = null;
-                // for (updated_variables.items) |variable| {
-                //     if (std.mem.eql(u8, ident.ident.term_value.?, variable.name.term_value.?)) {
-                //         matching_ty = variable.ty;
-                //     }
-                // }
+                var matching_ty: ?Type = null;
+                for (updated_variables.items) |variable| {
+                    if (std.mem.eql(u8, ident.ident.term_value.?, variable.name.term_value.?)) {
+                        matching_ty = variable.ty;
+                    }
+                }
 
-                // if (matching_ty) |inner_matching_ty| {
-                //     switch (inner_matching_ty) {
-                //         .item => {
-                //             // Nothing to do
-                //         },
-                //         else => {
-                //             if (self.reporter) |reporter| {
-                //                 try reporter.preprocessorWrongQueryPropType(try typeToString(self.allocator, inner_matching_ty), "<HeadClause>.Query", ident.ident.location);
-                //             }
-                //             return error.PreprocessorWrongQueryPropType;
-                //         },
-                //     }
-                // } else {
-                //     if (self.reporter) |reporter| {
-                //         try reporter.preprocessorUndeclaredSingleVar(ident.ident.location);
-                //     }
-                //     return error.PreprocessorUndeclaredSingleVar;
-                // }
+                if (matching_ty) |inner_matching_ty| {
+                    switch (inner_matching_ty) {
+                        .item => {
+                            // Nothing to do
+                        },
+                        else => {
+                            if (self.reporter) |reporter| {
+                                try reporter.preprocessorWrongQueryPropType(namespace, try typeToString(self.allocator, inner_matching_ty), "<HeadClause>.Query", ident.ident.location);
+                            }
+                            return error.PreprocessorWrongQueryPropType;
+                        },
+                    }
+                } else {
+                    if (self.reporter) |reporter| {
+                        try reporter.preprocessorUndeclaredSingleVar(namespace, ident.ident.location);
+                    }
+                    return error.PreprocessorUndeclaredSingleVar;
+                }
+                _ = try self.namespacedIdentifierMatchesDeclaration(rule.BodyClause, namespace, ident.namespaced_var_name);
+
+                // TODO validate that correct fields exist
 
                 // const check_body_field = try self.validateBodyClause(ident.var_name, null);
                 // try rule_heads.append(check_body_field.rule.term_value.?);
             },
             .query => |query| {
-                _ = query;
                 // _ = try self.validateQuery(namespace, query.query, updated_variables.items);
                 // const check_body_field = try self.validateBodyClause(query.var_name, null);
                 // try rule_heads.append(check_body_field.rule.term_value.?);
+                _ = try self.namespacedIdentifierMatchesDeclaration(rule.BodyClause, namespace, query.namespaced_var_name);
             },
             .str => |str| {
                 try self.validateSaveOrDeleteStruct(namespace, str, updated_variables.items);
