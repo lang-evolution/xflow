@@ -1155,7 +1155,7 @@ fn validateSaveExpr(self: *Preprocessor, namespace: Namespace, save_expr: expr.S
                 // try rule_heads.append(check_body_field.rule.term_value.?);
             },
             .query => |query| {
-                // _ = try self.validateQuery(namespace, query.query, updated_variables.items);
+                _ = try self.validateQuery(namespace, query.query, updated_variables.items);
                 // const check_body_field = try self.validateBodyClause(query.var_name, null);
                 // try rule_heads.append(check_body_field.rule.term_value.?);
                 _ = try self.namespacedIdentifierMatchesDeclaration(rule.BodyClause, namespace, query.namespaced_var_name);
