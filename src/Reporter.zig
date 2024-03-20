@@ -284,7 +284,7 @@ pub fn preprocessorWrongArgType(self: *Reporter, use_file: Namespace, def_file: 
 }
 
 pub fn preprocessorMissingReturn(self: *Reporter, file: Namespace, function_name: Terminal(V.IDENTIFIER), return_ty_str: []const u8) !void {
-    try self.reportAtLocation(file, try allocPrint(self.allocator, "function '{s}' with non void return type '{s}' does not return on all branches", .{function_name.term_value.?, return_ty_str}), function_name.location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "function '{s}' with non 'Void' return type '{s}' does not return on all branches", .{function_name.term_value.?, return_ty_str}), function_name.location);
 }
 
 pub fn parseFailures(self: *Reporter, file: Namespace, failure_options: Parser.FailureOptions) !void {
