@@ -212,7 +212,14 @@ pub const HashedRule = struct {
 
 pub const Type = union(enum) {
     builtin: BuiltinValueType,
-    item: NameAndLocation,
+    item: ItemType,
+};
+
+pub const ItemType = struct {
+    name: []const u8,
+    location: Location,
+    namespace: Namespace,
+    import: ?[]const u8,
 };
 
 pub const NameAndLocation = struct {
@@ -235,7 +242,7 @@ pub fn compareTypes(ty0: Type, ty1: Type) bool {
                 return std.meta.eql(builtin, ty1.builtin);
             },
             .item => |item| {
-                return std.mem.eql(u8, item.name, ty1.item.name);
+                return std.mem.eql(u8, item.name, ty1.item.name) and std.mem.eql(u8, item.namespace.abs_path, ty1.item.namespace.abs_path);
             },
         }
     }
@@ -442,29 +449,22 @@ fn validateType(self: *Preprocessor, namespace: Namespace, ty: expr.Property) !T
             }
             return error.PreprocessorInvalidType;
         }
-    } else if (ty.sep_items.len == 2 and std.mem.eql(u8, ty.sep_items[1].term_value.?, "Item")) {
-        const term_value = ty.sep_items[0].term_value.?;
-        const term_location = ty.sep_items[0].location;
-        var found_valid_rule = false;
-        var valid_rules = std.ArrayList([]const u8).init(self.allocator);
+    } else if (ty.sep_items.len >= 2 and ty.sep_items.len <= 3 and std.mem.eql(u8, ty.sep_items[ty.sep_items.len - 1].term_value.?, "Item")) {
+        const sep_items: []const Terminal(V.IDENTIFIER) = ty.sep_items[0 .. ty.sep_items.len - 1];
+        const namespaced_rule = try self.namespacedIdentifierMatchesDeclaration(rule.Rule, namespace, .{ .sep_items = @constCast(sep_items) });
 
-        for (self.rules.items) |inner_rule| {
-            const rule_name = inner_rule.value.head.name.term_value.?;
-            if (std.mem.eql(u8, term_value, rule_name)) {
-                found_valid_rule = true;
-            }
-            try valid_rules.append(rule_name);
+        var term_index: usize = 0;
+        var inner_import: ?[]const u8 = null;
+        if (ty.sep_items.len == 3) {
+            term_index = 1;
+            inner_import = ty.sep_items[0].term_value.?;
         }
 
-        if (!found_valid_rule) {
-            if (self.reporter) |reporter| {
-                try reporter.preprocessorInvalidItemType(namespace, term_location, valid_rules.items);
-            }
-            return error.PreprocessorInvalidItemType;
-        }
+        const term_value = ty.sep_items[term_index].term_value.?;
+        const term_location = ty.sep_items[term_index].location;
 
         return .{
-            .item = .{ .name = term_value, .location = term_location },
+            .item = .{ .name = term_value, .location = term_location, .namespace = namespaced_rule.namespace, .import = inner_import },
         };
     } else {
         if (self.reporter) |reporter| {
@@ -489,7 +489,9 @@ fn validateDotProperty(self: *Preprocessor, namespace: Namespace, base: Terminal
             var valid_ty_exists = false;
             var valid_attribute_names = std.StringHashMap(void).init(self.allocator);
             for (self.check_body_fields.items) |check_body_field| {
-                if (std.mem.eql(u8, item.name, check_body_field.rule.term_value.?)) {
+                if (check_body_field.namespace.hash == item.namespace.hash and
+                    std.mem.eql(u8, item.name, check_body_field.rule.term_value.?))
+                {
                     valid_ty_exists = true;
                     try valid_attribute_names.put(check_body_field.field.term_value.?, {});
 
@@ -501,12 +503,16 @@ fn validateDotProperty(self: *Preprocessor, namespace: Namespace, base: Terminal
 
             if (valid_ty_exists) {
                 if (self.reporter) |reporter| {
-                    try reporter.preprocessorInvalidQueryPropType(namespace, try typeToString(self.allocator, outer_ty), property.term_value.?, try stringHashMapToSlice(self.allocator, valid_attribute_names), property.location);
+                    var ty_str = try typeToString(self.allocator, outer_ty);
+                    if (item.import) |inner_import_name| {
+                        ty_str = try std.mem.concat(self.allocator, u8, &.{ inner_import_name, ".", ty_str });
+                    }
+                    try reporter.preprocessorInvalidQueryPropType(namespace, ty_str, property.term_value.?, try stringHashMapToSlice(self.allocator, valid_attribute_names), property.location);
                 }
                 return error.PreprocessorInvalidQueryPropType;
             } else {
                 // We should not be given invalid types
-                std.debug.print("internal error - validateDotProperty recieved invalid type", .{});
+                std.debug.print("internal error - validateDotProperty recieved invalid type\n", .{});
                 return error.PreprocessorInvalidExistingType;
             }
             // if (self.reporter) |reporter| {
@@ -952,6 +958,8 @@ fn validateQuery(self: *Preprocessor, namespace: Namespace, query: expr.Query, v
     return .{ .item = .{
         .name = valid_head_clause,
         .location = query_name_and_location.location,
+        .namespace = valid_namespaced_rule.namespace,
+        .import = null,
     } };
 }
 

@@ -105,7 +105,7 @@ fn deletedMessage(deleted: Bool) String {
     }
 }
 
-```Post2(children: HTML, post: AllPosts.Item)
+```Post2(children: HTML, post: Post.Form.Item)
 <div>
     // <div .init=['asdf' as something]>
     //     <div>[something]</div>
@@ -164,7 +164,7 @@ fn deletedMessage(deleted: Bool) String {
     </form>
 
     <div .for=[post in AllPosts{}]>
-        <.Post2(post, 1)>
+        <.Post2(post)>
             "stuff"
         </.Post2>
     </div>
