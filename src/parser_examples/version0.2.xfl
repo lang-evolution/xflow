@@ -7,7 +7,7 @@ PostForm(session, id, deleted, comment_page) :-
     PostDeleted(@session: Session, deleted: Bool),
     PostCommentPage(@session: Session, comment_page: Int). 
 
-AllPosts(id, name, body) :- Post(@id: Id, name: String, body: String).
+AllPosts(id, name, body) :- Post3(@id: Id, name: String, body: String).
 
 CommentForm(session, post_id, id, body, deleted) :-
     CommentId(@session: Session, @post_id: Id, @id: Id),
@@ -105,15 +105,15 @@ fn deletedMessage(deleted: Bool) String {
     }
 }
 
-```Post2(children: HTML, post: Post.Form.Item)
+```Post2(children: HTML, post: PostForm.Item)
 <div>
     // <div .init=['asdf' as something]>
     //     <div>[something]</div>
     // </div>
     <div>[children]</div>
-    <div>[post.name]</div>
-    <div .bind=[post.body]>
-    </div>
+    // <div>[post.name]</div>
+    // <div .bind=[post.body]>
+    // </div>
     <div>
         "Comments:"
         <div .for=[comment in AllComments{ post_id: post.id }]>
@@ -145,7 +145,7 @@ fn deletedMessage(deleted: Bool) String {
             </div>
         </div>
         
-        <form .save=[CommentId(session, &post_id, &comment_id), Comment.Inner.Body(session, &post_id, ''), CommentDeleted(session, &post_id, false)]>
+        <form .save=[CommentId(session, &post_id, &comment_id), CommentBody(session, &post_id, ''), CommentDeleted(session, &post_id, false)]>
             <button class="p-4 bg-amber-300 mt-2" type="submit">"New Comment"</button>
         </form>
 

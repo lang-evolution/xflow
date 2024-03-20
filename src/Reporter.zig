@@ -171,8 +171,8 @@ pub fn preprocessorNonMatchingBodyClause(self: *Reporter, file: Namespace, rule:
     try self.reportAtLocation(file, "rule was referenced here", rule.location);
 }
 
-pub fn preprocessorClauseLenMismatch(self: *Reporter, file: Namespace, clause: Terminal(V.IDENTIFIER), expected_len: usize, actual_len: usize) !void {
-    try self.reportAtLocation(file, try allocPrint(self.allocator, "clause '{s}' needs {} param(s), but was given {}", .{ clause.term_value.?, expected_len, actual_len }), clause.location);
+pub fn preprocessorClauseLenMismatch(self: *Reporter, file: Namespace, clause: Preprocessor.NameAndLocation, expected_len: usize, actual_len: usize) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "clause '{s}' needs {} param(s), but was given {}", .{ clause.name, expected_len, actual_len }), clause.location);
 }
 
 pub fn preprocessorUndeclaredTemplateName(self: *Reporter, file: Namespace, template_ref: Terminal(V.TEMPLATE_REF), valid_template_names: []const []const u8) !void {
