@@ -885,8 +885,8 @@ fn namespacedIdentifierToNameAndLocation(self: *Preprocessor, namespaced_ident: 
     for (items) |terminal| {
         try list.append(terminal.term_value.?);
     }
-    
-    const name =  try std.mem.join(self.allocator, ".", list.items);
+
+    const name = try std.mem.join(self.allocator, ".", list.items);
     return .{
         .name = name,
         .location = location,
@@ -1629,26 +1629,31 @@ pub fn validateTypeIdentifier(self: *Preprocessor, namespace: Namespace, identif
     return try self.validateType(namespace, .{ .sep_items = sep_items });
 }
 
-pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements: []const function.Statement, variables: []const Variable, return_ty: Type, return_ty_location: Location) !void {
+pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements: []const function.Statement, variables: []const Variable, return_ty: Type, return_ty_location: Location) !bool {
     var updated_variables = std.ArrayList(Variable).init(self.allocator);
     try updated_variables.appendSlice(variables);
+
+    var always_returning = false;
 
     for (statements) |statement| {
         switch (statement) {
             .if_statement => |if_statement| {
                 var inner_values = std.ArrayList(expr.Value).init(self.allocator);
-                var inner_statements = std.ArrayList(function.Statement).init(self.allocator);
 
-                try inner_values.append(if_statement.body.value);
-                try inner_statements.appendSlice(if_statement.body.inner_statements);
+                var inner_always_returning = try self.validateStatements(namespace, if_statement.body.inner_statements, updated_variables.items, return_ty, return_ty_location);
 
                 for (if_statement.if_else_statements) |if_else_statement| {
+                    if (!try self.validateStatements(namespace, if_else_statement.body.inner_statements, updated_variables.items, return_ty, return_ty_location)) {
+                        inner_always_returning = false;
+                    }
+
                     try inner_values.append(if_else_statement.body.value);
-                    try inner_statements.appendSlice(if_else_statement.body.inner_statements);
                 }
 
                 if (optToOpt(if_statement.else_statement)) |else_statement| {
-                    try inner_statements.appendSlice(else_statement.inner_statements);
+                    if (!try self.validateStatements(namespace, else_statement.inner_statements, updated_variables.items, return_ty, return_ty_location)) {
+                        inner_always_returning = false;
+                    }
                 }
 
                 for (inner_values.items) |inner_value| {
@@ -1663,7 +1668,9 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
                     }
                 }
 
-                try self.validateStatements(namespace, inner_statements.items, updated_variables.items, return_ty, return_ty_location);
+                if (inner_always_returning) {
+                    always_returning = true;
+                }
             },
             .return_statement => |return_statement| {
                 const ty = try self.validateValue(namespace, return_statement.value, updated_variables.items);
@@ -1673,6 +1680,8 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
                     }
                     return error.PreprocessorWrongReturnType;
                 }
+
+                always_returning = true;
             },
             .var_init_statement => |var_init_statement| {
                 const value_ty = try self.validateValue(namespace, var_init_statement.value, updated_variables.items);
@@ -1731,6 +1740,8 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
             },
         }
     }
+
+    return always_returning;
 }
 
 pub fn validateFunctions(self: *Preprocessor) !void {
@@ -1751,7 +1762,15 @@ pub fn validateFunctions(self: *Preprocessor) !void {
         }
         const return_ty = try self.validateTypeIdentifier(inner_function.namespace, inner_function.value.return_type);
 
-        try self.validateStatements(inner_function.namespace, inner_function.value.statements, variables.items, return_ty, inner_function.value.return_type.location);
+        const always_returning = try self.validateStatements(inner_function.namespace, inner_function.value.statements, variables.items, return_ty, inner_function.value.return_type.location);
+
+        if (!always_returning and !compareTypes(return_ty, .{ .builtin = .void })) {
+            if (self.reporter) |reporter| {
+                const return_ty_str = try typeToString(self.allocator, return_ty);
+                try reporter.preprocessorMissingReturn(inner_function.namespace, inner_function.value.name, return_ty_str);
+            }
+            return error.PreprocessorMissingReturn;
+        }
     }
 }
 
@@ -1772,7 +1791,7 @@ pub fn validateTests(self: *Preprocessor) !void {
     for (self.tests.items) |inner_test| {
         switch (inner_test.value) {
             .fn_test => |fn_test| {
-                try self.validateStatements(inner_test.namespace, fn_test.statements, &.{}, .{ .builtin = .void }, Location.zero);
+                _ = try self.validateStatements(inner_test.namespace, fn_test.statements, &.{}, .{ .builtin = .void }, Location.zero);
             },
             .query_test => |query_test| {
                 _ = query_test;

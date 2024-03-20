@@ -60,8 +60,18 @@ query_test "query" {
     }
 }
 
-fn right(a: Int) Int {}
-fn asdf() Int {}
+fn right(a: Int) Int {
+    if(false) {
+        return 0;
+    } else if (false) {
+        // return 0;
+    } else {
+        return 0;
+    }
+}
+fn asdf() Int {
+    return 0; 
+}
 
 fn count(prev: Int) Int {
     var result: Int = (1 + 1) + right(asdf() + asdf());
@@ -143,7 +153,7 @@ fn deletedMessage(deleted: Bool) String {
             <button class="p-4 bg-amber-300 mt-2" type="submit">"New Comment"</button>
         </form>
 
-        <div .for=[comment_form in Post.Form1{ deleted: false }]>
+        <div .for=[comment_form in Post.Form{ deleted: false }]>
             <div>"Something Instance Id: " [&something]</div>
             <div class="text-2xl text-amber-300">"Comment Form Id: " [comment_form.id]</div>
             <form .save=[comment_form as Inner.Comment]>
