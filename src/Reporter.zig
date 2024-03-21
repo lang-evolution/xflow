@@ -83,18 +83,18 @@ pub fn preprocessorIndexedFieldTypeMismatch(self: *Reporter, file: Namespace, fi
     try self.reportAtLocation(file, try allocPrint(self.allocator, "but type {s} here", .{ty1.name}), ty1.location);
 }
 
-pub fn preprocessorNamedFieldTypeMismatch(self: *Reporter, file: Namespace, field: Terminal(V.IDENTIFIER), ty0: NameAndLocation, ty1: NameAndLocation) !void {
-    try self.reportAtLocation(file, try allocPrint(self.allocator, "field '{s}' has type {s} here", .{ field.term_value.?, ty0.name }), ty0.location);
+pub fn preprocessorNamedFieldTypeMismatch(self: *Reporter, file: Namespace, field: NameAndLocation, ty0: NameAndLocation, ty1: NameAndLocation) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "field '{s}' has type {s} here", .{ field.name, ty0.name }), ty0.location);
     try self.reportAtLocation(file, try allocPrint(self.allocator, "but type {s} here", .{ty1.name}), ty1.location);
 }
 
-pub fn preprocessorIndexedFieldPrimarinessMismatch(self: *Reporter, file: Namespace, field_index: usize, other_field: Terminal(V.IDENTIFIER), at_sign: Terminal(V.AT)) !void {
+pub fn preprocessorIndexedFieldPrimarinessMismatch(self: *Reporter, file: Namespace, field_index: usize, other_field: NameAndLocation, at_sign: Terminal(V.AT)) !void {
     try self.reportAtLocation(file, try allocPrint(self.allocator, "field {} is declared primary here", .{field_index}), at_sign.location);
     try self.reportAtLocation(file, try allocPrint(self.allocator, "but is not primary here", .{}), other_field.location);
 }
 
-pub fn preprocessorNamedFieldPrimarinessMismatch(self: *Reporter, file: Namespace, field: Terminal(V.IDENTIFIER), other_field: Terminal(V.IDENTIFIER), at_sign: Terminal(V.AT)) !void {
-    try self.reportAtLocation(file, try allocPrint(self.allocator, "field '{s}' is declared primary here", .{field.term_value.?}), at_sign.location);
+pub fn preprocessorNamedFieldPrimarinessMismatch(self: *Reporter, file: Namespace, field: NameAndLocation, other_field: NameAndLocation, at_sign: Terminal(V.AT)) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "field '{s}' is declared primary here", .{field.name}), at_sign.location);
     try self.reportAtLocation(file, try allocPrint(self.allocator, "but is not primary here", .{}), other_field.location);
 }
 
