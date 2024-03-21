@@ -260,7 +260,9 @@ fn intLike(ty: Type) bool {
                 else => return false,
             }
         },
-        else => { return false; },
+        else => {
+            return false;
+        },
     }
 }
 
@@ -405,10 +407,31 @@ const CheckBodyField = struct {
     field: Terminal(V.IDENTIFIER),
     field_hash: Hash,
     ty: Terminal(V.IDENTIFIER),
-    index: usize,
+    attribute_index: usize,
+    rule_attribute_index: ?usize,
     attribute_len: usize,
     namespace: Namespace,
 };
+
+fn isVariable(value: expr.Value) ?Terminal(V.IDENTIFIER) {
+    switch (value) {
+        .prop_or_call => |prop_or_call| {
+            if (optToOpt(prop_or_call.call_w_braces)) |_| {
+                return null;
+            } else {
+                const items = prop_or_call.property.sep_items;
+                if (items.len == 1) {
+                    return items[0];
+                } else {
+                    return null;
+                }
+            }
+        },
+        else => {
+            return null;
+        },
+    }
+}
 
 fn initCheckBodyField(allocator: std.mem.Allocator, rules: std.ArrayList(Namespaced(Syntax.Rule))) !std.ArrayList(CheckBodyField) {
     var check_body_fields = std.ArrayList(CheckBodyField).init(allocator);
@@ -420,6 +443,15 @@ fn initCheckBodyField(allocator: std.mem.Allocator, rules: std.ArrayList(Namespa
                 switch (var_or_literal) {
                     .literal => {},
                     .variable => |attribute| {
+                        var rule_attribute_index: ?usize = null;
+                        for (inner_rule.head.attributes.sep_items, 0..) |rule_attribute, index| {
+                            if (isVariable(rule_attribute)) |variable| {
+                                if (std.mem.eql(u8, attribute.name.term_value.?, variable.term_value.?)) {
+                                    rule_attribute_index = index;
+                                }
+                            }
+                        }
+
                         var primary_key: ?Terminal(V.AT) = null;
                         switch (attribute.primary_key) {
                             .some => |inner_primary_key| {
@@ -432,12 +464,12 @@ fn initCheckBodyField(allocator: std.mem.Allocator, rules: std.ArrayList(Namespa
                             .rule = inner_rule.head.name,
                             .rule_hash = hash(inner_rule.head.name.term_value.?),
                             .clause_name = body_item.namespaced_ident,
-                            // .clause_hash = hash(body_item.name.term_value.?),
                             .primary_key = primary_key,
                             .field = attribute.name,
                             .field_hash = hash(attribute.name.term_value.?),
                             .ty = attribute.ty,
-                            .index = attribute_index,
+                            .attribute_index = attribute_index,
+                            .rule_attribute_index = rule_attribute_index,
                             .attribute_len = body_item.attributes.sep_items.len,
                             .namespace = namespaced_rule.namespace,
                         });
@@ -973,6 +1005,13 @@ fn namespacedIdentifierMatchesDeclaration(self: *Preprocessor, comptime T: type,
     }
 }
 
+pub fn termToNameAndLocation(term: Terminal(V.IDENTIFIER)) NameAndLocation {
+    return .{
+        .name = term.term_value.?,
+        .location = term.location,
+    };
+}
+
 pub fn namespacedIdentifierToNameAndLocation(allocator: std.mem.Allocator, namespaced_ident: expr.NamespacedIdentifier) !NameAndLocation {
     var list = std.ArrayList([]const u8).init(allocator);
     const items = namespaced_ident.sep_items;
@@ -1146,7 +1185,7 @@ fn validateSaveOrDeleteStruct(self: *Preprocessor, namespace: Namespace, save_st
             for (self.check_body_fields.items) |inner_check_body_field| {
                 if (namespace.hash == inner_check_body_field.namespace.hash and
                     compareNamespacedIdentifiers(save_struct_expr.namespaced_id, inner_check_body_field.clause_name) and
-                    value_index == inner_check_body_field.index)
+                    value_index == inner_check_body_field.attribute_index)
                 {
                     const other_ty = try self.validateTypeIdentifier(namespace, inner_check_body_field.ty);
                     const other_ty_to_str = try typeToString(self.allocator, other_ty);
@@ -1696,10 +1735,10 @@ fn validateRules(self: *Preprocessor) !void {
                         return error.PreprocessorFieldLenMismatch;
                     }
 
-                    if (field.index == inner_field.index) {
+                    if (field.attribute_index == inner_field.attribute_index) {
                         if (!std.mem.eql(u8, field.ty.term_value.?, inner_field.ty.term_value.?)) {
                             if (self.reporter) |reporter| {
-                                try reporter.preprocessorIndexedFieldTypeMismatch(field.namespace, field.index, field.ty, inner_field.ty);
+                                try reporter.preprocessorIndexedFieldTypeMismatch(field.namespace, field.attribute_index, field.ty, inner_field.ty);
                             }
                             return error.PreprocessorFieldTypeMismatch;
                         }
@@ -1707,14 +1746,14 @@ fn validateRules(self: *Preprocessor) !void {
                         if (field.primary_key) |primary_key| {
                             if (inner_field.primary_key) |_| {} else {
                                 if (self.reporter) |reporter| {
-                                    try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.namespace, field.index, inner_field.field, primary_key);
+                                    try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.namespace, field.attribute_index, inner_field.field, primary_key);
                                 }
                                 return error.PreprocessorFieldPrimarinessMismatch;
                             }
                         } else {
                             if (inner_field.primary_key) |inner_primary_key| {
                                 if (self.reporter) |reporter| {
-                                    try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.namespace, field.index, field.field, inner_primary_key);
+                                    try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.namespace, field.attribute_index, field.field, inner_primary_key);
                                 }
                                 return error.PreprocessorFieldPrimarinessMismatch;
                             }
@@ -1940,17 +1979,38 @@ pub fn validateTests(self: *Preprocessor) !void {
 
                 for (query_test.expected_output_rule_heads.sep_items) |output_clause| {
                     const rule_head = try self.namespacedIdentifierMatchesDeclaration(rule.Rule, inner_test.namespace, output_clause.namespaced_ident);
+                    const input_clause_name_and_location = try namespacedIdentifierToNameAndLocation(self.allocator, output_clause.namespaced_ident);
+                    const rule_head_name_and_location = termToNameAndLocation(rule_head.value.head.name);
 
                     if (rule_head.value.head.attributes.sep_items.len != output_clause.literal_values.sep_items.len) {
                         if (self.reporter) |reporter| {
-                            const name_and_location = try namespacedIdentifierToNameAndLocation(self.allocator, output_clause.namespaced_ident);
-                            try reporter.preprocessorClauseLenMismatch(inner_test.namespace, "clause", name_and_location, rule_head.value.head.attributes.sep_items.len, output_clause.literal_values.sep_items.len);
+                            try reporter.preprocessorClauseLenMismatch(inner_test.namespace, "rule", input_clause_name_and_location, rule_head.value.head.attributes.sep_items.len, output_clause.literal_values.sep_items.len);
                         }
                         return error.PreprocessorInvalidBodyClause;
                     } else {
-                        // for (body_clause.value.attributes.sep_items) |attribute| {
-                        //     _ = attribute;
-                        // }
+                        for (self.check_body_fields.items) |check_body_field| {
+                            if (check_body_field.namespace.hash == rule_head.namespace.hash and
+                                std.mem.eql(u8, check_body_field.rule.term_value.?, rule_head.value.head.name.term_value.?))
+                            {
+                                if (check_body_field.rule_attribute_index) |rule_attribute_index| {
+                                    const field_ty = try self.validateTypeIdentifier(inner_test.namespace, check_body_field.ty);
+                                    const literal_value = output_clause.literal_values.sep_items[rule_attribute_index];
+                                    const literal_value_ty = literalType(literal_value);
+
+                                    const field_ty_str = try typeToString(self.allocator, field_ty);
+                                    const literal_value_ty_str = try typeToString(self.allocator, literal_value_ty);
+
+                                    if (intLike(field_ty) and intLike(literal_value_ty)) {
+                                        // do nothing
+                                    } else if (!compareTypes(field_ty, literal_value_ty)) {
+                                        if (self.reporter) |reporter| {
+                                            try reporter.preprocessorWrongQueryTestType(inner_test.namespace, rule_head.namespace, "rule head", literal_value_ty_str, field_ty_str, literalLocation(literal_value), rule_head_name_and_location.location);
+                                        }
+                                        return error.PreprocessorWrongQueryTestType;
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             },
