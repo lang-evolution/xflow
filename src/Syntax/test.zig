@@ -24,9 +24,9 @@ pub const FnTest = struct {
 };
 
 pub const QueryTestClause = struct {
-    name: Terminal(V.IDENTIFIER),
+    namespaced_ident: expr.NamespacedIdentifier,
     _0: Terminal(V.LEFT_BRACE),
-    values: expr.Values,
+    literal_values: expr.LiteralValues,
     _1: Terminal(V.RIGHT_BRACE),
 };
 
@@ -44,7 +44,7 @@ pub const QueryTest = struct {
 
     _5: Terminal(V.KEYWORD_EXPECTED_OUTPUTS),
     _6: Terminal(V.LEFT_CURLY_BRACE),
-    expected_output_clauses: QueryTestClauses,
+    expected_output_rule_heads: QueryTestClauses,
     _7: Terminal(V.RIGHT_CURLY_BRACE),
 
     _8: Terminal(V.RIGHT_CURLY_BRACE),

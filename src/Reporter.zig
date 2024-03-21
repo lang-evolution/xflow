@@ -171,8 +171,8 @@ pub fn preprocessorNonMatchingBodyClause(self: *Reporter, file: Namespace, rule:
     try self.reportAtLocation(file, "rule was referenced here", rule.location);
 }
 
-pub fn preprocessorClauseLenMismatch(self: *Reporter, file: Namespace, clause: Preprocessor.NameAndLocation, expected_len: usize, actual_len: usize) !void {
-    try self.reportAtLocation(file, try allocPrint(self.allocator, "clause '{s}' needs {} param(s), but was given {}", .{ clause.name, expected_len, actual_len }), clause.location);
+pub fn preprocessorClauseLenMismatch(self: *Reporter, file: Namespace, variant: []const u8, clause: Preprocessor.NameAndLocation, expected_len: usize, actual_len: usize) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "{s} '{s}' needs {} param(s), but was given {}", .{ variant, clause.name, expected_len, actual_len }), clause.location);
 }
 
 pub fn preprocessorUndeclaredTemplateName(self: *Reporter, file: Namespace, template_ref: Terminal(V.TEMPLATE_REF), valid_template_names: []const []const u8) !void {
@@ -293,6 +293,11 @@ pub fn preprocessorWrongDeclarationType(self: *Reporter, file: Namespace, expect
 
 pub fn preprocessorValueDoesNotFitContext(self: *Reporter, file: Namespace, value_ty: []const u8, context: []const u8, location: Location) !void {
     try self.reportAtLocation(file, try allocPrint(self.allocator, "{s} type is not valid in a {s} context", .{ value_ty, context }), location);
+}
+
+pub fn preprocessorWrongQueryTestType(self: *Reporter, use_file: Namespace, def_file: Namespace, variant: []const u8, wrong_type: []const u8, correct_type: []const u8, use_location: Location, def_location: Location) !void {
+    try self.reportAtLocation(use_file, try allocPrint(self.allocator, "value has type '{s}' but it should have type '{s}'", .{ wrong_type, correct_type }), use_location);
+    try self.reportAtLocation(def_file, try allocPrint(self.allocator, "{s} was defined here", .{ variant }), def_location);
 }
 
 pub fn parseFailures(self: *Reporter, file: Namespace, failure_options: Parser.FailureOptions) !void {

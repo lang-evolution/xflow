@@ -56,6 +56,8 @@ pub const Boolean = union(enum) {
     value_false: Terminal(V.KEYWORD_FALSE),
 };
 
+pub const LiteralValues = Separated(V.COMMA, LiteralValue);
+
 pub const LiteralValue = union(enum) {
     string: Terminal(V.QUOTED_TEXT),
     int: Terminal(V.INTEGER),

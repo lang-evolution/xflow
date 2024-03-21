@@ -16,7 +16,6 @@ CommentForm(session, post_id, id, body, deleted) :-
 
 AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 
-// WRONG - &post_id
 PostCommentCount(session, post_id, std.count(acc_int)) :- CommentId(@session: Session, @post_id: Id, @id: Id).
 
 Sum(session, id, sum(acc_int, value)) :- SumInput(@session: Session, @id: Id, value: Int).
@@ -35,7 +34,7 @@ migrate {
     PostId(session, id, "asdf") = PostId#a3021(session, id).
     PostDeleted(session, id, false) = PostId#a3021(session, id).
 
-    PostDelete(session, id, deleted, now()) = PostDeleted#b3a32(sesssion, id, alwaysTrue()).
+    PostDelete(session, id, deleted, now) = PostDeleted#b3a32(sesssion, id, alwaysTrue()).
 }
 
 fn alwaysTrue() Bool {
@@ -44,7 +43,6 @@ fn alwaysTrue() Bool {
 
 fn_test "basic" {
     var g: Int = std.alwaysThree(1);
-    var g: Id = &asdf;
     var a: String = "";
     var a: Bool = 1 >= 2;
     // std.expectEqual(alwaysTrue(), true);
@@ -52,13 +50,13 @@ fn_test "basic" {
 
 query_test "query" {
     inputs {
-        PostId(100, 0),
+        Post.Id(100, 0),
         PostDeleted(100, false),
         PostCommentPage(100, 33),
     }
 
     expected_outputs {
-        PostForm(100, 0, false, 33),
+        PostForm(100, 0, false, "wrong"),
     }
 }
 

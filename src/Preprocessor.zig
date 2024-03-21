@@ -45,12 +45,14 @@ pub const ValidationContext = enum {
     rule,
     template,
     function,
+    query_test,
 
     fn toString(context: @This()) []const u8 {
-        return switch(context) {
+        return switch (context) {
             .rule => "rule",
             .template => "template",
             .function => "function",
+            .query_test => "query test",
         };
     }
 };
@@ -248,6 +250,20 @@ const Variable = struct {
     mutable: bool = false,
 };
 
+// Values that can be cast to integers
+
+fn intLike(ty: Type) bool {
+    switch (ty) {
+        .builtin => |builtin| {
+            switch (builtin) {
+                .int, .id, .session => return true,
+                else => return false,
+            }
+        },
+        else => { return false; },
+    }
+}
+
 pub fn compareTypes(ty0: Type, ty1: Type) bool {
     if (@intFromEnum(ty0) != @intFromEnum(ty1)) {
         return false;
@@ -415,7 +431,7 @@ fn initCheckBodyField(allocator: std.mem.Allocator, rules: std.ArrayList(Namespa
                         try check_body_fields.append(.{
                             .rule = inner_rule.head.name,
                             .rule_hash = hash(inner_rule.head.name.term_value.?),
-                            .clause_name = body_item.namespaced_id,
+                            .clause_name = body_item.namespaced_ident,
                             // .clause_hash = hash(body_item.name.term_value.?),
                             .primary_key = primary_key,
                             .field = attribute.name,
@@ -558,6 +574,43 @@ pub fn mathOpNameAndLocation(outer_op: expr.Operation) OpNameAndLocation {
     }
 }
 
+fn literalType(literal: expr.LiteralValue) Type {
+    switch (literal) {
+        .boolean => {
+            return .{ .builtin = .boolean };
+        },
+        .int => {
+            return .{ .builtin = .int };
+        },
+        .string => {
+            return .{ .builtin = .string };
+        },
+        .float => {
+            return .{ .builtin = .float };
+        },
+    }
+}
+
+fn literalLocation(literal: expr.LiteralValue) Location {
+    switch (literal) {
+        .boolean => |boolean| {
+            switch (boolean) {
+                .value_true => |value_true| return value_true.location,
+                .value_false => |value_false| return value_false.location,
+            }
+        },
+        .int => |int| {
+            return int.location;
+        },
+        .string => |string| {
+            return string.location;
+        },
+        .float => |float| {
+            return float.location;
+        },
+    }
+}
+
 fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, variables: []const Variable, validation_context: ValidationContext) !Type {
     switch (value) {
         .math_op => |outer_math_op| {
@@ -606,20 +659,7 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
             return error.PreprocessorUnsupportedMathOp;
         },
         .literal => |literal| {
-            switch (literal) {
-                .boolean => {
-                    return .{ .builtin = .boolean };
-                },
-                .int => {
-                    return .{ .builtin = .int };
-                },
-                .string => {
-                    return .{ .builtin = .string };
-                },
-                .float => {
-                    return .{ .builtin = .float };
-                },
-            }
+            return literalType(literal);
         },
         .id_instance => |id_instance| {
             switch (validation_context) {
@@ -629,7 +669,7 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
                     }
                     return error.PreprocessorValueDoesNotFitContext;
                 },
-                .template => {
+                .template, .query_test => {
                     try self.id_instances.append(.{ .name = id_instance.term_value.?, .inside_save = self.inside_save });
                     return .{ .builtin = .id };
                 },
@@ -1092,7 +1132,7 @@ fn validateSaveOrDeleteStruct(self: *Preprocessor, namespace: Namespace, save_st
     if (attribute_len != save_struct_expr.params.sep_items.len) {
         if (self.reporter) |reporter| {
             const name_and_location = try namespacedIdentifierToNameAndLocation(self.allocator, save_struct_expr.namespaced_id);
-            try reporter.preprocessorClauseLenMismatch(namespace, name_and_location, attribute_len, save_struct_expr.params.sep_items.len);
+            try reporter.preprocessorClauseLenMismatch(namespace, "clause", name_and_location, attribute_len, save_struct_expr.params.sep_items.len);
         }
         return error.PreprocessorInvalidBodyClause;
     } else {
@@ -1173,8 +1213,6 @@ fn validateSaveExpr(self: *Preprocessor, namespace: Namespace, save_expr: expr.S
             //         return error.PreprocessorUndeclaredSingleVar;
             //     }
             //     _ = try self.namespacedIdentifierMatchesDeclaration(rule.BodyClause, namespace, ident.namespaced_var_name);
-
-            //     // TODO validate that correct fields exist
 
             //     // const check_body_field = try self.validateBodyClause(ident.var_name, null);
             //     // try rule_heads.append(check_body_field.rule.term_value.?);
@@ -1581,10 +1619,10 @@ fn validateRules(self: *Preprocessor) !void {
         const inner_rule = namespaced_rule.value;
         for (inner_rule.body.sep_items, 0..) |body_clause, index| {
             for (inner_rule.body.sep_items, 0..) |inner_body_clause, inner_index| {
-                if (index != inner_index and compareNamespacedIdentifiers(body_clause.namespaced_id, inner_body_clause.namespaced_id)) {
+                if (index != inner_index and compareNamespacedIdentifiers(body_clause.namespaced_ident, inner_body_clause.namespaced_ident)) {
                     if (self.reporter) |reporter| {
-                        const location0 = namespacedIdLocation(body_clause.namespaced_id);
-                        const location1 = namespacedIdLocation(inner_body_clause.namespaced_id);
+                        const location0 = namespacedIdLocation(body_clause.namespaced_ident);
+                        const location1 = namespacedIdLocation(inner_body_clause.namespaced_ident);
                         try reporter.preprocessorDuplicateBodyClause(namespaced_rule.namespace, location0, location1);
                     }
 
@@ -1864,7 +1902,57 @@ pub fn validateTests(self: *Preprocessor) !void {
                 _ = try self.validateStatements(inner_test.namespace, fn_test.statements, &.{}, .{ .builtin = .void }, Location.zero);
             },
             .query_test => |query_test| {
-                _ = query_test;
+                for (query_test.input_clauses.sep_items) |input_clause| {
+                    const body_clause = try self.namespacedIdentifierMatchesDeclaration(rule.BodyClause, inner_test.namespace, input_clause.namespaced_ident);
+                    const input_clause_name_and_location = try namespacedIdentifierToNameAndLocation(self.allocator, input_clause.namespaced_ident);
+                    const body_clause_name_and_location = try namespacedIdentifierToNameAndLocation(self.allocator, body_clause.value.namespaced_ident);
+
+                    if (body_clause.value.attributes.sep_items.len != input_clause.literal_values.sep_items.len) {
+                        if (self.reporter) |reporter| {
+                            try reporter.preprocessorClauseLenMismatch(inner_test.namespace, "clause", input_clause_name_and_location, body_clause.value.attributes.sep_items.len, input_clause.literal_values.sep_items.len);
+                        }
+                        return error.PreprocessorInvalidBodyClause;
+                    } else {
+                        for (body_clause.value.attributes.sep_items, input_clause.literal_values.sep_items) |body_attribute, literal_value| {
+                            const body_attribute_ty = outer: {
+                                switch (body_attribute) {
+                                    .literal => |literal| break :outer literalType(literal),
+                                    .variable => |variable| break :outer try self.validateTypeIdentifier(inner_test.namespace, variable.ty),
+                                }
+                            };
+
+                            const literal_value_ty = literalType(literal_value);
+
+                            const body_attribute_ty_str = try typeToString(self.allocator, body_attribute_ty);
+                            const literal_value_ty_str = try typeToString(self.allocator, literal_value_ty);
+
+                            if (intLike(body_attribute_ty) and intLike(literal_value_ty)) {
+                                // do nothing
+                            } else if (!compareTypes(body_attribute_ty, literal_value_ty)) {
+                                if (self.reporter) |reporter| {
+                                    try reporter.preprocessorWrongQueryTestType(inner_test.namespace, body_clause.namespace, "body clause", literal_value_ty_str, body_attribute_ty_str, literalLocation(literal_value), body_clause_name_and_location.location);
+                                }
+                                return error.PreprocessorWrongQueryTestType;
+                            }
+                        }
+                    }
+                }
+
+                for (query_test.expected_output_rule_heads.sep_items) |output_clause| {
+                    const rule_head = try self.namespacedIdentifierMatchesDeclaration(rule.Rule, inner_test.namespace, output_clause.namespaced_ident);
+
+                    if (rule_head.value.head.attributes.sep_items.len != output_clause.literal_values.sep_items.len) {
+                        if (self.reporter) |reporter| {
+                            const name_and_location = try namespacedIdentifierToNameAndLocation(self.allocator, output_clause.namespaced_ident);
+                            try reporter.preprocessorClauseLenMismatch(inner_test.namespace, "clause", name_and_location, rule_head.value.head.attributes.sep_items.len, output_clause.literal_values.sep_items.len);
+                        }
+                        return error.PreprocessorInvalidBodyClause;
+                    } else {
+                        // for (body_clause.value.attributes.sep_items) |attribute| {
+                        //     _ = attribute;
+                        // }
+                    }
+                }
             },
         }
     }
@@ -1934,7 +2022,7 @@ pub fn initDeclarations(self: *Preprocessor) !std.ArrayList(Declaration) {
         try declarations.append(try createDeclaration(.{ .rule = inner_rule.value }, inner_rule.namespace, inner_rule.value.head.name));
 
         for (inner_rule.value.body.sep_items) |body_clause| {
-            const items = body_clause.namespaced_id.sep_items;
+            const items = body_clause.namespaced_ident.sep_items;
             if (items.len == 1) {
                 try declarations.append(try createDeclaration(.{ .body_clause = body_clause }, inner_rule.namespace, items[0]));
             } else if (items.len == 2) {

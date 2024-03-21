@@ -46,7 +46,7 @@ pub const BodyAttribute = union(enum) {
 pub const BodyAttributes = Separated(V.COMMA, BodyAttribute);
 
 pub const BodyClause = struct {
-    namespaced_id: expr.NamespacedIdentifier,
+    namespaced_ident: expr.NamespacedIdentifier,
     _0: Terminal(V.LEFT_BRACE),
     attributes: BodyAttributes,
     _1: Terminal(V.RIGHT_BRACE),
