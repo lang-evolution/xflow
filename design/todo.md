@@ -12,5 +12,8 @@ this store is global - for loops with the same values are shared across users
 * add 128 bit integers
 * add variable length strings
 * persistence
+* "non-destructive" migrations
+* git integration
 * state branching - preview / migration preview - (in memory only)
     Migrations never edit existing data
+
