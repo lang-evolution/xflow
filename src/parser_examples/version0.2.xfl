@@ -16,11 +16,12 @@ CommentForm(session, post_id, id, body, deleted) :-
 
 AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 
-PostCommentCount(session, post_id, $count()) :- CommentId(@session: Session, @post_id: Id, @id: Id).
+// WRONG - &post_id
+PostCommentCount(session, &post_id, std.count(acc_int)) :- CommentId(@session: Session, @post_id: Id, @id: Id).
 
-Sum(session, id, $sum(value)) :- SumInput(@session: Session, @id: Id, value: Float).
+Sum(session, id, sum(acc_int, value)) :- SumInput(@session: Session, @id: Id, value: Int).
 
-Average(session, id, left() + right(asdf() + asdf()) / something()) :- SumInput(@session: Session, @id: Id, value: Float).
+Average(session, id, 1 + 1) :- SumInput(@session: Session, @id: Id, value: Int).
 
 DeletedMessage(session, id, deletedMessage(deleted)) :-
     PostId(@session: Session, @id: Id),

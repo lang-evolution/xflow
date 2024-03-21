@@ -41,6 +41,12 @@ functions: std.ArrayList(Namespaced(function.Function)),
 imports: std.ArrayList(NamespacedImport),
 tests: std.ArrayList(Namespaced(Test)),
 
+pub const ValueType = enum {
+    attribute,
+    template,
+    function,
+};
+
 pub const Namespace = struct {
     abs_path: []const u8,
     rel_path: []const u8,
@@ -639,7 +645,8 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
 
                 if (function_called_with.len != function_args.len) {
                     if (self.reporter) |reporter| {
-                        try reporter.preprocessorWrongArity(namespace, namespaced_inner_function.namespace, items[1], inner_function.name, function_called_with.len, function_args.len);
+                        const func_name_and_location = try namespacedIdentifierToNameAndLocation(self.allocator, prop_or_call.property);
+                        try reporter.preprocessorWrongArity(namespace, namespaced_inner_function.namespace, func_name_and_location, inner_function.name, function_args.len, function_called_with.len);
                     }
                     return error.PreprocessorWrongArity;
                 } else {
@@ -677,7 +684,7 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
                         return inner_found_variable_ty;
                     } else {
                         if (self.reporter) |reporter| {
-                            try reporter.preprocessorUndeclaredSingleVar(namespace, item.location);
+                            try reporter.preprocessorUndeclaredSingleVar(namespace, calcValueLocation(value));
                         }
                         return error.PreprocessorUndeclaredSingleVar;
                     }
@@ -1010,22 +1017,22 @@ fn validateQuery(self: *Preprocessor, namespace: Namespace, query: expr.Query, v
     } };
 }
 
-fn validateDeleteForm(self: *Preprocessor, delete_from: expr.DeleteFrom, variables: []const Variable) !void {
-    const field_ty = try self.validateValue(try terminalToValue(self.allocator, delete_from.var_name), variables);
-    switch (field_ty) {
-        .builtin => {
-            if (self.reporter) |reporter| {
-                try reporter.preprocessorDeleteInvalidType(try typeToString(self.allocator, field_ty), delete_from.var_name.location);
-            }
-            return error.PreprocessorDeleteInvalidType;
-        },
-        .item => |item| {
-            for (delete_from.sections.sep_items) |section| {
-                _ = try self.validateBodyClause(section, item);
-            }
-        },
-    }
-}
+// fn validateDeleteForm(self: *Preprocessor, delete_from: expr.DeleteFrom, variables: []const Variable) !void {
+//     const field_ty = try self.validateValue(try terminalToValue(self.allocator, delete_from.var_name), variables);
+//     switch (field_ty) {
+//         .builtin => {
+//             if (self.reporter) |reporter| {
+//                 try reporter.preprocessorDeleteInvalidType(try typeToString(self.allocator, field_ty), delete_from.var_name.location);
+//             }
+//             return error.PreprocessorDeleteInvalidType;
+//         },
+//         .item => |item| {
+//             for (delete_from.sections.sep_items) |section| {
+//                 _ = try self.validateBodyClause(section, item);
+//             }
+//         },
+//     }
+// }
 
 // fn validateBodyClause(self: *Preprocessor, namespace: Namespace, namespaced_id: expr.NamespacedIdentifier, outer_rule: ?NameAndLocation) !CheckBodyField {
 //     var found_body_clause_ty: ?CheckBodyField = null;
@@ -1448,30 +1455,33 @@ fn validateClauseType(self: *Preprocessor, namespace: Namespace, ty: Terminal(V.
     }
 }
 
-pub fn validateHeadAttribute(self: *Preprocessor, namespace: Namespace, inner_rule: rule.Rule, head_attribute: rule.HeadAttribute) !void {
-    switch (head_attribute) {
-        .variable => |variable| {
-            var is_used = false;
+// pub fn validateHeadAttribute(self: *Preprocessor, namespace: Namespace, inner_rule: rule.Rule, head_attribute: rule.HeadAttribute) !void {
+//     switch (head_attribute) {
+//         .variable => |variable| {
+//             var is_used = false;
 
-            for (self.check_body_fields.items) |field| {
-                if (std.mem.eql(u8, field.rule.term_value.?, inner_rule.head.name.term_value.?) and
-                    std.mem.eql(u8, field.field.term_value.?, variable.term_value.?))
-                {
-                    is_used = true;
-                }
-            }
+//             for (self.check_body_fields.items) |field| {
+//                 if (std.mem.eql(u8, field.rule.term_value.?, inner_rule.head.name.term_value.?) and
+//                     std.mem.eql(u8, field.field.term_value.?, variable.term_value.?))
+//                 {
+//                     is_used = true;
+//                 }
+//             }
 
-            if (!is_used) {
-                if (self.reporter) |reporter| {
-                    try reporter.preprocessorUndeclaredAttribute(namespace, variable);
-                }
+//             if (!is_used) {
+//                 if (self.reporter) |reporter| {
+//                     try reporter.preprocessorUndeclaredAttribute(namespace, variable);
+//                 }
 
-                return error.PreprocessorUndeclaredAttribute;
-            }
-        },
-        else => {},
-    }
-}
+//                 return error.PreprocessorUndeclaredAttribute;
+//             }
+//         },
+//         .value => |value| {
+//             const value_ty = try self.validateValue(namespace, value, &.{});
+//             _ = value_ty;
+//         },
+//     }
+// }
 
 pub fn compareNamespacedIdentifiers(id0: expr.NamespacedIdentifier, id1: expr.NamespacedIdentifier) bool {
     if (id0.sep_items.len != id1.sep_items.len) {
@@ -1505,7 +1515,24 @@ pub fn namespacedIdLocation(id: expr.NamespacedIdentifier) Location {
 fn validateRules(self: *Preprocessor) !void {
     for (self.rules.items) |inner_rule| {
         for (inner_rule.value.head.attributes.sep_items) |head_attribute| {
-            try self.validateHeadAttribute(inner_rule.namespace, inner_rule.value, head_attribute);
+            var variables = std.ArrayList(Variable).init(self.allocator);
+
+            try variables.append(.{ .name = .{ .term_value = "acc_bool", .location = Location.zero, .variant = V.IDENTIFIER }, .mutable = false, .ty = .{ .builtin = .boolean } });
+            try variables.append(.{ .name = .{ .term_value = "acc_float", .location = Location.zero, .variant = V.IDENTIFIER }, .mutable = false, .ty = .{ .builtin = .float } });
+            try variables.append(.{ .name = .{ .term_value = "acc_int", .location = Location.zero, .variant = V.IDENTIFIER }, .mutable = false, .ty = .{ .builtin = .int } });
+            try variables.append(.{ .name = .{ .term_value = "acc_string", .location = Location.zero, .variant = V.IDENTIFIER }, .mutable = false, .ty = .{ .builtin = .string } });
+
+            for (self.check_body_fields.items) |field| {
+                if (field.namespace.hash == inner_rule.namespace.hash and
+                    std.mem.eql(u8, field.rule.term_value.?, inner_rule.value.head.name.term_value.?))
+                {
+                    const ty = try self.validateTypeIdentifier(inner_rule.namespace, field.ty);
+
+                    try variables.append(.{ .name = field.field, .mutable = false, .ty = ty });
+                }
+            }
+
+            _ = try self.validateValue(inner_rule.namespace, head_attribute, variables.items);
         }
     }
 

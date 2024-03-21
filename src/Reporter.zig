@@ -273,8 +273,8 @@ pub fn preprocessorCurrentNamespaceDoesNotContainFunction(self: *Reporter, file:
     try self.reportAtLocation(file, try allocPrint(self.allocator, "current namespace does not define function '{s}'", .{function.term_value.?}), function.location);
 }
 
-pub fn preprocessorWrongArity(self: *Reporter, use_file: Namespace, def_file: Namespace, function_use: Terminal(V.IDENTIFIER), function_def: Terminal(V.IDENTIFIER), expected_arg_count: usize, actual_arg_count: usize) !void {
-    try self.reportAtLocation(use_file, try allocPrint(self.allocator, "function '{s}' needs {} argument(s) but was given {}", .{ function_use.term_value.?, expected_arg_count, actual_arg_count }), function_use.location);
+pub fn preprocessorWrongArity(self: *Reporter, use_file: Namespace, def_file: Namespace, function_use: Preprocessor.NameAndLocation, function_def: Terminal(V.IDENTIFIER), expected_arg_count: usize, actual_arg_count: usize) !void {
+    try self.reportAtLocation(use_file, try allocPrint(self.allocator, "function '{s}' needs {} argument(s) but was given {}", .{ function_use.name, expected_arg_count, actual_arg_count }), function_use.location);
     try self.reportAtLocation(def_file, try allocPrint(self.allocator, "function '{s}' was defined here", .{function_def.term_value.?}), function_def.location);
 }
 
