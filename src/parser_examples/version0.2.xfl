@@ -17,7 +17,7 @@ CommentForm(session, post_id, id, body, deleted) :-
 AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 
 // WRONG - &post_id
-PostCommentCount(session, &post_id, std.count(acc_int)) :- CommentId(@session: Session, @post_id: Id, @id: Id).
+PostCommentCount(session, post_id, std.count(acc_int)) :- CommentId(@session: Session, @post_id: Id, @id: Id).
 
 Sum(session, id, sum(acc_int, value)) :- SumInput(@session: Session, @id: Id, value: Int).
 
@@ -44,6 +44,7 @@ fn alwaysTrue() Bool {
 
 fn_test "basic" {
     var g: Int = std.alwaysThree(1);
+    var g: Id = &asdf;
     var a: String = "";
     var a: Bool = 1 >= 2;
     // std.expectEqual(alwaysTrue(), true);

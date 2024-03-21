@@ -291,6 +291,10 @@ pub fn preprocessorWrongDeclarationType(self: *Reporter, file: Namespace, expect
     try self.reportAtLocation(file, try allocPrint(self.allocator, "expected declaration '{s}' to be a {s} but it is a {s}", .{ name.term_value.?, expected_variant, actual_variant }), name.location);
 }
 
+pub fn preprocessorValueDoesNotFitContext(self: *Reporter, file: Namespace, value_ty: []const u8, context: []const u8, location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "{s} type is not valid in a {s} context", .{ value_ty, context }), location);
+}
+
 pub fn parseFailures(self: *Reporter, file: Namespace, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;

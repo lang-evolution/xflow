@@ -41,10 +41,18 @@ functions: std.ArrayList(Namespaced(function.Function)),
 imports: std.ArrayList(NamespacedImport),
 tests: std.ArrayList(Namespaced(Test)),
 
-pub const ValueType = enum {
-    attribute,
+pub const ValidationContext = enum {
+    rule,
     template,
     function,
+
+    fn toString(context: @This()) []const u8 {
+        return switch(context) {
+            .rule => "rule",
+            .template => "template",
+            .function => "function",
+        };
+    }
 };
 
 pub const Namespace = struct {
@@ -550,7 +558,7 @@ pub fn mathOpNameAndLocation(outer_op: expr.Operation) OpNameAndLocation {
     }
 }
 
-fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, variables: []const Variable) !Type {
+fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, variables: []const Variable, validation_context: ValidationContext) !Type {
     switch (value) {
         .math_op => |outer_math_op| {
             const math_op = outer_math_op.anti_loop_inner;
@@ -568,8 +576,8 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
                 }
             };
 
-            const left_ty = try self.validateValue(namespace, left_value, variables);
-            const right_ty = try self.validateValue(namespace, right_value, variables);
+            const left_ty = try self.validateValue(namespace, left_value, variables, validation_context);
+            const right_ty = try self.validateValue(namespace, right_value, variables, validation_context);
             const left_ty_name = try typeToString(self.allocator, left_ty);
             const right_ty_name = try typeToString(self.allocator, right_ty);
             const math_op_name_and_location = mathOpNameAndLocation(math_op.op);
@@ -614,8 +622,18 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
             }
         },
         .id_instance => |id_instance| {
-            try self.id_instances.append(.{ .name = id_instance.term_value.?, .inside_save = self.inside_save });
-            return .{ .builtin = .id };
+            switch (validation_context) {
+                .rule, .function => {
+                    if (self.reporter) |reporter| {
+                        try reporter.preprocessorValueDoesNotFitContext(namespace, "id instance", validation_context.toString(), calcValueLocation(value));
+                    }
+                    return error.PreprocessorValueDoesNotFitContext;
+                },
+                .template => {
+                    try self.id_instances.append(.{ .name = id_instance.term_value.?, .inside_save = self.inside_save });
+                    return .{ .builtin = .id };
+                },
+            }
         },
         .prop_or_call => |prop_or_call| {
             const items = prop_or_call.property.sep_items;
@@ -652,7 +670,7 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
                 } else {
                     for (function_called_with, function_args) |called_with, arg| {
                         const arg_ty = try self.validateTypeIdentifier(namespace, arg.ty);
-                        const called_with_ty = try self.validateValue(namespace, called_with, variables);
+                        const called_with_ty = try self.validateValue(namespace, called_with, variables, validation_context);
                         const arg_str = try typeToString(self.allocator, arg_ty);
                         const called_with_str = try typeToString(self.allocator, called_with_ty);
 
@@ -963,11 +981,11 @@ fn validateQuery(self: *Preprocessor, namespace: Namespace, query: expr.Query, v
             if (actual_attribute_type) |inner_actual_attribute_type| {
                 switch (query_val.op_value) {
                     .some => |op_value| {
-                        field_ty = try self.validateValue(namespace, op_value.value, variables);
+                        field_ty = try self.validateValue(namespace, op_value.value, variables, .template);
                         field_ty_location = calcValueLocation(op_value.value);
                     },
                     .none => {
-                        field_ty = try self.validateValue(namespace, try terminalToValue(self.allocator, field_name), variables);
+                        field_ty = try self.validateValue(namespace, try terminalToValue(self.allocator, field_name), variables, .template);
                         field_ty_location = field_name.location;
                     },
                 }
@@ -1082,7 +1100,7 @@ fn validateSaveOrDeleteStruct(self: *Preprocessor, namespace: Namespace, save_st
             var type_is_valid = false;
             var actual_type_str: ?[]const u8 = null;
 
-            const ty = try self.validateValue(namespace, value, variables);
+            const ty = try self.validateValue(namespace, value, variables, .template);
             const ty_to_str = try typeToString(self.allocator, ty);
 
             for (self.check_body_fields.items) |inner_check_body_field| {
@@ -1201,7 +1219,7 @@ fn validateAttributes(self: *Preprocessor, namespace: Namespace, attributes: Opt
                                     }
                                     return error.PreprocessorBindWithChildren;
                                 } else {
-                                    _ = try self.validateValue(namespace, bind_attribute.bind_expr, new_variables.items);
+                                    _ = try self.validateValue(namespace, bind_attribute.bind_expr, new_variables.items, .rule);
                                     try bind_attributes.append(bind_attribute._0.location);
                                 }
                             },
@@ -1335,7 +1353,7 @@ fn validateRef(self: *Preprocessor, namespace: Namespace, namespaced_ident: expr
         }
     } else {
         for (template_args.items, call_args.items) |template_arg, call_arg| {
-            const call_arg_ty = try self.validateValue(namespace, call_arg, variables);
+            const call_arg_ty = try self.validateValue(namespace, call_arg, variables, .template);
             const call_arg_ty_str = try typeToString(self.allocator, call_arg_ty);
             const template_arg_ty = try self.validateType(namespace, template_arg.ty);
             const template_arg_ty_str = try typeToString(self.allocator, template_arg_ty);
@@ -1362,7 +1380,7 @@ fn validateHtml(self: *Preprocessor, namespace: Namespace, inner_html: html.HTML
             }
         },
         .embedded_value => |embedded_value| {
-            _ = try self.validateValue(namespace, embedded_value.value, variables);
+            _ = try self.validateValue(namespace, embedded_value.value, variables, .template);
         },
         .quoted_text => {},
         .immediate_ref => |immediate_ref| {
@@ -1532,7 +1550,7 @@ fn validateRules(self: *Preprocessor) !void {
                 }
             }
 
-            _ = try self.validateValue(inner_rule.namespace, head_attribute, variables.items);
+            _ = try self.validateValue(inner_rule.namespace, head_attribute, variables.items, .rule);
         }
     }
 
@@ -1703,7 +1721,7 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
                 }
 
                 for (inner_values.items) |inner_value| {
-                    const ty = try self.validateValue(namespace, inner_value, updated_variables.items);
+                    const ty = try self.validateValue(namespace, inner_value, updated_variables.items, .function);
                     const expected_type = .{ .builtin = .boolean };
 
                     if (!std.meta.eql(ty, expected_type)) {
@@ -1719,7 +1737,7 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
                 }
             },
             .return_statement => |return_statement| {
-                const ty = try self.validateValue(namespace, return_statement.value, updated_variables.items);
+                const ty = try self.validateValue(namespace, return_statement.value, updated_variables.items, .function);
                 if (!std.meta.eql(ty, return_ty)) {
                     if (self.reporter) |reporter| {
                         try reporter.preprocessorWrongReturnType(namespace, try typeToString(self.allocator, ty), try typeToString(self.allocator, return_ty), calcValueLocation(return_statement.value), return_ty_location);
@@ -1730,7 +1748,7 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
                 always_returning = true;
             },
             .var_init_statement => |var_init_statement| {
-                const value_ty = try self.validateValue(namespace, var_init_statement.value, updated_variables.items);
+                const value_ty = try self.validateValue(namespace, var_init_statement.value, updated_variables.items, .function);
 
                 const ty = try self.validateTypeIdentifier(namespace, var_init_statement.ty);
                 try updated_variables.append(.{
@@ -1749,7 +1767,7 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
                 }
             },
             .var_assign_statement => |var_assign_statement| {
-                const value_ty = try self.validateValue(namespace, var_assign_statement.value, updated_variables.items);
+                const value_ty = try self.validateValue(namespace, var_assign_statement.value, updated_variables.items, .function);
 
                 var variable_index: usize = updated_variables.items.len;
 
@@ -1782,7 +1800,7 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
                 }
             },
             .value_statement => |value_statement| {
-                _ = try self.validateValue(namespace, value_statement.value, updated_variables.items);
+                _ = try self.validateValue(namespace, value_statement.value, updated_variables.items, .function);
             },
         }
     }
