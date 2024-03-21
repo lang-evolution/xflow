@@ -20,7 +20,7 @@ PostCommentCount(session, post_id, std.count(acc_int)) :- CommentId(@session: Se
 
 Sum(session, id, sum(acc_int, value)) :- SumInput(@session: Session, @id: Id, value: Int).
 
-Average(session, id, 1 + 1) :- SumInput(@session: Session, @id: Id, value: Int).
+Average(session, id, 1 + 1) :- SumInput(@session: Session, @id: Id, "").
 
 DeletedMessage(session, id, deletedMessage(deleted)) :-
     PostId(@session: Session, @id: Id),

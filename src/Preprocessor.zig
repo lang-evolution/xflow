@@ -398,20 +398,75 @@ pub fn initBodyClauses(allocator: std.mem.Allocator, rules: std.ArrayList(Namesp
     return body_clauses;
 }
 
+pub const BodyFieldVariable = struct {
+    primary_key: ?Terminal(V.AT),
+    name: Terminal(V.IDENTIFIER),
+    ty: Terminal(V.IDENTIFIER),
+    rule_attribute_index: ?usize,
+};
+
+pub const BodyFieldLiteral = struct {
+    value: expr.LiteralValue,
+    ty: Type,
+};
+
+pub const BodyFieldVariant = union(enum) {
+    variable: BodyFieldVariable,
+    literal: BodyFieldLiteral,
+};
+
 const CheckBodyField = struct {
     rule: Terminal(V.IDENTIFIER),
     rule_hash: Hash,
     clause_name: expr.NamespacedIdentifier,
-    // clause_hash: Hash,
-    primary_key: ?Terminal(V.AT),
-    field: Terminal(V.IDENTIFIER),
-    field_hash: Hash,
-    ty: Terminal(V.IDENTIFIER),
     attribute_index: usize,
-    rule_attribute_index: ?usize,
     attribute_len: usize,
+    variant: BodyFieldVariant,
     namespace: Namespace,
+
+    fn term(self: @This()) Terminal(V.IDENTIFIER) {
+        switch (self.variant) {
+            .literal => |literal| return literal.value,
+            .variable => |variable| return variable.name,
+        }
+    }
+
+    fn ty(self: @This()) NameAndLocation {
+        switch (self.variant) {
+            .literal => |literal| return .{ .name = builtinTypeToString(literal.ty.builtin), .location = literalLocation(literal.value) },
+            .variable => |variable| return .{ .name = variable.ty.term_value.?, .location = variable.ty.location },
+        }
+    }
+
+    fn getPrimaryKey(self: @This()) ?Terminal(V.AT) {
+        switch (self.variant) {
+            .literal => return null,
+            .variable => |variable| {
+                if (optToOpt(variable.primary_key)) |primary_key| {
+                    return primary_key;
+                } else {
+                    return null;
+                }
+            },
+        }
+    }
+
+    fn getVariable(self: @This()) ?BodyFieldVariable {
+        switch (self.variant) {
+            .literal => return null,
+            .variable => |variable| return variable,
+        }
+    }
 };
+
+fn validateBodyFieldVariantType(self: *Preprocessor, namespace: Namespace, variant: BodyFieldVariant) !Type {
+    switch (variant) {
+        .literal => |literal| return literal.ty,
+        .variable => |variable| {
+            return try self.validateTypeIdentifier(namespace, variable.ty);
+        },
+    }
+}
 
 fn isVariable(value: expr.Value) ?Terminal(V.IDENTIFIER) {
     switch (value) {
@@ -441,7 +496,22 @@ fn initCheckBodyField(allocator: std.mem.Allocator, rules: std.ArrayList(Namespa
         for (inner_rule.body.sep_items) |body_item| {
             for (body_item.attributes.sep_items, 0..) |var_or_literal, attribute_index| {
                 switch (var_or_literal) {
-                    .literal => {},
+                    .literal => |literal| {
+                        try check_body_fields.append(.{
+                            .rule = inner_rule.head.name,
+                            .rule_hash = hash(inner_rule.head.name.term_value.?),
+                            .clause_name = body_item.namespaced_ident,
+                            .attribute_index = attribute_index,
+                            .attribute_len = body_item.attributes.sep_items.len,
+                            .variant = .{
+                                .literal = .{
+                                    .value = literal,
+                                    .ty = literalType(literal),
+                                },
+                            },
+                            .namespace = namespaced_rule.namespace,
+                        });
+                    },
                     .variable => |attribute| {
                         var rule_attribute_index: ?usize = null;
                         for (inner_rule.head.attributes.sep_items, 0..) |rule_attribute, index| {
@@ -464,13 +534,16 @@ fn initCheckBodyField(allocator: std.mem.Allocator, rules: std.ArrayList(Namespa
                             .rule = inner_rule.head.name,
                             .rule_hash = hash(inner_rule.head.name.term_value.?),
                             .clause_name = body_item.namespaced_ident,
-                            .primary_key = primary_key,
-                            .field = attribute.name,
-                            .field_hash = hash(attribute.name.term_value.?),
-                            .ty = attribute.ty,
                             .attribute_index = attribute_index,
-                            .rule_attribute_index = rule_attribute_index,
                             .attribute_len = body_item.attributes.sep_items.len,
+                            .variant = .{
+                                .variable = .{
+                                    .primary_key = primary_key,
+                                    .name = attribute.name,
+                                    .ty = attribute.ty,
+                                    .rule_attribute_index = rule_attribute_index,
+                                },
+                            },
                             .namespace = namespaced_rule.namespace,
                         });
                     },
@@ -554,10 +627,17 @@ fn validateDotProperty(self: *Preprocessor, namespace: Namespace, base: Terminal
                     std.mem.eql(u8, item.name, check_body_field.rule.term_value.?))
                 {
                     valid_ty_exists = true;
-                    try valid_attribute_names.put(check_body_field.field.term_value.?, {});
+                    switch (check_body_field.variant) {
+                        .variable => |variable| {
+                            try valid_attribute_names.put(variable.name.term_value.?, {});
 
-                    if (std.mem.eql(u8, property.term_value.?, check_body_field.field.term_value.?)) {
-                        return try self.validateTypeIdentifier(namespace, check_body_field.ty);
+                            if (std.mem.eql(u8, property.term_value.?, variable.name.term_value.?)) {
+                                return try self.validateTypeIdentifier(namespace, variable.ty);
+                            }
+                        },
+                        .literal => |literal| {
+                            return literal.ty;
+                        },
                     }
                 }
             }
@@ -859,19 +939,23 @@ pub fn calcValueLocation(value: expr.Value) Location {
     }
 }
 
+fn builtinTypeToString(builtin: BuiltinValueType) []const u8 {
+    return switch (builtin) {
+        .boolean => "Bool",
+        .void => "Void",
+        .html => "HTML",
+        .id => "Id",
+        .session => "Session",
+        .string => "String",
+        .int => "Int",
+        .float => "Float",
+    };
+}
+
 pub fn typeToString(allocator: std.mem.Allocator, ty: Type) ![]const u8 {
     switch (ty) {
         .builtin => |builtin| {
-            return switch (builtin) {
-                .boolean => "Bool",
-                .void => "Void",
-                .html => "HTML",
-                .id => "Id",
-                .session => "Session",
-                .string => "String",
-                .int => "Int",
-                .float => "Float",
-            };
+            return builtinTypeToString(builtin);
         },
         .item => |item| {
             return try std.mem.concat(allocator, u8, &.{ item.name, ".Item" });
@@ -1049,10 +1133,12 @@ fn validateQuery(self: *Preprocessor, namespace: Namespace, query: expr.Query, v
                 if (check_body_field.namespace.hash == valid_namespaced_rule.namespace.hash and
                     std.mem.eql(u8, check_body_field.rule.term_value.?, valid_head_clause))
                 {
-                    try valid_attributes.put(check_body_field.field.term_value.?, {});
+                    if (check_body_field.getVariable()) |variable| {
+                        try valid_attributes.put(variable.name.term_value.?, {});
 
-                    if (std.mem.eql(u8, check_body_field.field.term_value.?, field_name.term_value.?)) {
-                        actual_attribute_type = check_body_field.ty.term_value.?;
+                        if (std.mem.eql(u8, variable.name.term_value.?, field_name.term_value.?)) {
+                            actual_attribute_type = variable.ty.term_value.?;
+                        }
                     }
                 }
             }
@@ -1072,14 +1158,16 @@ fn validateQuery(self: *Preprocessor, namespace: Namespace, query: expr.Query, v
                 var attribute_type_matches = false;
                 for (self.check_body_fields.items) |check_body_field| {
                     if (std.mem.eql(u8, check_body_field.rule.term_value.?, valid_head_clause)) {
-                        if (std.mem.eql(u8, check_body_field.field.term_value.?, field_name.term_value.?)) {
-                            switch (field_ty.?) {
-                                .builtin => {
-                                    if (std.mem.eql(u8, check_body_field.ty.term_value.?, try typeToString(self.allocator, field_ty.?))) {
-                                        attribute_type_matches = true;
-                                    }
-                                },
-                                else => {},
+                        if (check_body_field.getVariable()) |variable| {
+                            if (std.mem.eql(u8, variable.name.term_value.?, field_name.term_value.?)) {
+                                switch (field_ty.?) {
+                                    .builtin => {
+                                        if (std.mem.eql(u8, variable.ty.term_value.?, try typeToString(self.allocator, field_ty.?))) {
+                                            attribute_type_matches = true;
+                                        }
+                                    },
+                                    else => {},
+                                }
                             }
                         }
                     }
@@ -1187,7 +1275,7 @@ fn validateSaveOrDeleteStruct(self: *Preprocessor, namespace: Namespace, save_st
                     compareNamespacedIdentifiers(save_struct_expr.namespaced_id, inner_check_body_field.clause_name) and
                     value_index == inner_check_body_field.attribute_index)
                 {
-                    const other_ty = try self.validateTypeIdentifier(namespace, inner_check_body_field.ty);
+                    const other_ty = try self.validateBodyFieldVariantType(namespace, inner_check_body_field.variant);
                     const other_ty_to_str = try typeToString(self.allocator, other_ty);
                     actual_type_str = other_ty_to_str;
 
@@ -1621,9 +1709,10 @@ fn validateRules(self: *Preprocessor) !void {
                 if (field.namespace.hash == inner_rule.namespace.hash and
                     std.mem.eql(u8, field.rule.term_value.?, inner_rule.value.head.name.term_value.?))
                 {
-                    const ty = try self.validateTypeIdentifier(inner_rule.namespace, field.ty);
-
-                    try variables.append(.{ .name = field.field, .mutable = false, .ty = ty });
+                    if (field.getVariable()) |variable| {
+                        const ty = try self.validateTypeIdentifier(inner_rule.namespace, variable.ty);
+                        try variables.append(.{ .name = variable.name, .mutable = false, .ty = ty });
+                    }
                 }
             }
 
@@ -1638,9 +1727,11 @@ fn validateRules(self: *Preprocessor) !void {
         var has_primary = false;
         for (self.check_body_fields.items) |field| {
             if (std.mem.eql(u8, field.rule.term_value.?, inner_rule.head.name.term_value.?)) {
-                if (field.primary_key) |_| {
-                    has_primary = true;
-                    break;
+                if (field.getVariable()) |variable| {
+                    if (variable.primary_key) |_| {
+                        has_primary = true;
+                        break;
+                    }
                 }
             }
         }
@@ -1691,32 +1782,32 @@ fn validateRules(self: *Preprocessor) !void {
     for (self.check_body_fields.items, 0..) |field, index| {
         for (self.check_body_fields.items, 0..) |inner_field, inner_index| {
             if (index != inner_index and field.namespace.hash == inner_field.namespace.hash) {
-                try self.validateClauseType(field.namespace, field.ty);
-                try self.validateClauseType(inner_field.namespace, inner_field.ty);
+                const field_ty = try self.validateBodyFieldVariantType(field.namespace, field.variant);
+                const inner_field_ty = try self.validateBodyFieldVariantType(inner_field.namespace, inner_field.variant);
 
                 // for a rule, all the field names of clauses need to have same type
 
                 if (std.mem.eql(u8, field.rule.term_value.?, inner_field.rule.term_value.?) and
-                    std.mem.eql(u8, field.field.term_value.?, inner_field.field.term_value.?))
+                    field.attribute_index == inner_field.attribute_index)
                 {
-                    if (!std.mem.eql(u8, field.ty.term_value.?, inner_field.ty.term_value.?)) {
+                    if (!compareTypes(field_ty, inner_field_ty)) {
                         if (self.reporter) |reporter| {
-                            try reporter.preprocessorNamedFieldTypeMismatch(field.namespace, field.field, field.ty, inner_field.ty);
+                            try reporter.preprocessorNamedFieldTypeMismatch(field.namespace, field.term(), field.ty(), inner_field.ty());
                         }
                         return error.PreprocessorFieldTypeMismatch;
                     }
 
-                    if (field.primary_key) |primary_key| {
-                        if (inner_field.primary_key) |_| {} else {
+                    if (field.getPrimaryKey()) |primary_key| {
+                        if (inner_field.getPrimaryKey()) |_| {} else {
                             if (self.reporter) |reporter| {
-                                try reporter.preprocessorNamedFieldPrimarinessMismatch(field.namespace, field.field, inner_field.field, primary_key);
+                                try reporter.preprocessorNamedFieldPrimarinessMismatch(field.namespace, field.term(), inner_field.term(), primary_key);
                             }
                             return error.PreprocessorFieldPrimarinessMismatch;
                         }
                     } else {
-                        if (inner_field.primary_key) |inner_primary_key| {
+                        if (inner_field.getPrimaryKey()) |inner_primary_key| {
                             if (self.reporter) |reporter| {
-                                try reporter.preprocessorNamedFieldPrimarinessMismatch(field.namespace, field.field, field.field, inner_primary_key);
+                                try reporter.preprocessorNamedFieldPrimarinessMismatch(field.namespace, field.term(), inner_field.term(), inner_primary_key);
                             }
                             return error.PreprocessorFieldPrimarinessMismatch;
                         }
@@ -1736,24 +1827,24 @@ fn validateRules(self: *Preprocessor) !void {
                     }
 
                     if (field.attribute_index == inner_field.attribute_index) {
-                        if (!std.mem.eql(u8, field.ty.term_value.?, inner_field.ty.term_value.?)) {
+                        if (!compareTypes(field_ty, inner_field_ty)) {
                             if (self.reporter) |reporter| {
-                                try reporter.preprocessorIndexedFieldTypeMismatch(field.namespace, field.attribute_index, field.ty, inner_field.ty);
+                                try reporter.preprocessorIndexedFieldTypeMismatch(field.namespace, field.attribute_index, field.ty(), inner_field.ty());
                             }
                             return error.PreprocessorFieldTypeMismatch;
                         }
 
-                        if (field.primary_key) |primary_key| {
-                            if (inner_field.primary_key) |_| {} else {
+                        if (field.getPrimaryKey()) |primary_key| {
+                            if (inner_field.getPrimaryKey()) |_| {} else {
                                 if (self.reporter) |reporter| {
-                                    try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.namespace, field.attribute_index, inner_field.field, primary_key);
+                                    try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.namespace, field.attribute_index, inner_field.term(), primary_key);
                                 }
                                 return error.PreprocessorFieldPrimarinessMismatch;
                             }
                         } else {
-                            if (inner_field.primary_key) |inner_primary_key| {
+                            if (inner_field.getPrimaryKey()) |inner_primary_key| {
                                 if (self.reporter) |reporter| {
-                                    try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.namespace, field.attribute_index, field.field, inner_primary_key);
+                                    try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.namespace, field.attribute_index, field.term(), inner_primary_key);
                                 }
                                 return error.PreprocessorFieldPrimarinessMismatch;
                             }
@@ -1992,22 +2083,29 @@ pub fn validateTests(self: *Preprocessor) !void {
                             if (check_body_field.namespace.hash == rule_head.namespace.hash and
                                 std.mem.eql(u8, check_body_field.rule.term_value.?, rule_head.value.head.name.term_value.?))
                             {
-                                if (check_body_field.rule_attribute_index) |rule_attribute_index| {
-                                    const field_ty = try self.validateTypeIdentifier(inner_test.namespace, check_body_field.ty);
-                                    const literal_value = output_clause.literal_values.sep_items[rule_attribute_index];
-                                    const literal_value_ty = literalType(literal_value);
-
-                                    const field_ty_str = try typeToString(self.allocator, field_ty);
-                                    const literal_value_ty_str = try typeToString(self.allocator, literal_value_ty);
-
-                                    if (intLike(field_ty) and intLike(literal_value_ty)) {
+                                switch (check_body_field.variant) {
+                                    .literal => {
                                         // do nothing
-                                    } else if (!compareTypes(field_ty, literal_value_ty)) {
-                                        if (self.reporter) |reporter| {
-                                            try reporter.preprocessorWrongQueryTestType(inner_test.namespace, rule_head.namespace, "rule head", literal_value_ty_str, field_ty_str, literalLocation(literal_value), rule_head_name_and_location.location);
+                                    },
+                                    .variable => |variable| {
+                                        if (variable.rule_attribute_index) |rule_attribute_index| {
+                                            const field_ty = try self.validateBodyFieldVariantType(check_body_field.namespace, check_body_field.variant);
+                                            const literal_value = output_clause.literal_values.sep_items[rule_attribute_index];
+                                            const literal_value_ty = literalType(literal_value);
+
+                                            const field_ty_str = try typeToString(self.allocator, field_ty);
+                                            const literal_value_ty_str = try typeToString(self.allocator, literal_value_ty);
+
+                                            if (intLike(field_ty) and intLike(literal_value_ty)) {
+                                                // do nothing
+                                            } else if (!compareTypes(field_ty, literal_value_ty)) {
+                                                if (self.reporter) |reporter| {
+                                                    try reporter.preprocessorWrongQueryTestType(inner_test.namespace, rule_head.namespace, "rule head", literal_value_ty_str, field_ty_str, literalLocation(literal_value), rule_head_name_and_location.location);
+                                                }
+                                                return error.PreprocessorWrongQueryTestType;
+                                            }
                                         }
-                                        return error.PreprocessorWrongQueryTestType;
-                                    }
+                                    },
                                 }
                             }
                         }
