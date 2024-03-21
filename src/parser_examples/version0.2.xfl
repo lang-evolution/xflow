@@ -31,10 +31,10 @@ NotDeleted(session, id) :-
     PostDeleted(@session: Session, false).
 
 migrate {
-    PostId(session, id, "asdf") = PostId#a3021(session, id).
-    PostDeleted(session, id, false) = PostId#a3021(session, id).
+    PostId(session, id, "asdf") = PostId(session, wrong()).
+    PostDeleted(session, id, false) = PostId(session, id).
 
-    PostDelete(session, id, deleted, now) = PostDeleted#b3a32(sesssion, id, alwaysTrue()).
+    PostDelete(session, id, deleted, now) = PostDeleted(sesssion, id, alwaysTrue()).
 }
 
 fn alwaysTrue() Bool {
@@ -56,7 +56,7 @@ query_test "query" {
     }
 
     expected_outputs {
-        PostForm(100, 0, false, "wrong"),
+        PostForm(100, 0, false, 0),
     }
 }
 

@@ -14,8 +14,6 @@ const rule = @import("./rule.zig");
 
 pub const Previous = struct {
     name: Terminal(V.IDENTIFIER),
-    _0: Terminal(V.HASH),
-    hash: Terminal(V.IDENTIFIER),
     _1: Terminal(V.LEFT_BRACE),
     attributes: rule.HeadAttributes,
     _2: Terminal(V.RIGHT_BRACE),
