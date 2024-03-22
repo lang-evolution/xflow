@@ -6,6 +6,7 @@ const Reporter = @import("./Reporter.zig");
 const Server = @import("./Server.zig");
 const Importer = @import("./Importer.zig");
 const Preprocessor = @import("./Preprocessor.zig");
+const Migrator = @import("./Migrator.zig");
 
 pub fn main() !void {
     std.log.info("Allocating everything statically...", .{});
@@ -25,7 +26,8 @@ pub fn main() !void {
     _ = try importer.import(main_import_path);
 
     const reporter = try Reporter.init(alloc);
-    const preprocessor = Preprocessor.init(alloc, importer.imported_items, reporter) catch {
+    const migrator = try Migrator.init(alloc);
+    const preprocessor = Preprocessor.init(alloc, importer.imported_items, reporter, migrator) catch {
         std.os.exit(1);
     };
     _ = preprocessor;

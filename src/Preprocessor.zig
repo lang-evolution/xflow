@@ -13,6 +13,7 @@ const template = @import("./Syntax/template.zig");
 const function = @import("./Syntax/function.zig");
 const import = @import("./Syntax/import.zig");
 const Test = @import("./Syntax/test.zig").Test;
+const Migrator = @import("./Migrator.zig");
 const V = Token.Variant;
 const Terminal = Parser.Terminal;
 const Optional = Parser.Optional;
@@ -35,6 +36,7 @@ action_scans: std.ArrayList(ActionScan),
 declarations: std.ArrayList(Declaration),
 
 reporter: ?*Reporter,
+migrator: *Migrator,
 rules: std.ArrayList(Namespaced(rule.Rule)),
 templates: std.ArrayList(Namespaced(template.Template)),
 functions: std.ArrayList(Namespaced(function.Function)),
@@ -2246,7 +2248,7 @@ pub fn initDeclarations(self: *Preprocessor) !std.ArrayList(Declaration) {
     return declarations;
 }
 
-pub fn init(allocator: std.mem.Allocator, items: std.ArrayList(Importer.ImportedItem), reporter: ?*Reporter) !*Preprocessor {
+pub fn init(allocator: std.mem.Allocator, items: std.ArrayList(Importer.ImportedItem), reporter: ?*Reporter, migrator: *Migrator) !*Preprocessor {
     const preprocessor = try allocator.create(Preprocessor);
 
     var rules = std.ArrayList(Namespaced(rule.Rule)).init(allocator);
@@ -2287,6 +2289,7 @@ pub fn init(allocator: std.mem.Allocator, items: std.ArrayList(Importer.Imported
         .imports = imports,
         .tests = tests,
         .reporter = reporter,
+        .migrator = migrator,
         .body_clauses = try initBodyClauses(allocator, rules),
         .check_body_fields = try initCheckBodyField(allocator, rules),
         .id_instances = std.ArrayList(IdInstanceScan).init(allocator),
