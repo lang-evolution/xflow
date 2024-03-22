@@ -40,7 +40,7 @@ pub const BodyAttributeVar = struct {
 
 pub const BodyAttribute = union(enum) {
     variable: BodyAttributeVar,
-    literal: expr.LiteralValue,
+    value: expr.Value,
 };
 
 pub const BodyAttributes = Separated(V.COMMA, BodyAttribute);

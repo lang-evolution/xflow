@@ -425,14 +425,9 @@ pub const BodyFieldVariable = struct {
     rule_attribute_index: ?usize,
 };
 
-pub const BodyFieldLiteral = struct {
-    value: expr.LiteralValue,
-    ty: Type,
-};
-
 pub const BodyFieldVariant = union(enum) {
     variable: BodyFieldVariable,
-    literal: BodyFieldLiteral,
+    value: expr.Value,
 };
 
 const CheckBodyField = struct {
@@ -444,26 +439,16 @@ const CheckBodyField = struct {
     variant: BodyFieldVariant,
     namespace: Namespace,
 
-    fn name(self: @This(), allocator: std.mem.Allocator) !NameAndLocation {
+    fn location(self: @This()) Location {
         switch (self.variant) {
-            .literal => |literal| return .{
-                .name = try literalToString(allocator, literal.value),
-                .location = literalLocation(literal.value),
-            },
-            .variable => |variable| return termToNameAndLocation(variable.name),
-        }
-    }
-
-    fn ty(self: @This()) NameAndLocation {
-        switch (self.variant) {
-            .literal => |literal| return .{ .name = builtinTypeToString(literal.ty.builtin), .location = literalLocation(literal.value) },
-            .variable => |variable| return .{ .name = variable.ty.term_value.?, .location = variable.ty.location },
+            .value => |value| return calcValueLocation(value),
+            .variable => |variable| return variable.name.location,
         }
     }
 
     fn getPrimaryKey(self: @This()) ?Terminal(V.AT) {
         switch (self.variant) {
-            .literal => return null,
+            .value => return null,
             .variable => |variable| {
                 if (variable.primary_key) |primary_key| {
                     return primary_key;
@@ -476,7 +461,7 @@ const CheckBodyField = struct {
 
     fn getVariable(self: @This()) ?BodyFieldVariable {
         switch (self.variant) {
-            .literal => return null,
+            .value => return null,
             .variable => |variable| return variable,
         }
     }
@@ -484,7 +469,7 @@ const CheckBodyField = struct {
 
 fn validateBodyFieldVariantType(self: *Preprocessor, namespace: Namespace, variant: BodyFieldVariant) !Type {
     switch (variant) {
-        .literal => |literal| return literal.ty,
+        .value => |value| return try self.validateValue(namespace, value, &.{}, .rule),
         .variable => |variable| {
             return try self.validateTypeIdentifier(namespace, variable.ty);
         },
@@ -519,7 +504,7 @@ fn initCheckBodyField(allocator: std.mem.Allocator, rules: std.ArrayList(Namespa
         for (inner_rule.body.sep_items) |body_item| {
             for (body_item.attributes.sep_items, 0..) |var_or_literal, attribute_index| {
                 switch (var_or_literal) {
-                    .literal => |literal| {
+                    .value => |value| {
                         try check_body_fields.append(.{
                             .rule = inner_rule.head.name,
                             .rule_hash = hash(inner_rule.head.name.term_value.?),
@@ -527,10 +512,7 @@ fn initCheckBodyField(allocator: std.mem.Allocator, rules: std.ArrayList(Namespa
                             .attribute_index = attribute_index,
                             .attribute_len = body_item.attributes.sep_items.len,
                             .variant = .{
-                                .literal = .{
-                                    .value = literal,
-                                    .ty = literalType(literal),
-                                },
+                                .value = value,
                             },
                             .namespace = namespaced_rule.namespace,
                         });
@@ -658,8 +640,8 @@ fn validateDotProperty(self: *Preprocessor, namespace: Namespace, base: Terminal
                                 return try self.validateTypeIdentifier(namespace, variable.ty);
                             }
                         },
-                        .literal => |literal| {
-                            return literal.ty;
+                        .value => {
+                            // do nothing
                         },
                     }
                 }
@@ -1807,6 +1789,9 @@ fn validateRules(self: *Preprocessor) !void {
             if (index != inner_index and field.namespace.hash == inner_field.namespace.hash) {
                 const field_ty = try self.validateBodyFieldVariantType(field.namespace, field.variant);
                 const inner_field_ty = try self.validateBodyFieldVariantType(inner_field.namespace, inner_field.variant);
+                
+                const field_ty_name_and_location = try self.checkBodyFieldTyNameAndLocation(field.namespace, field);
+                const inner_field_ty_name_and_location = try self.checkBodyFieldTyNameAndLocation(inner_field.namespace, inner_field);
 
                 // for a rule, all the field names of clauses need to have same type
 
@@ -1816,7 +1801,7 @@ fn validateRules(self: *Preprocessor) !void {
                 {
                     if (!compareTypes(field_ty, inner_field_ty)) {
                         if (self.reporter) |reporter| {
-                            try reporter.preprocessorNamedFieldTypeMismatch(field.namespace, try field.name(self.allocator), field.ty(), inner_field.ty());
+                            try reporter.preprocessorNamedFieldTypeMismatch(field.namespace, field.attribute_index, field_ty_name_and_location, inner_field_ty_name_and_location);
                         }
                         return error.PreprocessorFieldTypeMismatch;
                     }
@@ -1824,14 +1809,14 @@ fn validateRules(self: *Preprocessor) !void {
                     if (field.getPrimaryKey()) |primary_key| {
                         if (inner_field.getPrimaryKey()) |_| {} else {
                             if (self.reporter) |reporter| {
-                                try reporter.preprocessorNamedFieldPrimarinessMismatch(field.namespace, try field.name(self.allocator), try inner_field.name(self.allocator), primary_key);
+                                try reporter.preprocessorNamedFieldPrimarinessMismatch(field.namespace, field.attribute_index, inner_field.location(), primary_key);
                             }
                             return error.PreprocessorFieldPrimarinessMismatch;
                         }
                     } else {
                         if (inner_field.getPrimaryKey()) |inner_primary_key| {
                             if (self.reporter) |reporter| {
-                                try reporter.preprocessorNamedFieldPrimarinessMismatch(field.namespace, try field.name(self.allocator), try inner_field.name(self.allocator), inner_primary_key);
+                                try reporter.preprocessorNamedFieldPrimarinessMismatch(field.namespace, field.attribute_index, inner_field.location(), inner_primary_key);
                             }
                             return error.PreprocessorFieldPrimarinessMismatch;
                         }
@@ -1853,7 +1838,7 @@ fn validateRules(self: *Preprocessor) !void {
                     if (field.attribute_index == inner_field.attribute_index) {
                         if (!compareTypes(field_ty, inner_field_ty)) {
                             if (self.reporter) |reporter| {
-                                try reporter.preprocessorIndexedFieldTypeMismatch(field.namespace, field.attribute_index, field.ty(), inner_field.ty());
+                                try reporter.preprocessorIndexedFieldTypeMismatch(field.namespace, field.attribute_index, field_ty_name_and_location, inner_field_ty_name_and_location);
                             }
                             return error.PreprocessorFieldTypeMismatch;
                         }
@@ -1861,14 +1846,14 @@ fn validateRules(self: *Preprocessor) !void {
                         if (field.getPrimaryKey()) |primary_key| {
                             if (inner_field.getPrimaryKey()) |_| {} else {
                                 if (self.reporter) |reporter| {
-                                    try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.namespace, field.attribute_index, try inner_field.name(self.allocator), primary_key);
+                                    try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.namespace, field.attribute_index, inner_field.location(), primary_key);
                                 }
                                 return error.PreprocessorFieldPrimarinessMismatch;
                             }
                         } else {
                             if (inner_field.getPrimaryKey()) |inner_primary_key| {
                                 if (self.reporter) |reporter| {
-                                    try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.namespace, field.attribute_index, try field.name(self.allocator), inner_primary_key);
+                                    try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.namespace, field.attribute_index, field.location(), inner_primary_key);
                                 }
                                 return error.PreprocessorFieldPrimarinessMismatch;
                             }
@@ -1877,6 +1862,25 @@ fn validateRules(self: *Preprocessor) !void {
                 }
             }
         }
+    }
+}
+
+fn checkBodyFieldTyNameAndLocation(self: *Preprocessor, namespace: Namespace, check_body_field: CheckBodyField) !NameAndLocation {
+    switch (check_body_field.variant) {
+        .value => |value| {
+            const ty = try self.validateValue(namespace, value, &.{}, .rule);
+            const ty_str = try typeToString(self.allocator, ty);
+            return .{
+                .name = ty_str,
+                .location = calcValueLocation(value),
+            };
+        },
+        .variable => |variable| {
+            return .{
+                .name = variable.ty.term_value.?,
+                .location = variable.ty.location,
+            };
+        },
     }
 }
 
@@ -2070,7 +2074,7 @@ pub fn validateTests(self: *Preprocessor) !void {
                         for (body_clause.value.attributes.sep_items, input_clause.literal_values.sep_items) |body_attribute, literal_value| {
                             const body_attribute_ty = outer: {
                                 switch (body_attribute) {
-                                    .literal => |literal| break :outer literalType(literal),
+                                    .value => |value| break :outer try self.validateValue(inner_test.namespace, value, &.{}, .function),
                                     .variable => |variable| break :outer try self.validateTypeIdentifier(inner_test.namespace, variable.ty),
                                 }
                             };
