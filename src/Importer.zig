@@ -24,7 +24,7 @@ pub const ImportedItem = struct {
 
 fn errorExit(path: []const u8) noreturn {
     std.debug.print("unable to open file at path: \"{s}\"\n", .{path});
-    std.os.exit(1);
+    std.posix.exit(1);
 }
 
 fn importSource(self: *Importer, src: []const u8, rel_path: []const u8, abs_path: []const u8) !Namespace {
@@ -32,11 +32,11 @@ fn importSource(self: *Importer, src: []const u8, rel_path: []const u8, abs_path
     const namespace = .{ .src = src, .rel_path = rel_path, .abs_path = abs_path, .hash = std.hash.XxHash3.hash(0, abs_path) };
 
     const scan = Scanner.scan(self.allocator, src, reporter, namespace) catch {
-        std.os.exit(1);
+        std.posix.exit(1);
     };
 
     const xflow_file = Parser.parseLeaky(self.allocator, Syntax.XFlowFile, scan.tokens.items, reporter, namespace) catch {
-        std.os.exit(1);
+        std.posix.exit(1);
     };
 
     for (xflow_file.items) |item| {
