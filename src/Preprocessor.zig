@@ -732,7 +732,7 @@ fn literalLocation(literal: expr.LiteralValue) Location {
     }
 }
 
-fn validateBuiltinFunction(self: *Preprocessor, namespace: Namespace, inner_function: Terminal(V.IDENTIFIER), function_called_with: []const expr.Value, variables: []const Variable, validation_context: ValidationContext) !Type {
+fn validateBuiltinFunction(self: *Preprocessor, namespace: Namespace, inner_function: Terminal(V.IDENTIFIER), function_called_with: []const expr.Value, called_with_tys: []const Type) !Type {
     if (self.builtin_functions.functionWithName(inner_function.term_value.?)) |builtin_function| {
         if (function_called_with.len != builtin_function.arg_tys.len) {
             if (self.reporter) |reporter| {
@@ -740,12 +740,22 @@ fn validateBuiltinFunction(self: *Preprocessor, namespace: Namespace, inner_func
             }
             return error.PreprocessorBuiltinWrongArity;
         } else {
-            _ = variables;
-            _ = validation_context;
+            for (function_called_with, called_with_tys, builtin_function.arg_tys) |called_with, called_with_ty, builtin_arg_ty| {
+                const arg_ty = .{ .builtin = builtin_arg_ty };
+                const arg_str = try typeToString(self.allocator, arg_ty);
+                const called_with_str = try typeToString(self.allocator, called_with_ty);
+
+                if (!compareTypes(arg_ty, called_with_ty)) {
+                    if (self.reporter) |reporter| {
+                        try reporter.preprocessorBuiltinWrongArgType(namespace, arg_str, called_with_str, calcValueLocation(called_with));
+                    }
+                    return error.PreprocessorBuiltinWrongArgType;
+                }
+            }
+            
             return .{ .builtin = builtin_function.return_ty };
         }
     } else {
-        // findme
         if (self.reporter) |reporter| {
             try reporter.preprocessorInvalidBuiltin(namespace, inner_function);
         }
@@ -829,13 +839,17 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
 
             if (optToOpt(prop_or_call.call_w_braces)) |call_w_braces| {
                 var function_called_with: []const expr.Value = &.{};
+                var called_with_tys = std.ArrayList(Type).init(self.allocator);
 
                 if (optToOpt(call_w_braces.call)) |args| {
                     function_called_with = args.sep_items;
+                    for (function_called_with) |called_with| {
+                        try called_with_tys.append(try self.validateValue(namespace, called_with, variables, validation_context));
+                    }
                 }
 
                 if (items.len == 2 and std.mem.eql(u8, items[0].term_value.?, "bi")) {
-                    return try self.validateBuiltinFunction(namespace, items[1], function_called_with, variables, validation_context);
+                    return try self.validateBuiltinFunction(namespace, items[1], function_called_with, called_with_tys.items);
                 } else {
                     const namespaced_inner_function = try self.namespacedIdentifierMatchesDeclaration(function.Function, namespace, prop_or_call.property);
                     const inner_function = namespaced_inner_function.value;

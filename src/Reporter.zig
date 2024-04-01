@@ -309,6 +309,10 @@ pub fn preprocessorBuiltinWrongArity(self: *Reporter, file: Namespace, function_
     try self.reportAtLocation(file, try allocPrint(self.allocator, "builtin function '{s}' needs {} argument(s) but was given {}", .{ function_use.term_value.?, expected_arg_count, actual_arg_count }), function_use.location);
 }
 
+pub fn preprocessorBuiltinWrongArgType(self: *Reporter, file: Namespace, expected_type: []const u8, actual_type: []const u8, called_with_location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "arg should have type '{s}' but it has type '{s}'", .{ expected_type, actual_type }), called_with_location);
+}
+
 pub fn parseFailures(self: *Reporter, file: Namespace, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;
