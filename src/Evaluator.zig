@@ -61,6 +61,7 @@ pub fn evalStatements(self: *Evaluator, statements: []const function.Statement) 
                     }
                 }
             },
+            
             .return_statement => |return_statement| {
                 if (optToOpt(return_statement.value)) |value| {
                     return try self.evalValue(value);
@@ -68,7 +69,22 @@ pub fn evalStatements(self: *Evaluator, statements: []const function.Statement) 
                     return .void;
                 }
             },
-            else => {},
+            .var_init_statement => |var_init_statement| {
+                try self.variables.append(.{
+                    .name = var_init_statement.name.term_value.?,
+                    .value = try self.evalValue(var_init_statement.value),
+                });
+            },
+            .value_statement => |value_statement| {
+                _ = try self.evalValue(value_statement.value);
+            },
+            .var_assign_statement => |var_assign_statement| {
+                for (self.variables.slicedBuffer()) |*variable| {
+                    if (std.mem.eql(u8, variable.name, var_assign_statement.name.term_value.?)) {
+                        variable.value = try self.evalValue(var_assign_statement.value);
+                    }
+                }
+            },
         }
     }
 
