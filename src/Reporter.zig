@@ -301,6 +301,10 @@ pub fn preprocessorWrongQueryTestType(self: *Reporter, use_file: Namespace, def_
     try self.reportAtLocation(def_file, try allocPrint(self.allocator, "{s} was defined here", .{ variant }), def_location);
 }
 
+pub fn preprocessorInvalidBuiltin(self: *Reporter, file: Namespace, function: Terminal(V.IDENTIFIER)) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "'{s}' is not a valid builtin function", .{ function.term_value.? }), function.location);
+}
+
 pub fn parseFailures(self: *Reporter, file: Namespace, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;

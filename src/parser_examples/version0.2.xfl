@@ -42,6 +42,7 @@ fn alwaysOne() Int {
 }
 
 fn alwaysTrue() Bool {
+    bi.print();
     return true;
 }
 
