@@ -203,6 +203,8 @@ pub const BuiltinValue = union(BuiltinValueType) {
     id: u64,
     string: BuiltinString,
     int,
+    float: f128,
+    void: void,
     html: u64,
 };
 

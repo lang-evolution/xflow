@@ -7,6 +7,7 @@ const Server = @import("./Server.zig");
 const Importer = @import("./Importer.zig");
 const Preprocessor = @import("./Preprocessor.zig");
 const Migrator = @import("./Migrator.zig");
+const Evaluator = @import("./Evaluator.zig");
 
 pub fn main() !void {
     std.log.info("Allocating everything statically...", .{});
@@ -31,6 +32,9 @@ pub fn main() !void {
         std.posix.exit(1);
     };
     _ = preprocessor;
+
+    const evaluator = try Evaluator.init(alloc);
+    _ = evaluator;
 
     std.debug.print("Preprocessor succeeded!\n", .{});
 
