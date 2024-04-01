@@ -732,14 +732,20 @@ fn literalLocation(literal: expr.LiteralValue) Location {
     }
 }
 
-fn validateBuiltinFunction(self: *Preprocessor, namespace: Namespace, inner_function: Terminal(V.IDENTIFIER), variables: []const Variable, validation_context: ValidationContext) !Type {
+fn validateBuiltinFunction(self: *Preprocessor, namespace: Namespace, inner_function: Terminal(V.IDENTIFIER), function_called_with: []const expr.Value, variables: []const Variable, validation_context: ValidationContext) !Type {
     if (self.builtin_functions.functionWithName(inner_function.term_value.?)) |builtin_function| {
-        _ = builtin_function;
-        _ = variables;
-        _ = validation_context;
-        return .{ .builtin = .void };
+        if (function_called_with.len != builtin_function.arg_tys.len) {
+            if (self.reporter) |reporter| {
+                try reporter.preprocessorBuiltinWrongArity(namespace, inner_function, builtin_function.arg_tys.len, function_called_with.len);
+            }
+            return error.PreprocessorBuiltinWrongArity;
+        } else {
+            _ = variables;
+            _ = validation_context;
+            return .{ .builtin = builtin_function.return_ty };
+        }
     } else {
-       // findme 
+        // findme
         if (self.reporter) |reporter| {
             try reporter.preprocessorInvalidBuiltin(namespace, inner_function);
         }
@@ -822,8 +828,14 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
             }
 
             if (optToOpt(prop_or_call.call_w_braces)) |call_w_braces| {
+                var function_called_with: []const expr.Value = &.{};
+
+                if (optToOpt(call_w_braces.call)) |args| {
+                    function_called_with = args.sep_items;
+                }
+
                 if (items.len == 2 and std.mem.eql(u8, items[0].term_value.?, "bi")) {
-                    return try self.validateBuiltinFunction(namespace, items[1], variables, validation_context);
+                    return try self.validateBuiltinFunction(namespace, items[1], function_called_with, variables, validation_context);
                 } else {
                     const namespaced_inner_function = try self.namespacedIdentifierMatchesDeclaration(function.Function, namespace, prop_or_call.property);
                     const inner_function = namespaced_inner_function.value;
@@ -832,12 +844,6 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
 
                     if (optToOpt(inner_function.args)) |args| {
                         function_args = args.sep_items;
-                    }
-
-                    var function_called_with: []const expr.Value = &.{};
-
-                    if (optToOpt(call_w_braces.call)) |args| {
-                        function_called_with = args.sep_items;
                     }
 
                     if (function_called_with.len != function_args.len) {

@@ -42,7 +42,7 @@ fn alwaysOne() Int {
 }
 
 fn alwaysTrue() Bool {
-    bi.print();
+    var a : Void = bi.print();
     return true;
 }
 

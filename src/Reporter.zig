@@ -305,6 +305,10 @@ pub fn preprocessorInvalidBuiltin(self: *Reporter, file: Namespace, function: Te
     try self.reportAtLocation(file, try allocPrint(self.allocator, "'{s}' is not a valid builtin function", .{ function.term_value.? }), function.location);
 }
 
+pub fn preprocessorBuiltinWrongArity(self: *Reporter, file: Namespace, function_use: Terminal(V.IDENTIFIER), expected_arg_count: usize, actual_arg_count: usize) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "builtin function '{s}' needs {} argument(s) but was given {}", .{ function_use.term_value.?, expected_arg_count, actual_arg_count }), function_use.location);
+}
+
 pub fn parseFailures(self: *Reporter, file: Namespace, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;
