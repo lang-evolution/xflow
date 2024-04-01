@@ -31,22 +31,30 @@ pub fn evalValue(self: *Evaluator, value: expr.Value, var_context: *VarContext) 
     return .void;
 }
 
-pub fn evalStatement(self: *Evaluator, statement: function.Statement, var_context: *VarContext) !void {
+pub fn evalStatement(self: *Evaluator, statement: function.Statement, var_context: *VarContext) !?BuiltinValue {
     switch(statement) {
         .if_statement => |if_statement| {
             if ((try self.evalValue(if_statement.body.value, var_context)).boolean) {
                 // return 
             }
         },
+        .return_statement => |return_statement| {
+            _  = return_statement;
+            // return try self.evalValue(return_statement.value, var_context);
+        },
         else => {},
     }
+
+    return null;
 }
 
 pub fn runFunctionTest(self: *Evaluator, fn_test: FnTest) !void {
     var empty_context = try self.var_contexts.create();
     empty_context.variables.reset();
     for (fn_test.statements) |statement| {
-        try self.evalStatement(statement, empty_context);
+        if (try self.evalStatement(statement, empty_context)) |_| {
+            break;
+        }
     }
 }
 

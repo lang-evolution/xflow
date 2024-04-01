@@ -44,16 +44,14 @@ fn alwaysOne() Int {
 fn alwaysTrue() Bool {
     var a : Void = bi.print("");
     var b : Int = 0;
-    if (false) {
-        var b : Int = 2;
-    }
-    return true;
+    return;
 }
 
 fn_test "basic" {
     var g: Int = std.alwaysThree(1);
     var a: String = "";
     var a: Bool = 1 >= 2;
+    var b: Void = bi.print("");
     // std.expectEqual(alwaysTrue(), true);
 }
 

@@ -32,7 +32,7 @@ pub const VarAssignStatement = struct {
 
 pub const ReturnStatement = struct {
     _0: Terminal(V.KEYWORD_RETURN),
-    value: expr.Value,
+    value: Optional(expr.Value),
     _1: Terminal(V.SEMICOLON),
 };
 

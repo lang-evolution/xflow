@@ -754,7 +754,7 @@ fn validateBuiltinFunction(self: *Preprocessor, namespace: Namespace, inner_func
                     return error.PreprocessorBuiltinWrongArgType;
                 }
             }
-            
+
             return .{ .builtin = builtin_function.return_ty };
         }
     } else {
@@ -1978,12 +1978,22 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
                 }
             },
             .return_statement => |return_statement| {
-                const ty = try self.validateValue(namespace, return_statement.value, updated_variables.items, .function);
-                if (!std.meta.eql(ty, return_ty)) {
-                    if (self.reporter) |reporter| {
-                        try reporter.preprocessorWrongReturnType(namespace, try typeToString(self.allocator, ty), try typeToString(self.allocator, return_ty), calcValueLocation(return_statement.value), return_ty_location);
+                if (optToOpt(return_statement.value)) |value| {
+                    const ty = try self.validateValue(namespace, value, updated_variables.items, .function);
+                    if (!std.meta.eql(ty, return_ty)) {
+                        if (self.reporter) |reporter| {
+                            try reporter.preprocessorWrongReturnType(namespace, try typeToString(self.allocator, ty), try typeToString(self.allocator, return_ty), calcValueLocation(value), return_ty_location);
+                        }
+                        return error.PreprocessorWrongReturnType;
                     }
-                    return error.PreprocessorWrongReturnType;
+                } else {
+                    const void_type: Type = .{ .builtin = .void };
+                    if (!std.meta.eql(void_type, return_ty)) {
+                        if (self.reporter) |reporter| {
+                            try reporter.preprocessorWrongReturnType(namespace, "Void", try typeToString(self.allocator, return_ty), return_statement._0.location, return_ty_location);
+                        }
+                        return error.PreprocessorWrongReturnType;
+                    }
                 }
 
                 always_returning = true;
@@ -1997,7 +2007,7 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
                         return error.PreprocessorVariableShadows;
                     }
                 }
-                
+
                 const value_ty = try self.validateValue(namespace, var_init_statement.value, updated_variables.items, .function);
 
                 const ty = try self.validateTypeIdentifier(namespace, var_init_statement.ty);
