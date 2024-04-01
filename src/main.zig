@@ -34,8 +34,8 @@ pub fn main() !void {
     _ = preprocessor;
 
     const evaluator = try Evaluator.init(alloc);
-    _ = evaluator;
-
+    try evaluator.runFunctionTests(importer.imported_items.items);
+    
     std.debug.print("Preprocessor succeeded!\n", .{});
 
     // const preprocessor = Preprocessor.init(alloc, importer.xflow_files, reporter) catch {

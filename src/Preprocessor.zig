@@ -1989,6 +1989,15 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
                 always_returning = true;
             },
             .var_init_statement => |var_init_statement| {
+                for (variables) |variable| {
+                    if (std.mem.eql(u8, var_init_statement.name.term_value.?, variable.name.term_value.?)) {
+                        if (self.reporter) |reporter| {
+                            try reporter.preprocessorVariableShadows(namespace, var_init_statement.name, variable.name);
+                        }
+                        return error.PreprocessorVariableShadows;
+                    }
+                }
+                
                 const value_ty = try self.validateValue(namespace, var_init_statement.value, updated_variables.items, .function);
 
                 const ty = try self.validateTypeIdentifier(namespace, var_init_statement.ty);

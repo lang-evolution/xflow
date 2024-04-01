@@ -313,6 +313,11 @@ pub fn preprocessorBuiltinWrongArgType(self: *Reporter, file: Namespace, expecte
     try self.reportAtLocation(file, try allocPrint(self.allocator, "arg should have type '{s}' but it has type '{s}'", .{ expected_type, actual_type }), called_with_location);
 }
 
+pub fn preprocessorVariableShadows(self: *Reporter, file: Namespace, variable: Terminal(V.IDENTIFIER), shadowed: Terminal(V.IDENTIFIER)) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "variable declaration '{s}' is shadowed by", .{ variable.term_value.? }), variable.location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "equivalent variable declaration '{s}' here", .{ shadowed.term_value.? }), shadowed.location);
+}
+
 pub fn parseFailures(self: *Reporter, file: Namespace, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;
