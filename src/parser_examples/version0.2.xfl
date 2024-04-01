@@ -44,7 +44,7 @@ fn alwaysOne() Int {
 fn alwaysTrue() Bool {
     var a : Void = bi.print("");
     var b : Int = 0;
-    return;
+    return true;
 }
 
 fn_test "basic" {

@@ -6,11 +6,12 @@ const FnTest = @import("./Syntax/test.zig").FnTest;
 const function = @import("./Syntax/function.zig");
 const expr = @import("./Syntax/expr.zig");
 const BuiltinValue = Preprocessor.BuiltinValue;
+const Parser = @import("./Parser.zig");
+const optToOpt = Parser.optToOpt;
 
-const VarContexts = DoubleSlice(VarContext, 1024);
 const Variables = DoubleSlice(Variable, 128);
 
-var_contexts: VarContexts,
+variables: Variables,
 
 const VarContext = struct {
     variables: Variables,
@@ -23,44 +24,65 @@ const Variable = struct {
 
 const Evaluator = @This();
 
-pub fn evalValue(self: *Evaluator, value: expr.Value, var_context: *VarContext) !BuiltinValue {
+pub fn evalValue(self: *Evaluator, value: expr.Value) !BuiltinValue {
     _ = self;
-    _ = var_context;
     _ = value;
 
     return .void;
 }
 
-pub fn evalStatement(self: *Evaluator, statement: function.Statement, var_context: *VarContext) !?BuiltinValue {
-    switch(statement) {
-        .if_statement => |if_statement| {
-            if ((try self.evalValue(if_statement.body.value, var_context)).boolean) {
-                // return 
-            }
-        },
-        .return_statement => |return_statement| {
-            _  = return_statement;
-            // return try self.evalValue(return_statement.value, var_context);
-        },
-        else => {},
+pub fn evalStatements(self: *Evaluator, statements: []const function.Statement) !?BuiltinValue {
+    for (statements) |statement| {
+        switch (statement) {
+            .if_statement => |if_statement| {
+                if ((try self.evalValue(if_statement.body.value)).boolean) {
+                    if (try self.evalStatements(if_statement.body.inner_statements)) |value| {
+                        return value;
+                    }
+                } else {
+                    var found_truthy_item = false;
+
+                    for (if_statement.if_else_statements) |if_else_statement| {
+                        if ((try self.evalValue(if_else_statement.body.value)).boolean) {
+                            if (try self.evalStatements(if_else_statement.body.inner_statements)) |value| {
+                                return value;
+                            }
+                            found_truthy_item = true;
+                            break;
+                        }
+                    }
+
+                    if (!found_truthy_item) {
+                        if (optToOpt(if_statement.else_statement)) |else_statement| {
+                            if (try self.evalStatements(else_statement.inner_statements)) |value| {
+                                return value;
+                            }
+                        }
+                    }
+                }
+            },
+            .return_statement => |return_statement| {
+                if (optToOpt(return_statement.value)) |value| {
+                    return try self.evalValue(value);
+                } else {
+                    return .void;
+                }
+            },
+            else => {},
+        }
     }
 
     return null;
 }
 
 pub fn runFunctionTest(self: *Evaluator, fn_test: FnTest) !void {
-    var empty_context = try self.var_contexts.create();
-    empty_context.variables.reset();
-    for (fn_test.statements) |statement| {
-        if (try self.evalStatement(statement, empty_context)) |_| {
-            break;
-        }
-    }
+    self.variables.reset();
+    _ = try self.evalStatements(fn_test.statements);
 }
 
 pub fn runFunctionTests(self: *Evaluator, imported_items: []const Importer.ImportedItem) !void {
     for (imported_items) |imported_item| {
-        switch(imported_item.item) {
+        switch (imported_item.item) {
             .test_variant => |test_variant| {
                 switch (test_variant) {
                     .fn_test => |fn_test| {
@@ -77,13 +99,10 @@ pub fn runFunctionTests(self: *Evaluator, imported_items: []const Importer.Impor
 pub fn init(allocator: std.mem.Allocator) !*Evaluator {
     const evaluator = try allocator.create(Evaluator);
 
-    const var_contexts = try VarContexts.alloc(allocator);
-    for (var_contexts.buffer) |*var_context| {
-        var_context.variables = try Variables.alloc(allocator);
-    }
+    const variables = try Variables.alloc(allocator);
 
     evaluator.* = .{
-        .var_contexts = var_contexts,
+        .variables = variables,
     };
     return evaluator;
 }
