@@ -31,11 +31,14 @@ pub fn main() !void {
     const preprocessor = Preprocessor.init(alloc, importer.imported_items, reporter, migrator) catch {
         std.posix.exit(1);
     };
-
-    const evaluator = try Evaluator.init(alloc, reporter, preprocessor);
-    try evaluator.runFunctionTests(importer.imported_items.items);
     
     std.debug.print("Preprocessor succeeded!\n", .{});
+
+    const evaluator = try Evaluator.init(alloc, reporter, preprocessor);
+    if (try evaluator.runFunctionTests(importer.imported_items.items)) {
+        std.debug.print("All tests succeeded!\n", .{});
+    }
+    
 
     // const preprocessor = Preprocessor.init(alloc, importer.xflow_files, reporter) catch {
     //     std.posix.exit(1);

@@ -75,7 +75,7 @@ pub fn evalValue(self: *Evaluator, namespace: Namespace, value: expr.Value, vari
                             for (function_called_with, 0..) |called_with, index| {
                                 builtin_args[index] = try self.evalValue(namespace, called_with, variables);
                             }
-                            
+
                             const call_context = .{
                                 .args = builtin_args,
                                 .failed_tests = &self.failed_tests,
@@ -85,7 +85,6 @@ pub fn evalValue(self: *Evaluator, namespace: Namespace, value: expr.Value, vari
                                 .namespace = namespace,
                                 .location = Preprocessor.calcValueLocation(value),
                             };
-
 
                             return builtin_function.call(call_context);
                         } else {
@@ -345,9 +344,10 @@ pub fn runFunctionTest(self: *Evaluator, namespace: Namespace, fn_test: FnTest) 
     new_context.variables.reset();
     self.inside_test = fn_test.name;
     _ = try self.evalStatements(namespace, fn_test.statements, &new_context.variables);
+    self.inside_test = null;
 }
 
-pub fn runFunctionTests(self: *Evaluator, imported_items: []const Importer.ImportedItem) !void {
+pub fn runFunctionTests(self: *Evaluator, imported_items: []const Importer.ImportedItem) !bool {
     for (imported_items) |imported_item| {
         switch (imported_item.item) {
             .test_variant => |test_variant| {
@@ -361,6 +361,17 @@ pub fn runFunctionTests(self: *Evaluator, imported_items: []const Importer.Impor
             else => {},
         }
     }
+
+    var failures_exist = false;
+
+    for (self.failed_tests.slicedBuffer()) |failed_test| {
+        const actual_str = try failed_test.actual_value.valueToString(self.reporter.allocator);
+        const expected_str = try failed_test.expected_value.valueToString(self.reporter.allocator);
+        try self.reporter.testFailed(failed_test.namespace, failed_test.name, failed_test.location, actual_str, expected_str);
+        failures_exist = true;
+    }
+
+    return !failures_exist;
 }
 
 pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Preprocessor) !*Evaluator {

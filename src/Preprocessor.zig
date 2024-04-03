@@ -209,12 +209,18 @@ pub const BuiltinValue = union(BuiltinValueType) {
     void: void,
     html: u64,
 
-    // pub fn toString(self: @This()) BuiltinString {
-    //     switch(self) {
-    //         .boolean => |boolean| {
-    //         },
-    //     }
-    // }
+    pub fn valueToString(self: @This(), allocator: std.mem.Allocator) ![]const u8 {
+        switch(self) {
+            .boolean => |value| return try std.fmt.allocPrint(allocator, "{}", .{value}),
+            .session => |value| return try std.fmt.allocPrint(allocator, "Session<{}>", .{value}),
+            .id => |value| return try std.fmt.allocPrint(allocator, "Id<{}>", .{value}),
+            .string => |value| return try std.fmt.allocPrint(allocator, "{s}", .{value}),
+            .int => |value| return try std.fmt.allocPrint(allocator, "{}", .{value}),
+            .float => |value| return try std.fmt.allocPrint(allocator, "{}", .{value}),
+            .void => return "void",
+            .html => |value| return try std.fmt.allocPrint(allocator, "HTML<{}>", .{value}),
+        }
+    }
 };
 
 pub const Hash = struct {
