@@ -1,5 +1,6 @@
 const std = @import("std");
 const Preprocessor = @import("./Preprocessor.zig");
+const BuiltinFunctions = @import("./BuiltinFunctions.zig");
 const DoubleSlice = @import("./double_slice.zig").DoubleSlice;
 const Importer = @import("./Importer.zig");
 const FnTest = @import("./Syntax/test.zig").FnTest;
@@ -38,8 +39,6 @@ pub fn evalValue(self: *Evaluator, namespace: Namespace, value: expr.Value, vari
 
             if (items.len > 2) {
                 return error.EvalPropOrCallTooManyItems;
-            } else if (items.len == 2 and std.mem.eql(u8, items[0].term_value.?, "bi")) {
-                // return error.EvalPropOrCallTooManyItems; 
             } else {
                 if (optToOpt(prop_or_call.call_w_braces)) |call_w_braces| {
                     var function_called_with: []const expr.Value = &.{};
@@ -48,53 +47,67 @@ pub fn evalValue(self: *Evaluator, namespace: Namespace, value: expr.Value, vari
                         function_called_with = args.sep_items;
                     }
 
-                    var decl_within_namespace = items[0];
-                    var inner_namespace = namespace;
+                    if (items.len == 2 and std.mem.eql(u8, items[0].term_value.?, "bi")) {
+                        if (self.preprocessor.builtin_functions.functionWithName(items[1].term_value.?)) |builtin_function| {
+                            var builtin_args: [BuiltinFunctions.max_args]BuiltinValue = undefined;
 
-                    if (items.len == 2) {
-                        decl_within_namespace = items[1];
+                            for (function_called_with, 0..) |called_with, index| {
+                                builtin_args[index] = try self.evalValue(namespace, called_with, variables);
+                            }
 
-                        var found_import = false;
-                        for (self.preprocessor.imports.items) |inner_import| {
-                            if (std.mem.eql(u8, items[0].term_value.?, inner_import.value.name.term_value.?)) {
-                                inner_namespace = inner_import.import_namespace;
-                                found_import = true;
-                                break;
+                            return builtin_function.call(builtin_args);
+                        } else {
+                            return error.EvalNonExistentBuiltinFunction;
+                        }
+                    } else {
+                        var decl_within_namespace = items[0];
+                        var inner_namespace = namespace;
+
+                        if (items.len == 2) {
+                            decl_within_namespace = items[1];
+
+                            var found_import = false;
+                            for (self.preprocessor.imports.items) |inner_import| {
+                                if (std.mem.eql(u8, items[0].term_value.?, inner_import.value.name.term_value.?)) {
+                                    inner_namespace = inner_import.import_namespace;
+                                    found_import = true;
+                                    break;
+                                }
+                            }
+                            if (!found_import) {
+                                std.debug.print("Eval Failed - could not find import namespace '{s}'\n", .{items[0].term_value.?});
+                                return error.EvalFailedToFindImportNamespace;
                             }
                         }
-                        if (!found_import) {
-                            std.debug.print("Eval Failed - could not find import namespace '{s}'\n", .{items[0].term_value.?});
-                            return error.EvalFailedToFindImportNamespace;
-                        }
-                    }
 
-                    for (self.preprocessor.declarations.items) |declaration| {
-                        switch (declaration.variant) {
-                            .function => |inner_function| {
-                                if (std.mem.eql(u8, inner_function.name.term_value.?, decl_within_namespace.term_value.?)) {
-                                    var new_context = try self.var_contexts.create();
-                                    new_context.variables.reset();
+                        for (self.preprocessor.declarations.items) |declaration| {
+                            switch (declaration.variant) {
+                                .function => |inner_function| {
+                                    if (std.mem.eql(u8, inner_function.name.term_value.?, decl_within_namespace.term_value.?)) {
+                                        var new_context = try self.var_contexts.create();
+                                        new_context.variables.reset();
 
-                                    if (optToOpt(inner_function.args)) |inner_function_args| {
-                                        for (function_called_with, inner_function_args.sep_items) |called_with, function_arg| {
-                                            try new_context.variables.append(.{
-                                                .name = function_arg.name.term_value.?,
-                                                .value = try self.evalValue(namespace, called_with, variables),
-                                            });
+                                        if (optToOpt(inner_function.args)) |inner_function_args| {
+                                            for (function_called_with, inner_function_args.sep_items) |called_with, function_arg| {
+                                                try new_context.variables.append(.{
+                                                    .name = function_arg.name.term_value.?,
+                                                    .value = try self.evalValue(namespace, called_with, variables),
+                                                });
 
-                                            if (try self.evalStatements(namespace, inner_function.statements, &new_context.variables)) |returned| {
-                                                return returned;
+                                                if (try self.evalStatements(namespace, inner_function.statements, &new_context.variables)) |returned| {
+                                                    return returned;
+                                                }
+                                                return .void;
                                             }
-                                            return .void;
                                         }
                                     }
-                                }
-                            },
-                            else => {},
+                                },
+                                else => {},
+                            }
                         }
-                    }
 
-                    return error.EvalFunctionNameNotFound;
+                        return error.EvalFunctionNameNotFound;
+                    }
                 } else {
                     if (items.len == 1) {
                         const var_name = items[0].term_value.?;
@@ -163,47 +176,47 @@ pub fn evalValue(self: *Evaluator, namespace: Namespace, value: expr.Value, vari
                 .less_than => switch (left) {
                     .float => |v| return .{ .boolean = v < right.float },
                     .int => |v| return .{ .boolean = v < right.int },
-                    else => return error.InvalidMathOp,
+                    else => return error.EvalInvalidMathOp,
                 },
                 .less_than_or_eq => switch (left) {
                     .float => |v| return .{ .boolean = v <= right.float },
                     .int => |v| return .{ .boolean = v <= right.int },
-                    else => return error.InvalidMathOp,
+                    else => return error.EvalInvalidMathOp,
                 },
                 .greater_than => switch (left) {
                     .float => |v| return .{ .boolean = v > right.float },
                     .int => |v| return .{ .boolean = v > right.int },
-                    else => return error.InvalidMathOp,
+                    else => return error.EvalInvalidMathOp,
                 },
                 .greater_than_or_eq => switch (left) {
                     .float => |v| return .{ .boolean = v >= right.float },
                     .int => |v| return .{ .boolean = v >= right.int },
-                    else => return error.InvalidMathOp,
+                    else => return error.EvalInvalidMathOp,
                 },
                 .divide => switch (left) {
                     .float => |v| return .{ .float = v / right.float },
                     .int => |v| return .{ .int = @divExact(v, right.int) },
-                    else => return error.InvalidMathOp,
+                    else => return error.EvalInvalidMathOp,
                 },
                 .multiply => switch (left) {
                     .float => |v| return .{ .float = v * right.float },
                     .int => |v| return .{ .int = v * right.int },
-                    else => return error.InvalidMathOp,
+                    else => return error.EvalInvalidMathOp,
                 },
                 .add => switch (left) {
                     .float => |v| return .{ .float = v + right.float },
                     .int => |v| return .{ .int = v + right.int },
-                    else => return error.InvalidMathOp,
+                    else => return error.EvalInvalidMathOp,
                 },
                 .subtract => switch (left) {
                     .float => |v| return .{ .float = v - right.float },
                     .int => |v| return .{ .int = v - right.int },
-                    else => return error.InvalidMathOp,
+                    else => return error.EvalInvalidMathOp,
                 },
                 .modulus => switch (left) {
                     .float => |v| return .{ .float = @mod(v, right.float) },
                     .int => |v| return .{ .int = @mod(v, right.int) },
-                    else => return error.InvalidMathOp,
+                    else => return error.EvalInvalidMathOp,
                 },
             }
         },
@@ -220,7 +233,8 @@ const EvalErrors = error{
     EvalInvalidVariable,
     EvalDotPropertyNotImplemented,
     InvalidCharacter,
-    InvalidMathOp,
+    EvalInvalidMathOp,
+    EvalNonExistentBuiltinFunction,
 };
 
 pub fn evalStatements(self: *Evaluator, namespace: Namespace, statements: []const function.Statement, variables: *Variables) EvalErrors!?BuiltinValue {
