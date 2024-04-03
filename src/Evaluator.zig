@@ -173,6 +173,16 @@ pub fn evalValue(self: *Evaluator, namespace: Namespace, value: expr.Value, vari
                     .void => return .{ .boolean = true },
                     .html => |v| return .{ .boolean = v == right.html },
                 },
+                .not_equals => switch (left) {
+                    .boolean => |v| return .{ .boolean = v != right.boolean },
+                    .session => |v| return .{ .boolean = v != right.session },
+                    .id => |v| return .{ .boolean = v != right.id },
+                    .string => |v| return .{ .boolean = !std.mem.eql(u8, &v, &right.string) },
+                    .int => |v| return .{ .boolean = v != right.int },
+                    .float => |v| return .{ .boolean = v != right.float },
+                    .void => return .{ .boolean = false },
+                    .html => |v| return .{ .boolean = v != right.html },
+                },
                 .less_than => switch (left) {
                     .float => |v| return .{ .boolean = v < right.float },
                     .int => |v| return .{ .boolean = v < right.int },

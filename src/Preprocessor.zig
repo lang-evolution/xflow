@@ -683,6 +683,7 @@ pub const OpNameAndLocation = struct {
 
 pub fn mathOpNameAndLocation(outer_op: expr.Operation) OpNameAndLocation {
     switch (outer_op) {
+        .not_equals => |op| return .{ .name = "not equals", .location = op.location, .boolean = true },
         .double_equals => |op| return .{ .name = "equals", .location = op.location, .boolean = true },
         .less_than => |op| return .{ .name = "less than", .location = op.location, .boolean = true },
         .less_than_or_eq => |op| return .{ .name = "less than or equal", .location = op.location, .boolean = true },

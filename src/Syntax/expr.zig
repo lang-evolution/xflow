@@ -14,6 +14,7 @@ const AntiLoop = Parser.AntiLoop;
 
 pub const Operation = union(enum) {
     double_equals: Terminal(V.DOUBLE_EQUALS),
+    not_equals: Terminal(V.NOT_EQUALS),
     less_than: Terminal(V.LESS_THAN),
     less_than_or_eq: Terminal(V.LESS_THAN_OR_EQ),
     greater_than: Terminal(V.GREATER_THAN),

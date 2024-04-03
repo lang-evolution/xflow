@@ -342,6 +342,13 @@ fn scanToken(self: *Scanner) void {
                 self.appendToken(V.EQUALS);
             }
         },
+        '!' => {
+            if (self.matchNext('=')) {
+                self.appendToken(V.NOT_EQUALS);
+            } else {
+                self.appendToken(V.NOT);
+            }
+        },
         '$' => self.appendToken(V.DOLLAR),
         '+' => self.appendToken(V.PLUS),
         '*' => self.appendToken(V.STAR),
