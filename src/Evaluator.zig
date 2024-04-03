@@ -38,6 +38,8 @@ pub fn evalValue(self: *Evaluator, namespace: Namespace, value: expr.Value, vari
 
             if (items.len > 2) {
                 return error.EvalPropOrCallTooManyItems;
+            } else if (items.len == 2 and std.mem.eql(u8, items[0].term_value.?, "bi")) {
+                // return error.EvalPropOrCallTooManyItems; 
             } else {
                 if (optToOpt(prop_or_call.call_w_braces)) |call_w_braces| {
                     var function_called_with: []const expr.Value = &.{};
@@ -46,7 +48,53 @@ pub fn evalValue(self: *Evaluator, namespace: Namespace, value: expr.Value, vari
                         function_called_with = args.sep_items;
                     }
 
-                    return error.FunctionCallsNotImplemented;
+                    var decl_within_namespace = items[0];
+                    var inner_namespace = namespace;
+
+                    if (items.len == 2) {
+                        decl_within_namespace = items[1];
+
+                        var found_import = false;
+                        for (self.preprocessor.imports.items) |inner_import| {
+                            if (std.mem.eql(u8, items[0].term_value.?, inner_import.value.name.term_value.?)) {
+                                inner_namespace = inner_import.import_namespace;
+                                found_import = true;
+                                break;
+                            }
+                        }
+                        if (!found_import) {
+                            std.debug.print("Eval Failed - could not find import namespace '{s}'\n", .{items[0].term_value.?});
+                            return error.EvalFailedToFindImportNamespace;
+                        }
+                    }
+
+                    for (self.preprocessor.declarations.items) |declaration| {
+                        switch (declaration.variant) {
+                            .function => |inner_function| {
+                                if (std.mem.eql(u8, inner_function.name.term_value.?, decl_within_namespace.term_value.?)) {
+                                    var new_context = try self.var_contexts.create();
+                                    new_context.variables.reset();
+
+                                    if (optToOpt(inner_function.args)) |inner_function_args| {
+                                        for (function_called_with, inner_function_args.sep_items) |called_with, function_arg| {
+                                            try new_context.variables.append(.{
+                                                .name = function_arg.name.term_value.?,
+                                                .value = try self.evalValue(namespace, called_with, variables),
+                                            });
+
+                                            if (try self.evalStatements(namespace, inner_function.statements, &new_context.variables)) |returned| {
+                                                return returned;
+                                            }
+                                            return .void;
+                                        }
+                                    }
+                                }
+                            },
+                            else => {},
+                        }
+                    }
+
+                    return error.EvalFunctionNameNotFound;
                 } else {
                     if (items.len == 1) {
                         const var_name = items[0].term_value.?;
@@ -60,7 +108,7 @@ pub fn evalValue(self: *Evaluator, namespace: Namespace, value: expr.Value, vari
                         return error.EvalInvalidVariable;
                     } else {
                         // validate dot property
-                        return error.EvalValidateDotPropertyNotImplemented;
+                        return error.EvalDotPropertyNotImplemented;
                     }
                 }
             }
@@ -162,7 +210,20 @@ pub fn evalValue(self: *Evaluator, namespace: Namespace, value: expr.Value, vari
     }
 }
 
-pub fn evalStatements(self: *Evaluator, namespace: Namespace, statements: []const function.Statement, variables: *Variables) !?BuiltinValue {
+const EvalErrors = error{
+    Overflow,
+    DoubleSliceOutOfMemory,
+    EvalIdInstanceNotHandled,
+    EvalPropOrCallTooManyItems,
+    EvalFailedToFindImportNamespace,
+    EvalFunctionNameNotFound,
+    EvalInvalidVariable,
+    EvalDotPropertyNotImplemented,
+    InvalidCharacter,
+    InvalidMathOp,
+};
+
+pub fn evalStatements(self: *Evaluator, namespace: Namespace, statements: []const function.Statement, variables: *Variables) EvalErrors!?BuiltinValue {
     for (statements) |statement| {
         switch (statement) {
             .if_statement => |if_statement| {
