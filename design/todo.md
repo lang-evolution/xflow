@@ -16,4 +16,3 @@ this store is global - for loops with the same values are shared across users
 * git integration
 * state branching - preview / migration preview - (in memory only)
     Migrations never edit existing data
-* not, not equals

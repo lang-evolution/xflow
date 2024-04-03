@@ -55,6 +55,7 @@ fn_test "basic" {
     var d: Bool = 1 >= 2;
     
     bi.intExpect(g, 5);
+    bi.intExpect(g, 3);
 }
 
 query_test "query" {

@@ -330,8 +330,11 @@ pub fn preprocessorBuiltinExpectOutsideTest(self: *Reporter, file: Namespace, lo
     try self.reportAtLocation(file, try allocPrint(self.allocator, "expect statements are not valid outside of tests", .{}), location);
 }
 
-pub fn testFailed(self: *Reporter, file: Namespace, name: Terminal(V.QUOTED_TEXT), location: Location, actual: []const u8, expected: []const u8) !void {
+pub fn testFailedName(self: *Reporter, file: Namespace, name: Terminal(V.QUOTED_TEXT)) !void {
     try self.reportAtLocation(file, try allocPrint(self.allocator, "test '{s}' failed", .{name.term_value.?}), name.location);
+}
+
+pub fn testFailedExpect(self: *Reporter, file: Namespace, location: Location, actual: []const u8, expected: []const u8) !void {
     try self.reportAtLocation(file, try allocPrint(self.allocator, "expected '{s}' to equal '{s}'", .{actual, expected}), location);
 }
 

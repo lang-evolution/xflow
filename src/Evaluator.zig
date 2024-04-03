@@ -19,11 +19,13 @@ const V = Token.Variant;
 const VarContexts = DoubleSlice(VarContext, 1024);
 const Variables = DoubleSlice(Variable, 128);
 pub const FailedTests = DoubleSlice(FailedTest, 256);
+const PrintedFailedTests = DoubleSlice([]const u8, 256);
 
 reporter: *Reporter,
 preprocessor: *Preprocessor,
 var_contexts: VarContexts,
 failed_tests: FailedTests,
+printed_failed_tests: PrintedFailedTests,
 inside_test: ?Terminal(V.QUOTED_TEXT),
 
 const VarContext = struct {
@@ -365,9 +367,24 @@ pub fn runFunctionTests(self: *Evaluator, imported_items: []const Importer.Impor
     var failures_exist = false;
 
     for (self.failed_tests.slicedBuffer()) |failed_test| {
+
+        var already_printed = false;
+        for (self.printed_failed_tests.slicedBuffer()) |printed_failed_test| {
+            if (std.mem.eql(u8, failed_test.name.term_value.?, printed_failed_test)) {
+                already_printed = true;
+                break;
+            }
+        }
+
+        if (!already_printed) {
+            try self.reporter.testFailedName(failed_test.namespace, failed_test.name);
+        }
+
+        try self.printed_failed_tests.append(failed_test.name.term_value.?);
+        
         const actual_str = try failed_test.actual_value.valueToString(self.reporter.allocator);
         const expected_str = try failed_test.expected_value.valueToString(self.reporter.allocator);
-        try self.reporter.testFailed(failed_test.namespace, failed_test.name, failed_test.location, actual_str, expected_str);
+        try self.reporter.testFailedExpect(failed_test.namespace, failed_test.location, actual_str, expected_str);
         failures_exist = true;
     }
 
@@ -383,12 +400,14 @@ pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Pr
     }
 
     const failed_tests = try FailedTests.alloc(allocator);
+    const printed_failed_tests = try PrintedFailedTests.alloc(allocator);
 
     evaluator.* = .{
         .reporter = reporter,
         .preprocessor = preprocessor,
         .var_contexts = var_contexts,
         .failed_tests = failed_tests,
+        .printed_failed_tests = printed_failed_tests,
         .inside_test = null,
     };
     return evaluator;
