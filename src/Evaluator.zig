@@ -6,12 +6,14 @@ const FnTest = @import("./Syntax/test.zig").FnTest;
 const function = @import("./Syntax/function.zig");
 const expr = @import("./Syntax/expr.zig");
 const BuiltinValue = Preprocessor.BuiltinValue;
+const Namespace = Preprocessor.Namespace;
 const Parser = @import("./Parser.zig");
 const optToOpt = Parser.optToOpt;
 
 const VarContexts = DoubleSlice(VarContext, 1024);
 const Variables = DoubleSlice(Variable, 128);
 
+preprocessor: *Preprocessor,
 var_contexts: VarContexts,
 
 const VarContext = struct {
@@ -25,11 +27,43 @@ const Variable = struct {
 
 const Evaluator = @This();
 
-pub fn evalValue(self: *Evaluator, value: expr.Value, variables: *Variables) !BuiltinValue {
+pub fn evalValue(self: *Evaluator, namespace: Namespace, value: expr.Value, variables: *Variables) !BuiltinValue {
     switch (value) {
         .id_instance => |id_instance| {
             _ = id_instance;
-            return error.IdInstanceNotHandled;
+            return error.EvalIdInstanceNotHandled;
+        },
+        .prop_or_call => |prop_or_call| {
+            const items = prop_or_call.property.sep_items;
+
+            if (items.len > 2) {
+                return error.EvalPropOrCallTooManyItems;
+            } else {
+                if (optToOpt(prop_or_call.call_w_braces)) |call_w_braces| {
+                    var function_called_with: []const expr.Value = &.{};
+
+                    if (optToOpt(call_w_braces.call)) |args| {
+                        function_called_with = args.sep_items;
+                    }
+
+                    return error.FunctionCallsNotImplemented;
+                } else {
+                    if (items.len == 1) {
+                        const var_name = items[0].term_value.?;
+                        for (variables.slicedBuffer()) |variable| {
+                            if (std.mem.eql(u8, variable.name, var_name)) {
+                                return variable.value;
+                            }
+                        }
+
+                        std.debug.print("Eval Failed - Undefined Variable: {s}", .{var_name});
+                        return error.EvalInvalidVariable;
+                    } else {
+                        // validate dot property
+                        return error.EvalValidateDotPropertyNotImplemented;
+                    }
+                }
+            }
         },
         .literal => |literal| {
             switch (literal) {
@@ -64,87 +98,84 @@ pub fn evalValue(self: *Evaluator, value: expr.Value, variables: *Variables) !Bu
                 }
             };
 
-            const left = try self.evalValue(left_value, variables);
-            const right = try self.evalValue(right_value, variables);
+            const left = try self.evalValue(namespace, left_value, variables);
+            const right = try self.evalValue(namespace, right_value, variables);
 
             switch (math_op.anti_loop_inner.op) {
                 .double_equals => switch (left) {
                     .boolean => |v| return .{ .boolean = v == right.boolean },
-                    .session => |v| return .{ .boolean = v == right.session }, 
-                    .id => |v| return .{ .boolean = v == right.id }, 
-                    .string => |v| return .{ .boolean = std.mem.eql(u8, &v, &right.string) }, 
-                    .int => |v| return .{ .boolean = v == right.int }, 
-                    .float => |v| return .{ .boolean = v == right.float }, 
-                    .void => return .{ .boolean = true }, 
-                    .html => |v| return .{ .boolean = v == right.html }, 
+                    .session => |v| return .{ .boolean = v == right.session },
+                    .id => |v| return .{ .boolean = v == right.id },
+                    .string => |v| return .{ .boolean = std.mem.eql(u8, &v, &right.string) },
+                    .int => |v| return .{ .boolean = v == right.int },
+                    .float => |v| return .{ .boolean = v == right.float },
+                    .void => return .{ .boolean = true },
+                    .html => |v| return .{ .boolean = v == right.html },
                 },
-                .less_than => switch(left) {
+                .less_than => switch (left) {
                     .float => |v| return .{ .boolean = v < right.float },
                     .int => |v| return .{ .boolean = v < right.int },
                     else => return error.InvalidMathOp,
                 },
-                .less_than_or_eq => switch(left) {
+                .less_than_or_eq => switch (left) {
                     .float => |v| return .{ .boolean = v <= right.float },
                     .int => |v| return .{ .boolean = v <= right.int },
                     else => return error.InvalidMathOp,
                 },
-                .greater_than => switch(left) {
+                .greater_than => switch (left) {
                     .float => |v| return .{ .boolean = v > right.float },
                     .int => |v| return .{ .boolean = v > right.int },
                     else => return error.InvalidMathOp,
                 },
-                .greater_than_or_eq => switch(left) {
+                .greater_than_or_eq => switch (left) {
                     .float => |v| return .{ .boolean = v >= right.float },
                     .int => |v| return .{ .boolean = v >= right.int },
                     else => return error.InvalidMathOp,
                 },
-                .divide => switch(left) {
+                .divide => switch (left) {
                     .float => |v| return .{ .float = v / right.float },
                     .int => |v| return .{ .int = @divExact(v, right.int) },
                     else => return error.InvalidMathOp,
                 },
-                .multiply => switch(left) {
+                .multiply => switch (left) {
                     .float => |v| return .{ .float = v * right.float },
                     .int => |v| return .{ .int = v * right.int },
                     else => return error.InvalidMathOp,
                 },
-                .add => switch(left) {
+                .add => switch (left) {
                     .float => |v| return .{ .float = v + right.float },
                     .int => |v| return .{ .int = v + right.int },
                     else => return error.InvalidMathOp,
                 },
-                .subtract => switch(left) {
+                .subtract => switch (left) {
                     .float => |v| return .{ .float = v - right.float },
                     .int => |v| return .{ .int = v - right.int },
                     else => return error.InvalidMathOp,
                 },
-                .modulus => switch(left) {
+                .modulus => switch (left) {
                     .float => |v| return .{ .float = @mod(v, right.float) },
                     .int => |v| return .{ .int = @mod(v, right.int) },
                     else => return error.InvalidMathOp,
                 },
             }
         },
-        else => {
-            return .void;
-        },
     }
 }
 
-pub fn evalStatements(self: *Evaluator, statements: []const function.Statement, variables: *Variables) !?BuiltinValue {
+pub fn evalStatements(self: *Evaluator, namespace: Namespace, statements: []const function.Statement, variables: *Variables) !?BuiltinValue {
     for (statements) |statement| {
         switch (statement) {
             .if_statement => |if_statement| {
-                if ((try self.evalValue(if_statement.body.value, variables)).boolean) {
-                    if (try self.evalStatements(if_statement.body.inner_statements, variables)) |value| {
+                if ((try self.evalValue(namespace, if_statement.body.value, variables)).boolean) {
+                    if (try self.evalStatements(namespace, if_statement.body.inner_statements, variables)) |value| {
                         return value;
                     }
                 } else {
                     var found_truthy_item = false;
 
                     for (if_statement.if_else_statements) |if_else_statement| {
-                        if ((try self.evalValue(if_else_statement.body.value, variables)).boolean) {
-                            if (try self.evalStatements(if_else_statement.body.inner_statements, variables)) |value| {
+                        if ((try self.evalValue(namespace, if_else_statement.body.value, variables)).boolean) {
+                            if (try self.evalStatements(namespace, if_else_statement.body.inner_statements, variables)) |value| {
                                 return value;
                             }
                             found_truthy_item = true;
@@ -154,7 +185,7 @@ pub fn evalStatements(self: *Evaluator, statements: []const function.Statement, 
 
                     if (!found_truthy_item) {
                         if (optToOpt(if_statement.else_statement)) |else_statement| {
-                            if (try self.evalStatements(else_statement.inner_statements, variables)) |value| {
+                            if (try self.evalStatements(namespace, else_statement.inner_statements, variables)) |value| {
                                 return value;
                             }
                         }
@@ -163,7 +194,7 @@ pub fn evalStatements(self: *Evaluator, statements: []const function.Statement, 
             },
             .return_statement => |return_statement| {
                 if (optToOpt(return_statement.value)) |value| {
-                    return try self.evalValue(value, variables);
+                    return try self.evalValue(namespace, value, variables);
                 } else {
                     return .void;
                 }
@@ -171,16 +202,16 @@ pub fn evalStatements(self: *Evaluator, statements: []const function.Statement, 
             .var_init_statement => |var_init_statement| {
                 try variables.append(.{
                     .name = var_init_statement.name.term_value.?,
-                    .value = try self.evalValue(var_init_statement.value, variables),
+                    .value = try self.evalValue(namespace, var_init_statement.value, variables),
                 });
             },
             .value_statement => |value_statement| {
-                _ = try self.evalValue(value_statement.value, variables);
+                _ = try self.evalValue(namespace, value_statement.value, variables);
             },
             .var_assign_statement => |var_assign_statement| {
                 for (variables.slicedBuffer()) |*variable| {
                     if (std.mem.eql(u8, variable.name, var_assign_statement.name.term_value.?)) {
-                        variable.value = try self.evalValue(var_assign_statement.value, variables);
+                        variable.value = try self.evalValue(namespace, var_assign_statement.value, variables);
                         break;
                     }
                 }
@@ -191,11 +222,11 @@ pub fn evalStatements(self: *Evaluator, statements: []const function.Statement, 
     return null;
 }
 
-pub fn runFunctionTest(self: *Evaluator, fn_test: FnTest) !void {
+pub fn runFunctionTest(self: *Evaluator, namespace: Namespace, fn_test: FnTest) !void {
     self.var_contexts.reset();
     var new_context = try self.var_contexts.create();
     new_context.variables.reset();
-    _ = try self.evalStatements(fn_test.statements, &new_context.variables);
+    _ = try self.evalStatements(namespace, fn_test.statements, &new_context.variables);
 }
 
 pub fn runFunctionTests(self: *Evaluator, imported_items: []const Importer.ImportedItem) !void {
@@ -204,7 +235,7 @@ pub fn runFunctionTests(self: *Evaluator, imported_items: []const Importer.Impor
             .test_variant => |test_variant| {
                 switch (test_variant) {
                     .fn_test => |fn_test| {
-                        try self.runFunctionTest(fn_test);
+                        try self.runFunctionTest(imported_item.namespace, fn_test);
                     },
                     else => {},
                 }
@@ -214,7 +245,7 @@ pub fn runFunctionTests(self: *Evaluator, imported_items: []const Importer.Impor
     }
 }
 
-pub fn init(allocator: std.mem.Allocator) !*Evaluator {
+pub fn init(allocator: std.mem.Allocator, preprocessor: *Preprocessor) !*Evaluator {
     const evaluator = try allocator.create(Evaluator);
 
     const var_contexts = try VarContexts.alloc(allocator);
@@ -223,6 +254,7 @@ pub fn init(allocator: std.mem.Allocator) !*Evaluator {
     }
 
     evaluator.* = .{
+        .preprocessor = preprocessor,
         .var_contexts = var_contexts,
     };
     return evaluator;

@@ -31,9 +31,8 @@ pub fn main() !void {
     const preprocessor = Preprocessor.init(alloc, importer.imported_items, reporter, migrator) catch {
         std.posix.exit(1);
     };
-    _ = preprocessor;
 
-    const evaluator = try Evaluator.init(alloc);
+    const evaluator = try Evaluator.init(alloc, preprocessor);
     try evaluator.runFunctionTests(importer.imported_items.items);
     
     std.debug.print("Preprocessor succeeded!\n", .{});
