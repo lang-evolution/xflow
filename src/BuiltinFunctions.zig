@@ -78,6 +78,9 @@ pub fn init(allocator: std.mem.Allocator) !*BuiltinFunctions {
             .{ .name = "print", .arg_tys = &.{.string}, .return_ty = .void, .call = builtinPrint },
             .{ .name = "printLn", .arg_tys = &.{.string}, .return_ty = .void, .call = builtinPrintLn },
             .{ .name = "intExpect", .arg_tys = &.{ .int, .int }, .return_ty = .void, .call = builtinExpect, .expect = true },
+            .{ .name = "floatExpect", .arg_tys = &.{ .float, .float }, .return_ty = .void, .call = builtinExpect, .expect = true },
+            .{ .name = "boolExpect", .arg_tys = &.{ .boolean, .boolean }, .return_ty = .void, .call = builtinExpect, .expect = true },
+            .{ .name = "stringExpect", .arg_tys = &.{ .string, .string }, .return_ty = .void, .call = builtinExpect, .expect = true },
         },
     };
     return builtin_functions;

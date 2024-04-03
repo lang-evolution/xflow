@@ -199,6 +199,15 @@ pub const BuiltinValueType = enum {
 
 pub const BuiltinString = [builtin_string_len]u8;
 
+pub fn builtinStringLen(input: anytype) usize {
+    for (input, 0..) |val, index| {
+        if (val == 0) {
+            return index;
+        }
+    }
+    return input.len - 1;
+}
+
 pub const BuiltinValue = union(BuiltinValueType) {
     boolean: bool,
     session: u64,

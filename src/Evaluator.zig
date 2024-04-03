@@ -249,6 +249,17 @@ pub fn evalValue(self: *Evaluator, namespace: Namespace, value: expr.Value, vari
                 .add => switch (left) {
                     .float => |v| return .{ .float = v + right.float },
                     .int => |v| return .{ .int = v + right.int },
+                    .string => |v| {
+                        var new_str: Preprocessor.BuiltinString = undefined;
+                        const left_str = v[0..Preprocessor.builtinStringLen(v)];
+                        const right_str = right.string[0..Preprocessor.builtinStringLen(right.string)];
+                        const result = std.fmt.bufPrint(&new_str, "{s}{s}", .{left_str, right_str}) catch {
+                            std.debug.print("strings are too long to concat: '{s}' and '{s}' - their combined length is {} while the max length is {}\n",
+                                .{v, right.string, v.len + right.string.len, new_str.len});
+                            return .{ .string = Preprocessor.emptyBuiltinString() };
+                        };
+                        return .{ .string = Preprocessor.copyIntoBuiltinString(result) };
+                    },
                     else => return error.EvalInvalidMathOp,
                 },
                 .subtract => switch (left) {
