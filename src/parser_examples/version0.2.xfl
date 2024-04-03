@@ -48,8 +48,8 @@ fn alwaysTrue() Bool {
 fn_test "basic" {
     var g: Int = std.alwaysThree(1);
     var a: String = "asdf";
-    var c: Bool = 1 >= 2;
-    if (g != 4) {
+    var d: Bool = 1 >= 2;
+    if (!d) {
         bi.printLn("asdf");
     }
     // std.expectEqual(alwaysTrue(), true);

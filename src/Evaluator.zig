@@ -30,6 +30,10 @@ const Evaluator = @This();
 
 pub fn evalValue(self: *Evaluator, namespace: Namespace, value: expr.Value, variables: *Variables) !BuiltinValue {
     switch (value) {
+        .not => |not_value| {
+            const state = (try self.evalValue(namespace, not_value.value.*, variables)).boolean;
+            return .{ .boolean = !state };
+        },
         .id_instance => |id_instance| {
             _ = id_instance;
             return error.EvalIdInstanceNotHandled;

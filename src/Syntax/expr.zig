@@ -66,11 +66,17 @@ pub const LiteralValue = union(enum) {
     float: Terminal(V.FLOAT),
 };
 
+pub const NotValue = struct {
+    _0: Terminal(V.NOT),
+    value: *const Value,
+};
+
 pub const Value = union(enum) {
     math_op: MathOps(Value),
     id_instance: Terminal(V.ID_INSTANCE),
     prop_or_call: PropOrCallValue,
     literal: LiteralValue,
+    not: NotValue,
 };
 
 pub const PropOrCallValue = struct {

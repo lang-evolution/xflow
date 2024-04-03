@@ -768,6 +768,16 @@ fn validateBuiltinFunction(self: *Preprocessor, namespace: Namespace, inner_func
 
 fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, variables: []const Variable, validation_context: ValidationContext) !Type {
     switch (value) {
+        .not => |not_value| {
+            const ty = try self.validateValue(namespace, not_value.value.*, variables, validation_context);
+            
+            if (!compareTypes(ty, .{ .builtin = .boolean })) {
+                if (self.reporter) |reporter| {
+                    try reporter.preprocessorNonBooleanNot(namespace, calcValueLocation(not_value.value.*));
+                }
+                return error.PreprocessorNonBooleanNot;
+            }
+        },
         .math_op => |outer_math_op| {
             const math_op = outer_math_op.anti_loop_inner;
 
@@ -934,6 +944,9 @@ fn stringHashMapToSlice(allocator: std.mem.Allocator, hash_map: std.StringHashMa
 
 pub fn calcValueLocation(value: expr.Value) Location {
     switch (value) {
+        .not => |not_value| {
+            return calcValueLocation(not_value.value.*);
+        },
         .math_op => |outer_math_op| {
             const math_op = outer_math_op.anti_loop_inner;
 

@@ -318,6 +318,10 @@ pub fn preprocessorVariableShadows(self: *Reporter, file: Namespace, variable: T
     try self.reportAtLocation(file, try allocPrint(self.allocator, "equivalent variable declaration '{s}' here", .{ shadowed.term_value.? }), shadowed.location);
 }
 
+pub fn preprocessorNonBooleanNot(self: *Reporter, file: Namespace, location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "not '!' can only be applied to booleans", .{}), location);
+}
+
 pub fn parseFailures(self: *Reporter, file: Namespace, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;
