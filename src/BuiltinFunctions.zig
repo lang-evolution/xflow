@@ -31,11 +31,17 @@ fn builtinPrint(args: [max_args]BuiltinValue) BuiltinValue {
     return .void;
 }
 
+fn builtinPrintLn(args: [max_args]BuiltinValue) BuiltinValue {
+    std.debug.print("{s}\n", .{args[0].string});
+    return .void;
+}
+
 pub fn init(allocator: std.mem.Allocator) !*BuiltinFunctions {
     const builtin_functions = try allocator.create(BuiltinFunctions);
     builtin_functions.* = .{
         .registered_functions = &.{
             .{ .name = "print", .arg_tys = &.{ .string }, .return_ty = .void, .call = builtinPrint },
+            .{ .name = "printLn", .arg_tys = &.{ .string }, .return_ty = .void, .call = builtinPrintLn },
         },
     };
     return builtin_functions;
