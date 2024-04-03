@@ -25,6 +25,8 @@ pub fn main() !void {
     var importer = Importer.init(alloc);
 
     _ = try importer.import(main_import_path);
+    
+    std.log.info("Parser succeeded!", .{});
 
     const reporter = try Reporter.init(alloc);
     const migrator = try Migrator.init(alloc);
