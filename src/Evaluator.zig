@@ -26,11 +26,109 @@ const Variable = struct {
 const Evaluator = @This();
 
 pub fn evalValue(self: *Evaluator, value: expr.Value, variables: *Variables) !BuiltinValue {
-    _ = self;
-    _ = value;
-    _ = variables;
+    switch (value) {
+        .id_instance => |id_instance| {
+            _ = id_instance;
+            return error.IdInstanceNotHandled;
+        },
+        .literal => |literal| {
+            switch (literal) {
+                .string => |string| {
+                    return .{ .string = Preprocessor.copyIntoBuiltinString(string.term_value.?) };
+                },
+                .int => |int| {
+                    return .{ .int = try std.fmt.parseInt(i64, int.term_value.?, 10) };
+                },
+                .float => |float| {
+                    return .{ .float = try std.fmt.parseFloat(f64, float.term_value.?) };
+                },
+                .boolean => |boolean| {
+                    switch (boolean) {
+                        .value_false => return .{ .boolean = false },
+                        .value_true => return .{ .boolean = true },
+                    }
+                },
+            }
+        },
+        .math_op => |math_op| {
+            const left_value = outer: {
+                switch (math_op.anti_loop_inner.left) {
+                    .braces => |braces| break :outer braces.value,
+                    .no_braces => |no_braces| break :outer no_braces,
+                }
+            };
+            const right_value = outer: {
+                switch (math_op.anti_loop_inner.right) {
+                    .braces => |braces| break :outer braces.value,
+                    .no_braces => |no_braces| break :outer no_braces,
+                }
+            };
 
-    return .void;
+            const left = try self.evalValue(left_value, variables);
+            const right = try self.evalValue(right_value, variables);
+
+            switch (math_op.anti_loop_inner.op) {
+                .double_equals => switch (left) {
+                    .boolean => |v| return .{ .boolean = v == right.boolean },
+                    .session => |v| return .{ .boolean = v == right.session }, 
+                    .id => |v| return .{ .boolean = v == right.id }, 
+                    .string => |v| return .{ .boolean = std.mem.eql(u8, &v, &right.string) }, 
+                    .int => |v| return .{ .boolean = v == right.int }, 
+                    .float => |v| return .{ .boolean = v == right.float }, 
+                    .void => return .{ .boolean = true }, 
+                    .html => |v| return .{ .boolean = v == right.html }, 
+                },
+                .less_than => switch(left) {
+                    .float => |v| return .{ .boolean = v < right.float },
+                    .int => |v| return .{ .boolean = v < right.int },
+                    else => return error.InvalidMathOp,
+                },
+                .less_than_or_eq => switch(left) {
+                    .float => |v| return .{ .boolean = v <= right.float },
+                    .int => |v| return .{ .boolean = v <= right.int },
+                    else => return error.InvalidMathOp,
+                },
+                .greater_than => switch(left) {
+                    .float => |v| return .{ .boolean = v > right.float },
+                    .int => |v| return .{ .boolean = v > right.int },
+                    else => return error.InvalidMathOp,
+                },
+                .greater_than_or_eq => switch(left) {
+                    .float => |v| return .{ .boolean = v >= right.float },
+                    .int => |v| return .{ .boolean = v >= right.int },
+                    else => return error.InvalidMathOp,
+                },
+                .divide => switch(left) {
+                    .float => |v| return .{ .float = v / right.float },
+                    .int => |v| return .{ .int = @divExact(v, right.int) },
+                    else => return error.InvalidMathOp,
+                },
+                .multiply => switch(left) {
+                    .float => |v| return .{ .float = v * right.float },
+                    .int => |v| return .{ .int = v * right.int },
+                    else => return error.InvalidMathOp,
+                },
+                .add => switch(left) {
+                    .float => |v| return .{ .float = v + right.float },
+                    .int => |v| return .{ .int = v + right.int },
+                    else => return error.InvalidMathOp,
+                },
+                .subtract => switch(left) {
+                    .float => |v| return .{ .float = v - right.float },
+                    .int => |v| return .{ .int = v - right.int },
+                    else => return error.InvalidMathOp,
+                },
+                .modulus => switch(left) {
+                    .float => |v| return .{ .float = @mod(v, right.float) },
+                    .int => |v| return .{ .int = @mod(v, right.int) },
+                    else => return error.InvalidMathOp,
+                },
+            }
+        },
+        else => {
+            return .void;
+        },
+    }
 }
 
 pub fn evalStatements(self: *Evaluator, statements: []const function.Statement, variables: *Variables) !?BuiltinValue {
@@ -83,6 +181,7 @@ pub fn evalStatements(self: *Evaluator, statements: []const function.Statement, 
                 for (variables.slicedBuffer()) |*variable| {
                     if (std.mem.eql(u8, variable.name, var_assign_statement.name.term_value.?)) {
                         variable.value = try self.evalValue(var_assign_statement.value, variables);
+                        break;
                     }
                 }
             },

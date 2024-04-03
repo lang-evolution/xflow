@@ -202,8 +202,8 @@ pub const BuiltinValue = union(BuiltinValueType) {
     session: u64,
     id: u64,
     string: BuiltinString,
-    int,
-    float: f128,
+    int: i64,
+    float: f64,
     void: void,
     html: u64,
 };
