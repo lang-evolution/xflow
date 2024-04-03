@@ -48,15 +48,17 @@ tests: std.ArrayList(Namespaced(Test)),
 pub const ValidationContext = enum {
     rule,
     template,
-    function,
     query_test,
+    function,
+    function_test,
 
     fn toString(context: @This()) []const u8 {
         return switch (context) {
             .rule => "rule",
             .template => "template",
-            .function => "function",
             .query_test => "query test",
+            .function => "function",
+            .function_test => "query test",
         };
     }
 };
@@ -206,6 +208,13 @@ pub const BuiltinValue = union(BuiltinValueType) {
     float: f64,
     void: void,
     html: u64,
+
+    // pub fn toString(self: @This()) BuiltinString {
+    //     switch(self) {
+    //         .boolean => |boolean| {
+    //         },
+    //     }
+    // }
 };
 
 pub const Hash = struct {
@@ -735,9 +744,14 @@ fn literalLocation(literal: expr.LiteralValue) Location {
     }
 }
 
-fn validateBuiltinFunction(self: *Preprocessor, namespace: Namespace, inner_function: Terminal(V.IDENTIFIER), function_called_with: []const expr.Value, called_with_tys: []const Type) !Type {
+fn validateBuiltinFunction(self: *Preprocessor, namespace: Namespace, inner_function: Terminal(V.IDENTIFIER), function_called_with: []const expr.Value, called_with_tys: []const Type, validation_context: ValidationContext) !Type {
     if (self.builtin_functions.functionWithName(inner_function.term_value.?)) |builtin_function| {
-        if (function_called_with.len != builtin_function.arg_tys.len) {
+        if (builtin_function.expect and validation_context != .function_test) {
+            if (self.reporter) |reporter| {
+                try reporter.preprocessorBuiltinExpectOutsideTest(namespace, inner_function.location);
+            }
+            return error.PreprocessorBuiltinWrongArity;
+        } else if (function_called_with.len != builtin_function.arg_tys.len) {
             if (self.reporter) |reporter| {
                 try reporter.preprocessorBuiltinWrongArity(namespace, inner_function, builtin_function.arg_tys.len, function_called_with.len);
             }
@@ -770,7 +784,7 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
     switch (value) {
         .not => |not_value| {
             const ty = try self.validateValue(namespace, not_value.value.*, variables, validation_context);
-            
+
             if (!compareTypes(ty, .{ .builtin = .boolean })) {
                 if (self.reporter) |reporter| {
                     try reporter.preprocessorNonBooleanNot(namespace, calcValueLocation(not_value.value.*));
@@ -828,7 +842,7 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
         },
         .id_instance => |id_instance| {
             switch (validation_context) {
-                .rule, .function => {
+                .rule, .function, .function_test => {
                     if (self.reporter) |reporter| {
                         try reporter.preprocessorValueDoesNotFitContext(namespace, "id instance", validation_context.toString(), calcValueLocation(value));
                     }
@@ -862,7 +876,7 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
                 }
 
                 if (items.len == 2 and std.mem.eql(u8, items[0].term_value.?, "bi")) {
-                    return try self.validateBuiltinFunction(namespace, items[1], function_called_with, called_with_tys.items);
+                    return try self.validateBuiltinFunction(namespace, items[1], function_called_with, called_with_tys.items, validation_context);
                 } else {
                     const namespaced_inner_function = try self.namespacedIdentifierMatchesDeclaration(function.Function, namespace, prop_or_call.property);
                     const inner_function = namespaced_inner_function.value;
@@ -1948,7 +1962,7 @@ pub fn validateTypeIdentifier(self: *Preprocessor, namespace: Namespace, identif
     return try self.validateType(namespace, .{ .sep_items = sep_items });
 }
 
-pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements: []const function.Statement, variables: []const Variable, return_ty: Type, return_ty_location: Location) !bool {
+pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements: []const function.Statement, variables: []const Variable, return_ty: Type, return_ty_location: Location, validation_context: ValidationContext) !bool {
     var updated_variables = std.ArrayList(Variable).init(self.allocator);
     try updated_variables.appendSlice(variables);
 
@@ -1959,10 +1973,10 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
             .if_statement => |if_statement| {
                 var inner_values = std.ArrayList(expr.Value).init(self.allocator);
 
-                var inner_always_returning = try self.validateStatements(namespace, if_statement.body.inner_statements, updated_variables.items, return_ty, return_ty_location);
+                var inner_always_returning = try self.validateStatements(namespace, if_statement.body.inner_statements, updated_variables.items, return_ty, return_ty_location, validation_context);
 
                 for (if_statement.if_else_statements) |if_else_statement| {
-                    if (!try self.validateStatements(namespace, if_else_statement.body.inner_statements, updated_variables.items, return_ty, return_ty_location)) {
+                    if (!try self.validateStatements(namespace, if_else_statement.body.inner_statements, updated_variables.items, return_ty, return_ty_location, validation_context)) {
                         inner_always_returning = false;
                     }
 
@@ -1970,13 +1984,13 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
                 }
 
                 if (optToOpt(if_statement.else_statement)) |else_statement| {
-                    if (!try self.validateStatements(namespace, else_statement.inner_statements, updated_variables.items, return_ty, return_ty_location)) {
+                    if (!try self.validateStatements(namespace, else_statement.inner_statements, updated_variables.items, return_ty, return_ty_location, validation_context)) {
                         inner_always_returning = false;
                     }
                 }
 
                 for (inner_values.items) |inner_value| {
-                    const ty = try self.validateValue(namespace, inner_value, updated_variables.items, .function);
+                    const ty = try self.validateValue(namespace, inner_value, updated_variables.items, validation_context);
                     const expected_type = .{ .builtin = .boolean };
 
                     if (!std.meta.eql(ty, expected_type)) {
@@ -1993,7 +2007,7 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
             },
             .return_statement => |return_statement| {
                 if (optToOpt(return_statement.value)) |value| {
-                    const ty = try self.validateValue(namespace, value, updated_variables.items, .function);
+                    const ty = try self.validateValue(namespace, value, updated_variables.items, validation_context);
                     if (!std.meta.eql(ty, return_ty)) {
                         if (self.reporter) |reporter| {
                             try reporter.preprocessorWrongReturnType(namespace, try typeToString(self.allocator, ty), try typeToString(self.allocator, return_ty), calcValueLocation(value), return_ty_location);
@@ -2022,7 +2036,7 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
                     }
                 }
 
-                const value_ty = try self.validateValue(namespace, var_init_statement.value, updated_variables.items, .function);
+                const value_ty = try self.validateValue(namespace, var_init_statement.value, updated_variables.items, validation_context);
 
                 const ty = try self.validateTypeIdentifier(namespace, var_init_statement.ty);
                 try updated_variables.append(.{
@@ -2041,7 +2055,7 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
                 }
             },
             .var_assign_statement => |var_assign_statement| {
-                const value_ty = try self.validateValue(namespace, var_assign_statement.value, updated_variables.items, .function);
+                const value_ty = try self.validateValue(namespace, var_assign_statement.value, updated_variables.items, validation_context);
 
                 var variable_index: usize = updated_variables.items.len;
 
@@ -2074,7 +2088,7 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
                 }
             },
             .value_statement => |value_statement| {
-                _ = try self.validateValue(namespace, value_statement.value, updated_variables.items, .function);
+                _ = try self.validateValue(namespace, value_statement.value, updated_variables.items, validation_context);
             },
         }
     }
@@ -2097,7 +2111,7 @@ pub fn validateFunctions(self: *Preprocessor) !void {
         }
         const return_ty = try self.validateTypeIdentifier(inner_function.namespace, inner_function.value.return_type);
 
-        const always_returning = try self.validateStatements(inner_function.namespace, inner_function.value.statements, variables.items, return_ty, inner_function.value.return_type.location);
+        const always_returning = try self.validateStatements(inner_function.namespace, inner_function.value.statements, variables.items, return_ty, inner_function.value.return_type.location, .function);
 
         if (!always_returning and !compareTypes(return_ty, .{ .builtin = .void })) {
             if (self.reporter) |reporter| {
@@ -2135,7 +2149,7 @@ pub fn validateTests(self: *Preprocessor) !void {
     for (self.tests.items) |inner_test| {
         switch (inner_test.value) {
             .fn_test => |fn_test| {
-                _ = try self.validateStatements(inner_test.namespace, fn_test.statements, &.{}, .{ .builtin = .void }, Location.zero);
+                _ = try self.validateStatements(inner_test.namespace, fn_test.statements, &.{}, .{ .builtin = .void }, Location.zero, .function_test);
             },
             .query_test => |query_test| {
                 for (query_test.input_clauses.sep_items) |input_clause| {

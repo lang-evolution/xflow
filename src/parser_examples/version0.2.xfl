@@ -45,14 +45,16 @@ fn alwaysTrue() Bool {
     return true;
 }
 
+fn addOne(f: Int) Int {
+    return f + 1;
+}
+
 fn_test "basic" {
-    var g: Int = std.alwaysThree(1);
+    var g: Int = addOne(1);
     var a: String = "asdf";
     var d: Bool = 1 >= 2;
-    if (!d) {
-        bi.printLn("asdf");
-    }
-    // std.expectEqual(alwaysTrue(), true);
+    
+    bi.intExpect(g, 5);
 }
 
 query_test "query" {

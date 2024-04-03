@@ -10,12 +10,21 @@ const BuiltinValue = Preprocessor.BuiltinValue;
 const Namespace = Preprocessor.Namespace;
 const Parser = @import("./Parser.zig");
 const optToOpt = Parser.optToOpt;
+const Location = @import("./Location.zig");
+const Reporter = @import("./Reporter.zig");
+const Terminal = Parser.Terminal;
+const Token = @import("./Token.zig");
+const V = Token.Variant;
 
 const VarContexts = DoubleSlice(VarContext, 1024);
 const Variables = DoubleSlice(Variable, 128);
+pub const FailedTests = DoubleSlice(FailedTest, 256);
 
+reporter: *Reporter,
 preprocessor: *Preprocessor,
 var_contexts: VarContexts,
+failed_tests: FailedTests,
+inside_test: ?Terminal(V.QUOTED_TEXT),
 
 const VarContext = struct {
     variables: Variables,
@@ -24,6 +33,14 @@ const VarContext = struct {
 const Variable = struct {
     name: []const u8,
     value: BuiltinValue,
+};
+
+pub const FailedTest = struct {
+    namespace: Namespace,
+    name: Terminal(V.QUOTED_TEXT),
+    location: Location,
+    expected_value: BuiltinValue,
+    actual_value: BuiltinValue,
 };
 
 const Evaluator = @This();
@@ -58,8 +75,19 @@ pub fn evalValue(self: *Evaluator, namespace: Namespace, value: expr.Value, vari
                             for (function_called_with, 0..) |called_with, index| {
                                 builtin_args[index] = try self.evalValue(namespace, called_with, variables);
                             }
+                            
+                            const call_context = .{
+                                .args = builtin_args,
+                                .failed_tests = &self.failed_tests,
+                                .reporter = self.reporter,
 
-                            return builtin_function.call(builtin_args);
+                                .inside_test = self.inside_test,
+                                .namespace = namespace,
+                                .location = Preprocessor.calcValueLocation(value),
+                            };
+
+
+                            return builtin_function.call(call_context);
                         } else {
                             return error.EvalNonExistentBuiltinFunction;
                         }
@@ -315,6 +343,7 @@ pub fn runFunctionTest(self: *Evaluator, namespace: Namespace, fn_test: FnTest) 
     self.var_contexts.reset();
     var new_context = try self.var_contexts.create();
     new_context.variables.reset();
+    self.inside_test = fn_test.name;
     _ = try self.evalStatements(namespace, fn_test.statements, &new_context.variables);
 }
 
@@ -334,7 +363,7 @@ pub fn runFunctionTests(self: *Evaluator, imported_items: []const Importer.Impor
     }
 }
 
-pub fn init(allocator: std.mem.Allocator, preprocessor: *Preprocessor) !*Evaluator {
+pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Preprocessor) !*Evaluator {
     const evaluator = try allocator.create(Evaluator);
 
     const var_contexts = try VarContexts.alloc(allocator);
@@ -342,9 +371,14 @@ pub fn init(allocator: std.mem.Allocator, preprocessor: *Preprocessor) !*Evaluat
         var_context.variables = try Variables.alloc(allocator);
     }
 
+    const failed_tests = try FailedTests.alloc(allocator);
+
     evaluator.* = .{
+        .reporter = reporter,
         .preprocessor = preprocessor,
         .var_contexts = var_contexts,
+        .failed_tests = failed_tests,
+        .inside_test = null,
     };
     return evaluator;
 }

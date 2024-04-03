@@ -1,7 +1,16 @@
 const std = @import("std");
 const Preprocessor = @import("./Preprocessor.zig");
+const Evaluator = @import("./Evaluator.zig");
 const BuiltinValue = Preprocessor.BuiltinValue;
 const BuiltinValueType = Preprocessor.BuiltinValueType;
+const FailedTests = Evaluator.FailedTests;
+const Reporter = @import("./Reporter.zig");
+const Location = @import("./Location.zig");
+const Namespace = Preprocessor.Namespace;
+const Parser = @import("./Parser.zig");
+const Terminal = Parser.Terminal;
+const Token = @import("./Token.zig");
+const V = Token.Variant;
 
 registered_functions: []const BuiltinFunction,
 
@@ -13,7 +22,18 @@ const BuiltinFunction = struct {
     name: []const u8,
     arg_tys: []const BuiltinValueType,
     return_ty: BuiltinValueType,
-    call: *const fn (args: [max_args]BuiltinValue) BuiltinValue,
+    call: *const fn (context: CallContext) BuiltinValue,
+    expect: bool = false,
+};
+
+pub const CallContext = struct {
+    args: [max_args]BuiltinValue,
+    failed_tests: *FailedTests,
+    reporter: *Reporter,
+
+    inside_test: ?Terminal(V.QUOTED_TEXT),
+    namespace: Namespace,
+    location: Location,
 };
 
 pub fn functionWithName(self: *BuiltinFunctions, function: []const u8) ?BuiltinFunction {
@@ -26,13 +46,28 @@ pub fn functionWithName(self: *BuiltinFunctions, function: []const u8) ?BuiltinF
     return null;
 }
 
-fn builtinPrint(args: [max_args]BuiltinValue) BuiltinValue {
-    std.debug.print("{s}", .{args[0].string});
+fn builtinPrint(context: CallContext) BuiltinValue {
+    std.debug.print("{s}", .{context.args[0].string});
     return .void;
 }
 
-fn builtinPrintLn(args: [max_args]BuiltinValue) BuiltinValue {
-    std.debug.print("{s}\n", .{args[0].string});
+fn builtinPrintLn(context: CallContext) BuiltinValue {
+    std.debug.print("{s}\n", .{context.args[0].string});
+    return .void;
+}
+
+fn builtinExpect(context: CallContext) BuiltinValue {
+    if (!std.meta.eql(context.args[0], context.args[1])) {
+        if (context.inside_test) |inside_test| {
+            context.failed_tests.append(.{
+                .name = inside_test,
+                .actual_value = context.args[0],
+                .expected_value = context.args[1],
+                .location = context.location,
+                .namespace = context.namespace,
+            }) catch {};
+        }
+    }
     return .void;
 }
 
@@ -40,8 +75,9 @@ pub fn init(allocator: std.mem.Allocator) !*BuiltinFunctions {
     const builtin_functions = try allocator.create(BuiltinFunctions);
     builtin_functions.* = .{
         .registered_functions = &.{
-            .{ .name = "print", .arg_tys = &.{ .string }, .return_ty = .void, .call = builtinPrint },
-            .{ .name = "printLn", .arg_tys = &.{ .string }, .return_ty = .void, .call = builtinPrintLn },
+            .{ .name = "print", .arg_tys = &.{.string}, .return_ty = .void, .call = builtinPrint },
+            .{ .name = "printLn", .arg_tys = &.{.string}, .return_ty = .void, .call = builtinPrintLn },
+            .{ .name = "intExpect", .arg_tys = &.{ .int, .int }, .return_ty = .void, .call = builtinExpect, .expect = true },
         },
     };
     return builtin_functions;

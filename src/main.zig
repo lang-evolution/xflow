@@ -32,7 +32,7 @@ pub fn main() !void {
         std.posix.exit(1);
     };
 
-    const evaluator = try Evaluator.init(alloc, preprocessor);
+    const evaluator = try Evaluator.init(alloc, reporter, preprocessor);
     try evaluator.runFunctionTests(importer.imported_items.items);
     
     std.debug.print("Preprocessor succeeded!\n", .{});
