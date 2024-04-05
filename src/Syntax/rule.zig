@@ -12,17 +12,18 @@ const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
 const expr = @import("./expr.zig");
 
-// pub const FunctionArguments = Separated(V.COMMA, HeadAttribute);
+pub const HeadAttributeValue = struct {
+    name: Terminal(V.IDENTIFIER),
+    _0: Terminal(V.COLON),
+    value: expr.Value,
+};
 
-// pub const HeadAttributeFunction = struct {
-//     reduce: Optional(Terminal(V.DOLLAR)),
-//     name: Terminal(V.IDENTIFIER),
-//     _0: Terminal(V.LEFT_BRACE),
-//     argument: Optional(FunctionArguments),
-//     _1: Terminal(V.RIGHT_BRACE),
-// };
+pub const HeadAtribute = union(enum) {
+    value: HeadAttributeValue,
+    body_property: Terminal(V.IDENTIFIER),
+};
 
-pub const HeadAttributes = Separated(V.COMMA, expr.Value);
+pub const HeadAttributes = Separated(V.COMMA, HeadAtribute);
 
 pub const HeadClause = struct {
     name: Terminal(V.IDENTIFIER),

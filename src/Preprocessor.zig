@@ -219,7 +219,7 @@ pub const BuiltinValue = union(BuiltinValueType) {
     html: u64,
 
     pub fn valueToString(self: @This(), allocator: std.mem.Allocator) ![]const u8 {
-        switch(self) {
+        switch (self) {
             .boolean => |value| return try std.fmt.allocPrint(allocator, "{}", .{value}),
             .session => |value| return try std.fmt.allocPrint(allocator, "Session<{}>", .{value}),
             .id => |value| return try std.fmt.allocPrint(allocator, "Id<{}>", .{value}),
@@ -506,26 +506,6 @@ fn validateBodyFieldVariantType(self: *Preprocessor, namespace: Namespace, varia
     }
 }
 
-fn isVariable(value: expr.Value) ?Terminal(V.IDENTIFIER) {
-    switch (value) {
-        .prop_or_call => |prop_or_call| {
-            if (optToOpt(prop_or_call.call_w_braces)) |_| {
-                return null;
-            } else {
-                const items = prop_or_call.property.sep_items;
-                if (items.len == 1) {
-                    return items[0];
-                } else {
-                    return null;
-                }
-            }
-        },
-        else => {
-            return null;
-        },
-    }
-}
-
 fn initCheckBodyField(allocator: std.mem.Allocator, rules: std.ArrayList(Namespaced(Syntax.Rule))) !std.ArrayList(CheckBodyField) {
     var check_body_fields = std.ArrayList(CheckBodyField).init(allocator);
 
@@ -550,10 +530,15 @@ fn initCheckBodyField(allocator: std.mem.Allocator, rules: std.ArrayList(Namespa
                     .variable => |attribute| {
                         var rule_attribute_index: ?usize = null;
                         for (inner_rule.head.attributes.sep_items, 0..) |rule_attribute, index| {
-                            if (isVariable(rule_attribute)) |variable| {
-                                if (std.mem.eql(u8, attribute.name.term_value.?, variable.term_value.?)) {
-                                    rule_attribute_index = index;
+                            const name = outer: {
+                                switch (rule_attribute) {
+                                    .value => |value| break :outer value.name.term_value.?,
+                                    .body_property => |body_property| break :outer body_property.term_value.?,
                                 }
+                            };
+
+                            if (std.mem.eql(u8, attribute.name.term_value.?, name)) {
+                                rule_attribute_index = index;
                             }
                         }
 
@@ -1809,7 +1794,10 @@ fn validateRules(self: *Preprocessor) !void {
                 }
             }
 
-            _ = try self.validateValue(inner_rule.namespace, head_attribute, variables.items, .rule);
+            // TODO
+            // findme
+            _ = head_attribute;
+            // _ = try self.validateValue(inner_rule.namespace, head_attribute, variables.items, .rule);
         }
     }
 

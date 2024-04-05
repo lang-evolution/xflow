@@ -11,17 +11,27 @@ const Token = @import("../Token.zig");
 const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
 const rule = @import("./rule.zig");
+const expr = @import("./expr.zig");
+
+pub const Attributes = Separated(V.COMMA, expr.Value);
+
+pub const New = struct {
+    name: Terminal(V.IDENTIFIER),
+    _0: Terminal(V.LEFT_BRACE),
+    attributes: Attributes,
+    _1: Terminal(V.RIGHT_BRACE),
+};
 
 pub const Previous = struct {
     name: Terminal(V.IDENTIFIER),
     _1: Terminal(V.LEFT_BRACE),
-    attributes: rule.HeadAttributes,
+    attributes: Attributes,
     _2: Terminal(V.RIGHT_BRACE),
     _3: Terminal(V.DOT),
 };
 
 pub const Migration = struct {
-    new: rule.HeadClause,
+    new: New,
     _0: Terminal(V.EQUALS),
     previous: Previous,
 };

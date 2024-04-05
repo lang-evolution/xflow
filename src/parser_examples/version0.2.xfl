@@ -16,13 +16,13 @@ CommentForm(session, post_id, id, body, deleted) :-
 
 AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 
-PostCommentCount(session, post_id, std.count(acc_int)) :- CommentId(@session: Session, @post_id: Id, @id: Id).
+PostCommentCount(session, post_id, count: std.count(acc_int)) :- CommentId(@session: Session, @post_id: Id, @id: Id).
 
-Sum(session, id, sum(acc_int, value)) :- SumInput(@session: Session, @id: Id, value: Int).
+Sum(session, id, sum: sum(acc_int, value)) :- SumInput(@session: Session, @id: Id, value: Int).
 
-Average(session, id, 1 + 1) :- SumInput(@session: Session, @id: Id, alwaysOne()).
+Average(session, id, avg: 1 + 1) :- SumInput(@session: Session, @id: Id, alwaysOne()).
 
-DeletedMessage(session, id, deletedMessage(deleted)) :-
+DeletedMessage(session, id, msg: deletedMessage(deleted)) :-
     PostId(@session: Session, @id: Id),
     PostDeleted(@session: Session, deleted: Bool).
 
@@ -54,7 +54,7 @@ fn_test "basic" {
     var a: String = "asdf";
     var d: Bool = 1 >= 2;
     
-    // bi.intExpect(g, 5);
+    bi.intExpect(g, 2);
     // bi.stringExpect(a, "a" + "asdf");
 }
 
