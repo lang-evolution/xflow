@@ -8,6 +8,7 @@ const Importer = @import("./Importer.zig");
 const Preprocessor = @import("./Preprocessor.zig");
 const Migrator = @import("./Migrator.zig");
 const Evaluator = @import("./Evaluator.zig");
+const Matcher = @import("./Matcher.zig");
 
 pub fn main() !void {
     std.log.info("Allocating everything statically...", .{});
@@ -38,9 +39,13 @@ pub fn main() !void {
 
     const evaluator = try Evaluator.init(alloc, reporter, preprocessor);
     if (try evaluator.runFunctionTests(importer.imported_items.items)) {
-        std.log.info("All tests succeeded!", .{});
+        std.log.info("All function tests succeeded!", .{});
     }
-    
+
+    const matcher = try Matcher.init(alloc, reporter, preprocessor);
+    if (try matcher.runQueryTests(importer.imported_items.items)) {
+        std.log.info("All query tests succeeded!", .{});
+    }
 
     // const preprocessor = Preprocessor.init(alloc, importer.xflow_files, reporter) catch {
     //     std.posix.exit(1);
