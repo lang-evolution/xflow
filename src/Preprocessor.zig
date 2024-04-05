@@ -628,62 +628,6 @@ fn validateType(self: *Preprocessor, namespace: Namespace, ty: expr.Property) !T
     }
 }
 
-fn validateDotProperty(self: *Preprocessor, namespace: Namespace, base: Terminal(V.IDENTIFIER), property: Terminal(V.IDENTIFIER), outer_ty: Type) !Type {
-    // Another validation already checks that types with length 2 have the "Item" property
-    // if (ty.sep_items.len == 2 and std.mem.eql(u8, ty.sep_items[1].term_value.?, "Item")) {
-
-    switch (outer_ty) {
-        .builtin => {
-            if (self.reporter) |reporter| {
-                try reporter.preprocessorInvalidPropType(namespace, try typeToString(self.allocator, outer_ty), base.location);
-            }
-            return error.PreprocessorInvalidPropType;
-        },
-        .item => |item| {
-            var valid_ty_exists = false;
-            var valid_attribute_names = std.StringHashMap(void).init(self.allocator);
-            for (self.check_body_fields.items) |check_body_field| {
-                if (check_body_field.namespace.hash == item.namespace.hash and
-                    std.mem.eql(u8, item.name, check_body_field.rule.term_value.?))
-                {
-                    valid_ty_exists = true;
-                    switch (check_body_field.variant) {
-                        .variable => |variable| {
-                            try valid_attribute_names.put(variable.name.term_value.?, {});
-
-                            if (std.mem.eql(u8, property.term_value.?, variable.name.term_value.?)) {
-                                return try self.validateTypeIdentifier(namespace, variable.ty);
-                            }
-                        },
-                        .value => {
-                            // do nothing
-                        },
-                    }
-                }
-            }
-
-            if (valid_ty_exists) {
-                if (self.reporter) |reporter| {
-                    var ty_str = try typeToString(self.allocator, outer_ty);
-                    if (item.import) |inner_import_name| {
-                        ty_str = try std.mem.concat(self.allocator, u8, &.{ inner_import_name, ".", ty_str });
-                    }
-                    try reporter.preprocessorInvalidQueryPropType(namespace, ty_str, property.term_value.?, try stringHashMapToSlice(self.allocator, valid_attribute_names), property.location);
-                }
-                return error.PreprocessorInvalidQueryPropType;
-            } else {
-                // We should not be given invalid types
-                std.debug.print("internal error - validateDotProperty recieved invalid type\n", .{});
-                return error.PreprocessorInvalidExistingType;
-            }
-            // if (self.reporter) |reporter| {
-            //     try reporter.preprocessorInvalidQueryPropType(query_type.rule_name, base.location);
-            // }
-            // return error.PreprocessorInvalidQueryPropType;
-        },
-    }
-}
-
 pub const OpNameAndLocation = struct {
     name: []const u8,
     location: Location,
@@ -924,7 +868,87 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
 
                     if (found_variable_ty) |inner_found_variable_ty| {
                         if (items.len == 2) {
-                            return try self.validateDotProperty(namespace, items[0], items[1], inner_found_variable_ty);
+                            // return try self.validateDotProperty(namespace, items[0], items[1], inner_found_variable_ty);
+                            // findme
+                            const outer_ty = inner_found_variable_ty;
+                            const base = items[0];
+                            const property = items[1];
+
+                            switch (outer_ty) {
+                                .builtin => {
+                                    if (self.reporter) |reporter| {
+                                        try reporter.preprocessorInvalidPropType(namespace, try typeToString(self.allocator, outer_ty), base.location);
+                                    }
+                                    return error.PreprocessorInvalidPropType;
+                                },
+                                .item => |inner_item| {
+                                    const name_ident = .{
+                                        .variant = V.IDENTIFIER,
+                                        .term_value = inner_item.name,
+                                    };
+                                    const sep_items: []Terminal(V.IDENTIFIER) = try self.allocator.dupe(Terminal(V.IDENTIFIER), &.{name_ident});
+                                    const inner_property: expr.Property = .{ .sep_items = sep_items };
+                                    const namespaced_rule = try self.namespacedIdentifierMatchesDeclaration(rule.Rule, inner_item.namespace, inner_property);
+
+                                    var valid_ty_exists = false;
+                                    var valid_attribute_names = std.StringHashMap(void).init(self.allocator);
+
+                                    // head value attributes
+
+                                    for (namespaced_rule.value.head.attributes.sep_items) |head_attribute| {
+                                        switch (head_attribute) {
+                                            .value => |head_attribute_value| {
+                                                try valid_attribute_names.put(head_attribute_value.name.term_value.?, {});
+                                                if (std.mem.eql(u8, head_attribute_value.name.term_value.?, property.term_value.?)) {
+                                                    return try self.validateValue(inner_item.namespace, head_attribute_value.value, &.{}, .rule);
+                                                }
+                                            },
+                                            else => {},
+                                        }
+                                    }
+
+                                    // body_attributes
+
+                                    for (self.check_body_fields.items) |check_body_field| {
+                                        if (check_body_field.namespace.hash == inner_item.namespace.hash and
+                                            std.mem.eql(u8, inner_item.name, check_body_field.rule.term_value.?))
+                                        {
+                                            valid_ty_exists = true;
+                                            switch (check_body_field.variant) {
+                                                .variable => |variable| {
+                                                    try valid_attribute_names.put(variable.name.term_value.?, {});
+
+                                                    if (std.mem.eql(u8, property.term_value.?, variable.name.term_value.?)) {
+                                                        return try self.validateTypeIdentifier(namespace, variable.ty);
+                                                    }
+                                                },
+                                                .value => {
+                                                    // do nothing
+                                                },
+                                            }
+                                        }
+                                    }
+
+                                    if (valid_ty_exists) {
+                                        if (self.reporter) |reporter| {
+                                            var ty_str = try typeToString(self.allocator, outer_ty);
+                                            if (inner_item.import) |inner_import_name| {
+                                                ty_str = try std.mem.concat(self.allocator, u8, &.{ inner_import_name, ".", ty_str });
+                                            }
+                                            try reporter.preprocessorInvalidQueryPropType(namespace, ty_str, property.term_value.?, try stringHashMapToSlice(self.allocator, valid_attribute_names), property.location);
+                                        }
+                                        return error.PreprocessorInvalidQueryPropType;
+                                    } else {
+                                        // We should not be given invalid types
+                                        std.debug.print("internal error - validateDotProperty recieved invalid type\n", .{});
+                                        return error.PreprocessorInvalidExistingType;
+                                    }
+                                    // if (self.reporter) |reporter| {
+                                    //     try reporter.preprocessorInvalidQueryPropType(query_type.rule_name, base.location);
+                                    // }
+                                    // return error.PreprocessorInvalidQueryPropType;
+                                },
+                            }
                         }
                         return inner_found_variable_ty;
                     } else {
@@ -1793,9 +1817,9 @@ fn validateRules(self: *Preprocessor) !void {
                     }
                 }
             }
-            
+
             const value = outer: {
-                switch(head_attribute) {
+                switch (head_attribute) {
                     .value => |inner_value| {
                         break :outer inner_value.value;
                     },
@@ -1804,7 +1828,7 @@ fn validateRules(self: *Preprocessor) !void {
                     },
                 }
             };
-            
+
             _ = try self.validateValue(inner_rule.namespace, value, variables.items, .rule);
         }
     }

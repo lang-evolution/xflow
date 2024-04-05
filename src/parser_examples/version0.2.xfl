@@ -139,6 +139,9 @@ fn deletedMessage(deleted: Bool) String {
 <div>
     // <form class="p-8" .save=[PostForm{ session, other: "asdf", wrong: 1 } as PostId]>
     <div class="p-8">
+        <div .for=[average in Average{}]>
+            [addOne(average.avg)]
+        </div>
         // <input type="hidden" .save=[PostId(session,  &post_id)] />
         <input class=[concat("p-4 border border-zinc-400 mr-2", keep(false, ""))] placeholder="Id" .save=[PostId(session, &post_id)] />
         <input class="p-4 border border-zinc-400 mr-2" placeholder="SetDeletedFalse" .save=[PostDeleted(session, false)] />
