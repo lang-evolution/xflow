@@ -1793,11 +1793,19 @@ fn validateRules(self: *Preprocessor) !void {
                     }
                 }
             }
-
-            // TODO
-            // findme
-            _ = head_attribute;
-            // _ = try self.validateValue(inner_rule.namespace, head_attribute, variables.items, .rule);
+            
+            const value = outer: {
+                switch(head_attribute) {
+                    .value => |inner_value| {
+                        break :outer inner_value.value;
+                    },
+                    .body_property => |body_property| {
+                        break :outer try terminalToValue(self.allocator, body_property);
+                    },
+                }
+            };
+            
+            _ = try self.validateValue(inner_rule.namespace, value, variables.items, .rule);
         }
     }
 
