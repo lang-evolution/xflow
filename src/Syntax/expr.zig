@@ -106,7 +106,7 @@ pub const Query = struct {
 };
 
 pub const SortVal = struct {
-    sort_by: Terminal(V.IDENTIFIER),
+    sort_by: Value,
     invert: Optional(Value),
 };
 

@@ -330,6 +330,14 @@ pub fn preprocessorBuiltinExpectOutsideTest(self: *Reporter, file: Namespace, lo
     try self.reportAtLocation(file, try allocPrint(self.allocator, "expect statements are not valid outside of tests", .{}), location);
 }
 
+pub fn preprocessorSortItemNotInt(self: *Reporter, file: Namespace, location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "sort field selector must be of type 'Int'", .{}), location);
+}
+
+pub fn preprocessorSortDirectionNotBool(self: *Reporter, file: Namespace, location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "sort direction selector must be of type 'Bool'", .{}), location);
+}
+
 pub fn testFailedName(self: *Reporter, file: Namespace, name: Terminal(V.QUOTED_TEXT)) !void {
     try self.reportAtLocation(file, try allocPrint(self.allocator, "test '{s}' failed", .{name.term_value.?}), name.location);
 }

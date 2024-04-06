@@ -1510,6 +1510,30 @@ fn validateAttributes(self: *Preprocessor, namespace: Namespace, attributes: Opt
                                     .for_expr = for_attribute.bind_expr.ptr,
                                     .rule_head = item_type.item.name,
                                 });
+
+                                if (optToOpt(for_attribute.bind_expr.ptr.sort)) |sort_expr| {
+                                    for (sort_expr.sort_vals.sep_items) |sort_val| {
+                                        const sort_by_ty = try self.validateValue(namespace, sort_val.sort_by, new_variables.items, .rule);
+
+                                        if (!compareTypes(.{ .builtin = .int }, sort_by_ty)) {
+                                            if (self.reporter) |reporter| {
+                                                try reporter.preprocessorSortItemNotInt(namespace, calcValueLocation(sort_val.sort_by));
+                                            }
+                                            return error.PreprocessorSortItemNotInt;
+                                        }
+
+                                        if (optToOpt(sort_val.invert)) |sort_direction| {
+                                            const sort_direction_ty = try self.validateValue(namespace, sort_direction, new_variables.items, .rule);
+
+                                            if (!compareTypes(.{ .builtin = .boolean }, sort_direction_ty)) {
+                                                if (self.reporter) |reporter| {
+                                                    try reporter.preprocessorSortDirectionNotBool(namespace, calcValueLocation(sort_direction));
+                                                }
+                                                return error.PreprocessorSortDirectionNotBool;
+                                            }
+                                        }
+                                    }
+                                }
                             },
                             // .delete_attr => |delete_attribute| {
                             //     for (delete_attribute.bind_expr.ptr.*.sep_items) |struct_or_from| {
