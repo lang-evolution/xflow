@@ -151,9 +151,9 @@ fn deletedMessage(deleted: Bool) String {
         <div class="text-2xl" asdf=[session]>"Session: " [session]</div>
         
         <div>
-            <div class="p-4" .for=[post_form in PostForm{ session } sort(1, 1 false)]>
+            <div class="p-4" .for=[post_form in PostForm{ session } sort("session", 1 false)]>
                 <div>"Post Form Id: " [post_form.id]</div>
-                <div class="p-4" .for=[comment_form in CommentForm{ deleted: false, post_id: post_form.id } page(post_form.comment_page, "") ]>
+                <div class="p-4" .for=[comment_form in CommentForm{ deleted: false, post_id: post_form.id } page(post_form.comment_page, 1) ]>
                     <div>"Comment Form Id: " [comment_form.id]</div>
                 </div>
             </div>

@@ -331,7 +331,7 @@ pub fn preprocessorBuiltinExpectOutsideTest(self: *Reporter, file: Namespace, lo
 }
 
 pub fn preprocessorSortItemNotInt(self: *Reporter, file: Namespace, wrong_type: []const u8, location: Location) !void {
-    try self.reportAtLocation(file, try allocPrint(self.allocator, "sort field selector must be of type 'Int' - found '{s}'", .{wrong_type}), location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "sort field selector must be of type 'Int' or 'String' - found '{s}'", .{wrong_type}), location);
 }
 
 pub fn preprocessorSortDirectionNotBool(self: *Reporter, file: Namespace, wrong_type: []const u8, location: Location) !void {

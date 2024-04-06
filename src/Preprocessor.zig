@@ -1515,7 +1515,7 @@ fn validateAttributes(self: *Preprocessor, namespace: Namespace, attributes: Opt
                                     for (sort_expr.sort_vals.sep_items) |sort_val| {
                                         const sort_by_ty = try self.validateValue(namespace, sort_val.sort_by, new_variables.items, .template);
 
-                                        if (!compareTypes(.{ .builtin = .int }, sort_by_ty)) {
+                                        if (!compareTypes(.{ .builtin = .int }, sort_by_ty) and !compareTypes(.{ .builtin = .string }, sort_by_ty)) {
                                             if (self.reporter) |reporter| {
                                                 const sort_by_ty_str = try typeToString(self.allocator, sort_by_ty);
                                                 try reporter.preprocessorSortItemNotInt(namespace, sort_by_ty_str, calcValueLocation(sort_val.sort_by));
