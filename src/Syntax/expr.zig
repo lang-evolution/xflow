@@ -124,8 +124,10 @@ pub const PageVals = Separated(V.COMMA, Value);
 pub const PageExpr = struct {
     _0: Terminal(V.KEYWORD_PAGE),
     _1: Terminal(V.LEFT_BRACE),
-    page_vals: PageVals,
-    _2: Terminal(V.RIGHT_BRACE),
+    page_index: Value,
+    _2: Terminal(V.COMMA),
+    page_size: Value,
+    _3: Terminal(V.RIGHT_BRACE),
 };
 
 pub const ForExprPtr = struct {

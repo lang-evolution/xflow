@@ -1486,7 +1486,7 @@ fn validateAttributes(self: *Preprocessor, namespace: Namespace, attributes: Opt
                                     }
                                     return error.PreprocessorBindWithChildren;
                                 } else {
-                                    _ = try self.validateValue(namespace, bind_attribute.bind_expr, new_variables.items, .rule);
+                                    _ = try self.validateValue(namespace, bind_attribute.bind_expr, new_variables.items, .template);
                                     try bind_attributes.append(bind_attribute._0.location);
                                 }
                             },
@@ -1513,25 +1513,48 @@ fn validateAttributes(self: *Preprocessor, namespace: Namespace, attributes: Opt
 
                                 if (optToOpt(for_attribute.bind_expr.ptr.sort)) |sort_expr| {
                                     for (sort_expr.sort_vals.sep_items) |sort_val| {
-                                        const sort_by_ty = try self.validateValue(namespace, sort_val.sort_by, new_variables.items, .rule);
+                                        const sort_by_ty = try self.validateValue(namespace, sort_val.sort_by, new_variables.items, .template);
 
                                         if (!compareTypes(.{ .builtin = .int }, sort_by_ty)) {
                                             if (self.reporter) |reporter| {
-                                                try reporter.preprocessorSortItemNotInt(namespace, calcValueLocation(sort_val.sort_by));
+                                                const sort_by_ty_str = try typeToString(self.allocator, sort_by_ty);
+                                                try reporter.preprocessorSortItemNotInt(namespace, sort_by_ty_str, calcValueLocation(sort_val.sort_by));
                                             }
                                             return error.PreprocessorSortItemNotInt;
                                         }
 
                                         if (optToOpt(sort_val.invert)) |sort_direction| {
-                                            const sort_direction_ty = try self.validateValue(namespace, sort_direction, new_variables.items, .rule);
+                                            const sort_direction_ty = try self.validateValue(namespace, sort_direction, new_variables.items, .template);
 
                                             if (!compareTypes(.{ .builtin = .boolean }, sort_direction_ty)) {
                                                 if (self.reporter) |reporter| {
-                                                    try reporter.preprocessorSortDirectionNotBool(namespace, calcValueLocation(sort_direction));
+                                                    const sort_direction_ty_str = try typeToString(self.allocator, sort_direction_ty);
+                                                    try reporter.preprocessorSortDirectionNotBool(namespace, sort_direction_ty_str, calcValueLocation(sort_direction));
                                                 }
                                                 return error.PreprocessorSortDirectionNotBool;
                                             }
                                         }
+                                    }
+                                }
+
+                                if (optToOpt(for_attribute.bind_expr.ptr.page)) |page_expr| {
+                                    const page_index_ty = try self.validateValue(namespace, page_expr.page_index, new_variables.items, .template);
+                                    const page_size_ty = try self.validateValue(namespace, page_expr.page_size, new_variables.items, .template);
+
+                                    if (!compareTypes(.{ .builtin = .int }, page_index_ty)) {
+                                        if (self.reporter) |reporter| {
+                                            const page_index_ty_str = try typeToString(self.allocator, page_index_ty);
+                                            try reporter.preprocessorPageIndexNotInt(namespace, page_index_ty_str, calcValueLocation(page_expr.page_index));
+                                        }
+                                        return error.PreprocessorSortItemNotInt;
+                                    }
+
+                                    if (!compareTypes(.{ .builtin = .int }, page_size_ty)) {
+                                        if (self.reporter) |reporter| {
+                                            const page_size_ty_str = try typeToString(self.allocator, page_size_ty);
+                                            try reporter.preprocessorPageSizeNotInt(namespace, page_size_ty_str, calcValueLocation(page_expr.page_size));
+                                        }
+                                        return error.PreprocessorSortItemNotInt;
                                     }
                                 }
                             },

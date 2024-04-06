@@ -330,12 +330,20 @@ pub fn preprocessorBuiltinExpectOutsideTest(self: *Reporter, file: Namespace, lo
     try self.reportAtLocation(file, try allocPrint(self.allocator, "expect statements are not valid outside of tests", .{}), location);
 }
 
-pub fn preprocessorSortItemNotInt(self: *Reporter, file: Namespace, location: Location) !void {
-    try self.reportAtLocation(file, try allocPrint(self.allocator, "sort field selector must be of type 'Int'", .{}), location);
+pub fn preprocessorSortItemNotInt(self: *Reporter, file: Namespace, wrong_type: []const u8, location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "sort field selector must be of type 'Int' - found '{s}'", .{wrong_type}), location);
 }
 
-pub fn preprocessorSortDirectionNotBool(self: *Reporter, file: Namespace, location: Location) !void {
-    try self.reportAtLocation(file, try allocPrint(self.allocator, "sort direction selector must be of type 'Bool'", .{}), location);
+pub fn preprocessorSortDirectionNotBool(self: *Reporter, file: Namespace, wrong_type: []const u8, location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "sort direction selector must be of type 'Bool' - found '{s}'", .{wrong_type}), location);
+}
+
+pub fn preprocessorPageIndexNotInt(self: *Reporter, file: Namespace, wrong_type: []const u8, location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "page index selector must be of type 'Int' - found '{s}'", .{wrong_type}), location);
+}
+
+pub fn preprocessorPageSizeNotInt(self: *Reporter, file: Namespace, wrong_type: []const u8, location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "page size selector must be of type 'Int' - found '{s}'", .{wrong_type}), location);
 }
 
 pub fn testFailedName(self: *Reporter, file: Namespace, name: Terminal(V.QUOTED_TEXT)) !void {
