@@ -32,7 +32,10 @@ pub const Page = struct {
 
 fn match(comptime OutputSize: usize, self: *Matcher, inputs: []Fields, outputs: *DoubleSlice(OutputSize, Fields), rule_hash: u64, initial_field_values: [max_fields]?BuiltinValue, sort: Sort, page: Page) !void {
 
-    _ = self;
+    // var rule: ?
+
+    self.reducer_bindings.reset();
+
     _ = inputs;
     _ = outputs;
     _ = rule_hash;
