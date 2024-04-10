@@ -32,10 +32,34 @@ pub const QueryTestClause = struct {
 
 pub const QueryTestClauses = Separated(V.COMMA, QueryTestClause);
 
+pub const SortBy = union {
+    field_name: Terminal(V.QUOTED_TEXT),
+    field_index: Terminal(V.INTEGER),
+};
+
+pub const QueryTestSort = struct {
+    _0: Terminal(V.KEYWORD_SORT),
+    _1: Terminal(V.LEFT_BRACE),
+    sort_by: SortBy,
+    _2: Terminal(V.RIGHT_BRACE),
+};
+
+pub const QueryTestPage = struct {
+    _0: Terminal(V.KEYWORD_PAGE),
+    _1: Terminal(V.LEFT_BRACE),
+    page_index: Terminal(V.INTEGER),
+    _2: Terminal(V.COMMA),
+    page_size: Terminal(V.INTEGER),
+    _3: Terminal(V.RIGHT_BRACE),
+};
+
 pub const QueryTest = struct {
     _0: Terminal(V.KEYWORD_QUERY_TEST),
     name: Terminal(V.QUOTED_TEXT),
     _1: Terminal(V.LEFT_CURLY_BRACE),
+
+    test_sort: Optional(QueryTestSort),
+    test_page: Optional(QueryTestPage),
 
     _2: Terminal(V.KEYWORD_INPUTS),
     _3: Terminal(V.LEFT_CURLY_BRACE),

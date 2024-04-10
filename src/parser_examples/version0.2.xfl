@@ -59,6 +59,10 @@ fn_test "basic" {
 }
 
 query_test "query" {
+
+    sort("id")
+    page(0,10)
+
     inputs {
         Post.Id(100, 0),
         PostDeleted(100, false),

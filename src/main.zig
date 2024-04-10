@@ -32,7 +32,7 @@ pub fn main() !void {
     const reporter = try Reporter.init(alloc);
     const migrator = try Migrator.init(alloc);
     const preprocessor = Preprocessor.init(alloc, importer.imported_items, reporter, migrator) catch {
-        std.posix.exit(1);
+        return;
     };
     
     std.log.info("Preprocessor succeeded!", .{});
@@ -40,11 +40,15 @@ pub fn main() !void {
     const evaluator = try Evaluator.init(alloc, reporter, preprocessor);
     if (try evaluator.runFunctionTests(importer.imported_items.items)) {
         std.log.info("All function tests succeeded!", .{});
+    } else {
+        return;
     }
 
     const matcher = try Matcher.init(alloc, reporter, preprocessor);
     if (try matcher.runQueryTests(importer.imported_items.items)) {
         std.log.info("All query tests succeeded!", .{});
+    } else {
+        return;
     }
 
     // const preprocessor = Preprocessor.init(alloc, importer.xflow_files, reporter) catch {
