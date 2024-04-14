@@ -11,6 +11,7 @@ const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
 const template = @import("./template.zig");
 const expr = @import("./expr.zig");
+const Namespace = @import("../Preprocessor.zig").Namespace;
 
 pub fn MakeKeywordAttribute(keyword: V, expression_type: type) type {
     return struct {
@@ -124,10 +125,11 @@ test "ImmediateEl" {
     defer arena.deinit();
 
     const rule_src = "<input .bind=[a1] />";
-    const reporter = try Reporter.init(alloc, rule_src);
+    const reporter = try Reporter.init(alloc);
+    const namespace = Namespace.srcOnly(rule_src);
 
-    const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
-    const actual = try Parser.parseLeaky(alloc, HTML, tokens.items, reporter);
+    const tokens = (try Scanner.scan(alloc, rule_src, reporter, namespace)).tokens;
+    const actual = try Parser.parseLeaky(alloc, HTML, tokens.items, reporter, namespace);
 
     _ = actual;
 
@@ -140,10 +142,11 @@ test "DelayedEl" {
     defer arena.deinit();
 
     const rule_src = "<input a=\"b\"><div><asdf/></div></input>";
-    const reporter = try Reporter.init(alloc, rule_src);
+    const reporter = try Reporter.init(alloc);
+    const namespace = Namespace.srcOnly(rule_src);
 
-    const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
-    const actual = try Parser.parseLeaky(alloc, HTML, tokens.items, reporter);
+    const tokens = (try Scanner.scan(alloc, rule_src, reporter, namespace)).tokens;
+    const actual = try Parser.parseLeaky(alloc, HTML, tokens.items, reporter, namespace);
 
     _ = actual;
 
@@ -156,10 +159,11 @@ test "ImmediateRef" {
     defer arena.deinit();
 
     const rule_src = "<.Post(a)/>";
-    const reporter = try Reporter.init(alloc, rule_src);
+    const reporter = try Reporter.init(alloc);
+    const namespace = Namespace.srcOnly(rule_src);
 
-    const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
-    const actual = try Parser.parseLeaky(alloc, HTML, tokens.items, reporter);
+    const tokens = (try Scanner.scan(alloc, rule_src, reporter, namespace)).tokens;
+    const actual = try Parser.parseLeaky(alloc, HTML, tokens.items, reporter, namespace);
 
     _ = actual;
 
@@ -172,10 +176,11 @@ test "DelayedRef" {
     defer arena.deinit();
 
     const rule_src = "<.Post(a)><div/></.Post>";
-    const reporter = try Reporter.init(alloc, rule_src);
+    const namespace = Namespace.srcOnly(rule_src);
+    const reporter = try Reporter.init(alloc);
 
-    const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
-    const actual = try Parser.parseLeaky(alloc, HTML, tokens.items, reporter);
+    const tokens = (try Scanner.scan(alloc, rule_src, reporter, namespace)).tokens;
+    const actual = try Parser.parseLeaky(alloc, HTML, tokens.items, reporter, namespace);
 
     _ = actual;
 

@@ -12,6 +12,7 @@ const Scanner = @import("../Scanner.zig");
 const html = @import("./html.zig");
 const HTML = html.HTML;
 const expr = @import("./expr.zig");
+const Namespace = @import("../Preprocessor.zig").Namespace;
 
 pub const TemplateArg = struct {
     name: Terminal(V.IDENTIFIER),
@@ -38,10 +39,11 @@ test "Template with empty args" {
 
     // const rule_src = "```Post(post: Post)\n```";
     const rule_src = "```Post()\n<div/>```";
-    const reporter = try Reporter.init(alloc, rule_src);
+    const reporter = try Reporter.init(alloc);
+    const namespace = Namespace.srcOnly(rule_src);
 
-    const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
-    const actual = try Parser.parseLeaky(alloc, Template, tokens.items, reporter);
+    const tokens = (try Scanner.scan(alloc, rule_src, reporter, namespace)).tokens;
+    const actual = try Parser.parseLeaky(alloc, Template, tokens.items, reporter, namespace);
 
     _ = actual;
 
@@ -55,10 +57,11 @@ test "Template with args" {
 
     // const rule_src = "```Post(post: Post)\n```";
     const rule_src = "```Post(a: b, c: d)\n<div/>```";
-    const reporter = try Reporter.init(alloc, rule_src);
+    const reporter = try Reporter.init(alloc);
+    const namespace = Namespace.srcOnly(rule_src);
 
-    const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
-    const actual = try Parser.parseLeaky(alloc, Template, tokens.items, reporter);
+    const tokens = (try Scanner.scan(alloc, rule_src, reporter, namespace)).tokens;
+    const actual = try Parser.parseLeaky(alloc, Template, tokens.items, reporter, namespace);
 
     _ = actual;
 

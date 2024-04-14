@@ -38,7 +38,7 @@ pub fn PayloadHeader(comptime T: type) type {
             };
         }
         return @Type(.{ .Struct = .{
-            .layout = .Packed,
+            .layout = .@"packed",
             .fields = &new_fields,
             .decls = &.{},
             .is_tuple = false,

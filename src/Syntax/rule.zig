@@ -11,6 +11,7 @@ const Token = @import("../Token.zig");
 const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
 const expr = @import("./expr.zig");
+const Namespace = @import("../Preprocessor.zig").Namespace;
 
 pub const HeadAttributeValue = struct {
     name: Terminal(V.IDENTIFIER),
@@ -69,9 +70,10 @@ test "Empty Clause Error" {
 
     const rule_src = "Asdf(a) :- B(@a: b, c: d), D().";
     // const reporter = try Reporter.init(alloc, rule_src);
+    const namespace = Namespace.srcOnly(rule_src);
 
-    const tokens = (try Scanner.scan(alloc, rule_src, null)).tokens;
-    const actual = Parser.parseLeaky(alloc, Rule, tokens.items, null);
+    const tokens = (try Scanner.scan(alloc, rule_src, null, namespace)).tokens;
+    const actual = Parser.parseLeaky(alloc, Rule, tokens.items, null, namespace);
 
     // try pretty.print(alloc, actual, .{});
 

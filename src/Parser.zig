@@ -467,8 +467,8 @@ test "union_struct" {
     });
 
     const ty = RelationUnion;
-    const reporter = try Reporter.init(allocator, "");
-    const actual = try parseLeaky(allocator, ty, tokens.items, reporter);
+    const reporter = try Reporter.init(allocator);
+    const actual = try parseLeaky(allocator, ty, tokens.items, reporter, Namespace.srcOnly(""));
     const expected: ty = .{
         .name = .{ .term_value = "rel0" },
         ._0 = .{},
@@ -501,7 +501,7 @@ test "encountered wrong token" {
 
     const ty = RelationFlat;
     // const reporter = try Reporter.init(allocator, "");
-    const actual = parseLeaky(allocator, ty, tokens.items, null);
+    const actual = parseLeaky(allocator, ty, tokens.items, null, Namespace.srcOnly(""));
 
     try testing.expectEqualDeep(error.ParserFailed, actual);
 }
@@ -519,7 +519,7 @@ test "ran out of tokens" {
 
     const ty = RelationFlat;
     // const reporter = try Reporter.init(allocator, "");
-    const actual = parseLeaky(allocator, ty, tokens.items, null);
+    const actual = parseLeaky(allocator, ty, tokens.items, null, Namespace.srcOnly(""));
     // try pretty.print(allocator, actual, .{});
     try testing.expectEqual(error.ParserFailed, actual);
 }
@@ -575,8 +575,8 @@ test "success" {
         ._1 = .{ .location = tokens.items[2].location },
     };
 
-    const reporter = try Reporter.init(allocator, "");
-    const actual = try parseLeaky(allocator, ty, tokens.items, reporter);
+    const reporter = try Reporter.init(allocator);
+    const actual = try parseLeaky(allocator, ty, tokens.items, reporter, Namespace.srcOnly(""));
     try testing.expectEqualDeep(expected, actual);
 }
 

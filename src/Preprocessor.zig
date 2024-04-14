@@ -68,6 +68,15 @@ pub const Namespace = struct {
     rel_path: []const u8,
     src: []const u8,
     hash: u64,
+
+    pub fn srcOnly(src: []const u8) @This() {
+        return .{
+            .abs_path = "/abs/path",
+            .rel_path = "/rel/path",
+            .src = src,
+            .hash = 0,
+        };
+    }
 };
 
 pub fn Namespaced(comptime T: type) type {
@@ -1999,7 +2008,7 @@ fn validateRules(self: *Preprocessor) !void {
                         }
 
                         // [CHECK DISABLED] Allow body fields to have different primariness in different rules
-                        
+
                         // if (field.getPrimaryKey()) |primary_key| {
                         //     if (inner_field.getPrimaryKey()) |_| {} else {
                         //         if (self.reporter) |reporter| {

@@ -11,6 +11,7 @@ const Token = @import("../Token.zig");
 const V = Token.Variant;
 const Scanner = @import("../Scanner.zig");
 const AntiLoop = Parser.AntiLoop;
+const Namespace = @import("../Preprocessor.zig").Namespace;
 
 pub const Operation = union(enum) {
     double_equals: Terminal(V.DOUBLE_EQUALS),
@@ -211,10 +212,11 @@ test "ForExpr" {
     defer arena.deinit();
 
     const rule_src = "comment_form in CommentForm{ session, post_id: &post_id }";
-    const reporter = try Reporter.init(alloc, rule_src);
+    const reporter = try Reporter.init(alloc);
+    const namespace = Namespace.srcOnly(rule_src);
 
-    const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
-    const actual = try Parser.parseLeaky(alloc, End(ForExpr), tokens.items, reporter);
+    const tokens = (try Scanner.scan(alloc, rule_src, reporter, namespace)).tokens;
+    const actual = try Parser.parseLeaky(alloc, End(ForExpr), tokens.items, reporter, namespace);
 
     // try pretty.print(alloc, actual, .{});
 
@@ -259,10 +261,11 @@ test "SaveExpr" {
     defer arena.deinit();
 
     const rule_src = "asdf(''), PostBody(session, _value), PostForm{ session, asdf: g } as Post";
-    const reporter = try Reporter.init(alloc, rule_src);
+    const reporter = try Reporter.init(alloc);
+    const namespace = Namespace.srcOnly(rule_src);
 
-    const tokens = (try Scanner.scan(alloc, rule_src, reporter)).tokens;
-    const actual = try Parser.parseLeaky(alloc, End(SaveExpr), tokens.items, reporter);
+    const tokens = (try Scanner.scan(alloc, rule_src, reporter, namespace)).tokens;
+    const actual = try Parser.parseLeaky(alloc, End(SaveExpr), tokens.items, reporter, namespace);
 
     // try pretty.print(alloc, actual, .{});
 

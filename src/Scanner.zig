@@ -455,8 +455,8 @@ test "Correct Single Char Tokens" {
     });
 
     const src = "@";
-    const reporter = try Reporter.init(alloc, src);
-    try testing.expectEqualDeep(expected, (try Scanner.scan(alloc, src, reporter)).tokens);
+    const reporter = try Reporter.init(alloc);
+    try testing.expectEqualDeep(expected, (try Scanner.scan(alloc, src, reporter, Namespace.srcOnly(src))).tokens);
 }
 
 test "Invalid Char" {
@@ -466,7 +466,7 @@ test "Invalid Char" {
 
     const src = "%";
     // const reporter = try Reporter.init(alloc, src);
-    try testing.expectEqual(error.ScannerInvalidChar, Scanner.scan(alloc, src, null));
+    try testing.expectEqual(error.ScannerInvalidChar, Scanner.scan(alloc, src, null, Namespace.srcOnly(src)));
 }
 
 test "Token with length two" {
@@ -501,8 +501,8 @@ test "Token with length two" {
     });
 
     const src = ":-";
-    const reporter = try Reporter.init(alloc, src);
-    try testing.expectEqualDeep(expected, (try Scanner.scan(alloc, src, reporter)).tokens);
+    const reporter = try Reporter.init(alloc);
+    try testing.expectEqualDeep(expected, (try Scanner.scan(alloc, src, reporter, Namespace.srcOnly(src))).tokens);
 }
 
 test "Identifier" {
@@ -537,8 +537,8 @@ test "Identifier" {
     });
 
     const src = "Valid22";
-    const reporter = try Reporter.init(alloc, src);
-    try testing.expectEqualDeep(expected, (try Scanner.scan(alloc, src, reporter)).tokens);
+    const reporter = try Reporter.init(alloc);
+    try testing.expectEqualDeep(expected, (try Scanner.scan(alloc, src, reporter, Namespace.srcOnly(src))).tokens);
 }
 
 test "Identifier of only a single char" {
@@ -573,8 +573,8 @@ test "Identifier of only a single char" {
     });
 
     const src = "V";
-    const reporter = try Reporter.init(alloc, src);
-    try testing.expectEqualDeep(expected, (try Scanner.scan(alloc, src, reporter)).tokens);
+    const reporter = try Reporter.init(alloc);
+    try testing.expectEqualDeep(expected, (try Scanner.scan(alloc, src, reporter, Namespace.srcOnly(src))).tokens);
 }
 
 test "Template delimiter" {
@@ -609,8 +609,8 @@ test "Template delimiter" {
     });
 
     const src = "```";
-    const reporter = try Reporter.init(alloc, src);
-    try testing.expectEqualDeep(expected, (try Scanner.scan(alloc, src, reporter)).tokens);
+    const reporter = try Reporter.init(alloc);
+    try testing.expectEqualDeep(expected, (try Scanner.scan(alloc, src, reporter, Namespace.srcOnly(src))).tokens);
 }
 
 test "Dot Keywords" {
@@ -645,8 +645,8 @@ test "Dot Keywords" {
     });
 
     const src = ".delete";
-    const reporter = try Reporter.init(alloc, src);
-    const actual = (try Scanner.scan(alloc, ".delete", reporter)).tokens;
+    const reporter = try Reporter.init(alloc);
+    const actual = (try Scanner.scan(alloc, ".delete", reporter, Namespace.srcOnly(src))).tokens;
 
     // try pretty.print(alloc, actual, .{});
     try testing.expectEqualDeep(expected, actual);
@@ -684,8 +684,8 @@ test "Template Ref" {
     });
 
     const src = ".Post";
-    const reporter = try Reporter.init(alloc, src);
-    const actual = (try Scanner.scan(alloc, ".Post", reporter)).tokens;
+    const reporter = try Reporter.init(alloc);
+    const actual = (try Scanner.scan(alloc, ".Post", reporter, Namespace.srcOnly(src))).tokens;
 
     // try pretty.print(alloc, actual, .{});
     try testing.expectEqualDeep(expected, actual);
@@ -723,8 +723,8 @@ test "Keyword" {
     });
 
     const src = "as";
-    const reporter = try Reporter.init(alloc, src);
-    const actual = (try Scanner.scan(alloc, src, reporter)).tokens;
+    const reporter = try Reporter.init(alloc);
+    const actual = (try Scanner.scan(alloc, src, reporter, Namespace.srcOnly(src))).tokens;
 
     // try pretty.print(alloc, actual, .{});
     try testing.expectEqualDeep(expected, actual);
