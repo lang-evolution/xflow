@@ -8,7 +8,7 @@ const Importer = @import("./Importer.zig");
 const Preprocessor = @import("./Preprocessor.zig");
 const Migrator = @import("./Migrator.zig");
 const Evaluator = @import("./Evaluator.zig");
-const Matcher = @import("./Matcher.zig");
+const QueryEngine = @import("./QueryEngine.zig");
 
 pub fn main() !void {
     std.log.info("Allocating everything statically...", .{});
@@ -44,8 +44,8 @@ pub fn main() !void {
         return;
     }
 
-    const matcher = try Matcher.init(alloc, reporter, preprocessor);
-    if (try matcher.runQueryTests(importer.imported_items.items)) {
+    const query_engine = try QueryEngine.init(alloc, reporter, preprocessor);
+    if (try query_engine.runQueryTests(importer.imported_items.items)) {
         std.log.info("All query tests succeeded!", .{});
     } else {
         return;
