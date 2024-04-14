@@ -18,7 +18,7 @@ AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 
 PostCommentCount(session, post_id, count: std.count(acc_int)) :- CommentId(@session: Session, @post_id: Id, @id: Id).
 
-Sum(session, id, sum: sum(acc_int, value)) :- SumInput(@session: Session, @id: Id, value: Int).
+Sum(session, id, sum: sum(acc_int, value)) :- SumInput(session: Session, @id: Id, value: Int).
 
 Average(session, id, avg: 1 + 1) :- SumInput(@session: Session, @id: Id, alwaysOne()).
 

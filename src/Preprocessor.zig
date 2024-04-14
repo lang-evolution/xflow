@@ -1998,21 +1998,23 @@ fn validateRules(self: *Preprocessor) !void {
                             return error.PreprocessorFieldTypeMismatch;
                         }
 
-                        if (field.getPrimaryKey()) |primary_key| {
-                            if (inner_field.getPrimaryKey()) |_| {} else {
-                                if (self.reporter) |reporter| {
-                                    try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.namespace, field.attribute_index, inner_field.location(), primary_key);
-                                }
-                                return error.PreprocessorFieldPrimarinessMismatch;
-                            }
-                        } else {
-                            if (inner_field.getPrimaryKey()) |inner_primary_key| {
-                                if (self.reporter) |reporter| {
-                                    try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.namespace, field.attribute_index, field.location(), inner_primary_key);
-                                }
-                                return error.PreprocessorFieldPrimarinessMismatch;
-                            }
-                        }
+                        // [CHECK DISABLED] Allow body fields to have different primariness in different rules
+                        
+                        // if (field.getPrimaryKey()) |primary_key| {
+                        //     if (inner_field.getPrimaryKey()) |_| {} else {
+                        //         if (self.reporter) |reporter| {
+                        //             try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.namespace, field.attribute_index, inner_field.location(), primary_key);
+                        //         }
+                        //         return error.PreprocessorFieldPrimarinessMismatch;
+                        //     }
+                        // } else {
+                        //     if (inner_field.getPrimaryKey()) |inner_primary_key| {
+                        //         if (self.reporter) |reporter| {
+                        //             try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.namespace, field.attribute_index, field.location(), inner_primary_key);
+                        //         }
+                        //         return error.PreprocessorFieldPrimarinessMismatch;
+                        //     }
+                        // }
                     }
                 }
             }
