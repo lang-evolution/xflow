@@ -1,4 +1,5 @@
 const std = @import("std");
+const testing = std.testing;
 const Preprocessor = @import("./Preprocessor.zig");
 const Reporter = @import("./Reporter.zig");
 const Importer = @import("./Importer.zig");
@@ -40,9 +41,9 @@ fn match(comptime OutputSize: usize, self: *Matcher, inputs: []Fields, outputs: 
     _ = outputs;
     _ = rule_hash;
     _ = initial_field_values;
-    _ =sort;
+    _ = sort;
     _ = page;
-    
+
     return error.NotImplented;
 }
 
@@ -66,7 +67,6 @@ pub fn runQueryTests(self: *Matcher, imported_items: []const Importer.ImportedIt
             else => {},
         }
     }
-    
 
     return true;
 }
@@ -79,4 +79,19 @@ pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Pr
         .reducer_bindings = try ReducerBindings.alloc(allocator),
     };
     return matcher;
+}
+
+test "Fixed Body Field" {
+   
+
+    const rules = &.{
+        .hash = 0,
+        .body_clauses = &.{
+            .{ },
+        },
+    };
+
+    _ = rules;
+
+    try testing.expect(false);
 }
