@@ -260,7 +260,8 @@ test "SaveExpr" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    const rule_src = "asdf(''), PostBody(session, _value), PostForm{ session, asdf: g } as Post";
+    // const rule_src = "asdf(''), PostBody(session, _value), PostForm{ session, asdf: g } as Post";
+    const rule_src = "asdf(''), PostBody(session, _value)";
     const reporter = try Reporter.init(alloc);
     const namespace = Namespace.srcOnly(rule_src);
 

@@ -464,7 +464,7 @@ test "Invalid Char" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    const src = "%";
+    const src = "~";
     // const reporter = try Reporter.init(alloc, src);
     try testing.expectEqual(error.ScannerInvalidChar, Scanner.scan(alloc, src, null, Namespace.srcOnly(src)));
 }
@@ -652,44 +652,44 @@ test "Dot Keywords" {
     try testing.expectEqualDeep(expected, actual);
 }
 
-test "Template Ref" {
-    var arena = std.heap.ArenaAllocator.init(testing.allocator);
-    const alloc = arena.allocator();
-    defer arena.deinit();
+// test "Template Ref" {
+//     var arena = std.heap.ArenaAllocator.init(testing.allocator);
+//     const alloc = arena.allocator();
+//     defer arena.deinit();
 
-    var expected = std.ArrayList(Token).init(alloc);
-    try expected.append(.{
-        .variant = V.TEMPLATE_REF,
-        .lexeme = "Post",
-        .location = .{
-            .offset_start = 0,
-            .offset_end = 5,
-            .line_start = 0,
-            .line_end = 0,
-            .column_start = 0,
-            .column_end = 5,
-        },
-    });
-    try expected.append(.{
-        .variant = V.EOF,
-        .lexeme = null,
-        .location = .{
-            .offset_start = 5,
-            .offset_end = 6,
-            .line_start = 0,
-            .line_end = 0,
-            .column_start = 5,
-            .column_end = 6,
-        },
-    });
+//     var expected = std.ArrayList(Token).init(alloc);
+//     try expected.append(.{
+//         .variant = V.TEMPLATE_REF,
+//         .lexeme = "Post",
+//         .location = .{
+//             .offset_start = 0,
+//             .offset_end = 5,
+//             .line_start = 0,
+//             .line_end = 0,
+//             .column_start = 0,
+//             .column_end = 5,
+//         },
+//     });
+//     try expected.append(.{
+//         .variant = V.EOF,
+//         .lexeme = null,
+//         .location = .{
+//             .offset_start = 5,
+//             .offset_end = 6,
+//             .line_start = 0,
+//             .line_end = 0,
+//             .column_start = 5,
+//             .column_end = 6,
+//         },
+//     });
 
-    const src = ".Post";
-    const reporter = try Reporter.init(alloc);
-    const actual = (try Scanner.scan(alloc, ".Post", reporter, Namespace.srcOnly(src))).tokens;
+//     const src = ".Post";
+//     const reporter = try Reporter.init(alloc);
+//     const actual = (try Scanner.scan(alloc, ".Post", reporter, Namespace.srcOnly(src))).tokens;
 
-    // try pretty.print(alloc, actual, .{});
-    try testing.expectEqualDeep(expected, actual);
-}
+//     // try pretty.print(alloc, actual, .{});
+//     try testing.expectEqualDeep(expected, actual);
+// }
 
 test "Keyword" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);

@@ -46,7 +46,7 @@ test "XFlow File" {
     defer arena.deinit();
 
     // const rule_src = "A(a: b) :- B(@a: b, c: d). G(a: b) :- F(@a: b, c: d).\n ```Post()<div/>```";
-    const rule_src = @embedFile("./parser_examples/forms.xfl");
+    const rule_src = @embedFile("./parser_examples/version0.2.xfl");
     const reporter = try Reporter.init(alloc);
     const namespace = Namespace.srcOnly(rule_src);
 
