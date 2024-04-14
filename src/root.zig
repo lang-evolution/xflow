@@ -4,7 +4,7 @@ pub const Scanner = @import("./Scanner.zig");
 pub const Parser = @import("./Parser.zig");
 pub const Syntax = @import("./Syntax.zig");
 pub const payload = @import("./payload.zig");
-pub const IncrementalMatcher = @import("./IncrementalMatcher.zig");
+// pub const IncrementalMatcher = @import("./IncrementalMatcher.zig");
 
 test {
     testing.refAllDecls(@This());

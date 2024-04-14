@@ -29,7 +29,7 @@
         },
         .zap = .{
             .url = "https://api.github.com/repos/xflow-systems/zap/tarball/zig-0.12.0",
-            .hash = "12201ea4fa18ac7a54631a54e6d6b4565587ab9e494cdd0d12657a4dc6b48a1601e4",
+            .hash = "12203eea4dc1d2262452b2f0556ab51e7085430a31b65ceb90317942526dae66c771",
         },
     },
     .paths = .{
