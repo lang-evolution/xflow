@@ -17,3 +17,8 @@ this store is global - for loops with the same values are shared across users
 * state branching - preview / migration preview - (in memory only)
     Migrations never edit existing data
 * handle variable redefinition (not shadowing, redefinition in the same level)
+
+
+## Ideas
+
+Proofs on fixed length arrays
