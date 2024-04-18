@@ -49,17 +49,19 @@ pub const Page = struct {
 };
 
 // fn match(comptime OutputSize: usize, self: *Matcher, inputs: []Fields, outputs: *DoubleSlice(OutputSize, Fields), rule_hash: u64, initial_field_values: [max_fields]?BuiltinValue, sort: Sort, page: Page) !void {
-fn match(self: *QueryEngine) !void {
+fn match(self: *QueryEngine, namespace: Namespace) !void {
     // var rule: ?
 
     self.reducer_bindings.reset();
+
+    _ = namespace;
 
     // _ = inputs;
     // _ = outputs;
     // _ = rule_hash;
     // _ = initial_field_values;
 
-    return error.NotImplented;
+    // return error.NotImplented;
 }
 
 pub fn runQueryTest(self: *QueryEngine, namespace: Namespace, query_test: QueryTest) !void {
@@ -92,16 +94,14 @@ pub fn runQueryTest(self: *QueryEngine, namespace: Namespace, query_test: QueryT
         }
     }
 
-    // const sort = outer: {
-    //     switch(query_test.test_sort) {
+    if (optToOpt(query_test.test_page)) |test_page| {
+        self.page = .{
+            .page = try std.fmt.parseInt(usize, test_page.page_index.term_value.?, 10),
+            .size = try std.fmt.parseInt(usize, test_page.page_size.term_value.?, 10),
+        };
+    }
 
-    //     }
-    // };
-    // _ = sort;
-
-    // self.match(.{  })
-
-    _ = namespace;
+    try self.match(namespace);
 }
 
 pub fn runQueryTests(self: *QueryEngine, imported_items: []const Importer.ImportedItem) !bool {

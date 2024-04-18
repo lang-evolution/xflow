@@ -346,6 +346,11 @@ pub fn preprocessorPageSizeNotInt(self: *Reporter, file: Namespace, wrong_type: 
     try self.reportAtLocation(file, try allocPrint(self.allocator, "page size selector must be of type 'Int' - found '{s}'", .{wrong_type}), location);
 }
 
+pub fn preprocessorQueryTestMultipleRules(self: *Reporter, file: Namespace, rule0: NameAndLocation, rule1: NameAndLocation) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "only one rule is allowed per test: rule '{s}'", .{rule0.name}), rule0.location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "conflicts with rule '{s}'", .{rule1.name}), rule1.location);
+}
+
 pub fn testFailedName(self: *Reporter, file: Namespace, name: Terminal(V.QUOTED_TEXT)) !void {
     try self.reportAtLocation(file, try allocPrint(self.allocator, "test '{s}' failed", .{name.term_value.?}), name.location);
 }

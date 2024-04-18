@@ -2238,6 +2238,16 @@ pub fn validateDeclarations(self: *Preprocessor) !void {
     }
 }
 
+pub fn calcNamespacedIdentHash(namespaced_ident: expr.NamespacedIdentifier) u64 {
+    var hasher = std.hash.XxHash3.init(0);
+
+    for (namespaced_ident.sep_items) |item| {
+        hasher.update(item.term_value.?);
+    }
+
+    return hasher.final();
+}
+
 pub fn validateTests(self: *Preprocessor) !void {
     for (self.tests.items) |inner_test| {
         switch (inner_test.value) {
@@ -2281,10 +2291,23 @@ pub fn validateTests(self: *Preprocessor) !void {
                     }
                 }
 
+                var existing_namespaced_ident_hash: ?struct { hash: u64, name_and_location: NameAndLocation } = null;
+
                 for (query_test.expected_output_rule_heads.sep_items) |output_clause| {
                     const rule_head = try self.namespacedIdentifierMatchesDeclaration(rule.Rule, inner_test.namespace, output_clause.namespaced_ident);
                     const input_clause_name_and_location = try namespacedIdentifierToNameAndLocation(self.allocator, output_clause.namespaced_ident);
                     const rule_head_name_and_location = termToNameAndLocation(rule_head.value.head.name);
+
+                    const namespaced_ident_hash = calcNamespacedIdentHash(output_clause.namespaced_ident);
+                    if (existing_namespaced_ident_hash) |existing| {
+                        if (existing.hash != namespaced_ident_hash) {
+                            if (self.reporter) |reporter| {
+                                try reporter.preprocessorQueryTestMultipleRules(inner_test.namespace, existing.name_and_location, rule_head_name_and_location);
+                            }
+                            return error.PreprocessorQueryTestMultipleRules;
+                        }
+                    }
+                    existing_namespaced_ident_hash = .{ .hash = namespaced_ident_hash, .name_and_location = rule_head_name_and_location };
 
                     if (rule_head.value.head.attributes.sep_items.len != output_clause.literal_values.sep_items.len) {
                         if (self.reporter) |reporter| {
