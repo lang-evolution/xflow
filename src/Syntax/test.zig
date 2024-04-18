@@ -32,7 +32,7 @@ pub const QueryTestClause = struct {
 
 pub const QueryTestClauses = Separated(V.COMMA, QueryTestClause);
 
-pub const SortByField = union {
+pub const SortByField = union(enum) {
     field_name: Terminal(V.QUOTED_TEXT),
     field_index: Terminal(V.INTEGER),
 };

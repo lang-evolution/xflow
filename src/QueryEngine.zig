@@ -10,6 +10,9 @@ const max_fields = Preprocessor.max_fields;
 const BuiltinValue = Preprocessor.BuiltinValue;
 const BuiltinString = Preprocessor.BuiltinString;
 const Migrator = @import("./Migrator.zig");
+const Parser = @import("./Parser.zig");
+const optToOpt = Parser.optToOpt;
+const copyIntoBuiltinString = Preprocessor.copyIntoBuiltinString;
 
 const max_reducers = 32;
 
@@ -17,7 +20,7 @@ const QueryEngine = @This();
 
 const Fields = DoubleSlice(BuiltinValue, max_fields);
 const ReducerBindings = DoubleSlice(BuiltinValue, max_reducers);
-const SortFields = DoubleSlice(Sort, max_fields);
+const SortFields = DoubleSlice(InvertableSortField, max_fields);
 
 reporter: *Reporter,
 preprocessor: *Preprocessor,
@@ -25,7 +28,12 @@ reducer_bindings: ReducerBindings,
 sort_fields: SortFields,
 page: Page,
 
-pub const Sort = union {
+pub const InvertableSortField = struct {
+    sort_field: SortField,
+    invert: bool,
+};
+
+pub const SortField = union {
     field_name: BuiltinString,
     field_index: usize,
 };
@@ -33,10 +41,15 @@ pub const Sort = union {
 pub const Page = struct {
     page: usize,
     size: usize,
+
+    const default = .{
+        .page = 0,
+        .size = std.math.maxInt(usize),
+    };
 };
 
 // fn match(comptime OutputSize: usize, self: *Matcher, inputs: []Fields, outputs: *DoubleSlice(OutputSize, Fields), rule_hash: u64, initial_field_values: [max_fields]?BuiltinValue, sort: Sort, page: Page) !void {
-fn match(self: *QueryEngine, sort: Sort, page: Page) !void {
+fn match(self: *QueryEngine) !void {
     // var rule: ?
 
     self.reducer_bindings.reset();
@@ -45,14 +58,39 @@ fn match(self: *QueryEngine, sort: Sort, page: Page) !void {
     // _ = outputs;
     // _ = rule_hash;
     // _ = initial_field_values;
-    _ = sort;
-    _ = page;
 
     return error.NotImplented;
 }
 
 pub fn runQueryTest(self: *QueryEngine, namespace: Namespace, query_test: QueryTest) !void {
     std.debug.print("running query test: {s}\n", .{query_test.name.term_value.?});
+
+    self.sort_fields.reset();
+    self.page = Page.default;
+
+    if (optToOpt(query_test.test_sort)) |test_sort| {
+        for (test_sort.sort_by_fields.sep_items) |sort_by_field| {
+            var invert = false;
+
+            if (optToOpt(sort_by_field.invert)) |inner_invert| {
+                switch (inner_invert) {
+                    .value_true => invert = true,
+                    else => {},
+                }
+            }
+
+            switch (sort_by_field.sort_by_field) {
+                .field_name => |field_name| try self.sort_fields.append(.{
+                    .sort_field = .{ .field_name = copyIntoBuiltinString(field_name.term_value.?) },
+                    .invert = invert,
+                }),
+                .field_index => |field_index| try self.sort_fields.append(.{
+                    .sort_field = .{ .field_index = try std.fmt.parseInt(usize, field_index.term_value.?, 10) },
+                    .invert = invert,
+                }),
+            }
+        }
+    }
 
     // const sort = outer: {
     //     switch(query_test.test_sort) {
@@ -63,7 +101,6 @@ pub fn runQueryTest(self: *QueryEngine, namespace: Namespace, query_test: QueryT
 
     // self.match(.{  })
 
-    _ = self;
     _ = namespace;
 }
 
@@ -92,10 +129,7 @@ pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Pr
         .preprocessor = preprocessor,
         .reducer_bindings = try ReducerBindings.alloc(allocator),
         .sort_fields = try SortFields.alloc(allocator),
-        .page = .{
-            .page = 0,
-            .size = std.math.maxInt(usize),
-        },
+        .page = Page.default,
     };
     return matcher;
 }
@@ -112,11 +146,11 @@ test "Fixed Body Field" {
     var importer = Importer.init(alloc);
 
     _ = try importer.import(main_import_path);
-    
+
     const reporter = try Reporter.init(alloc);
     const migrator = try Migrator.init(alloc);
     const preprocessor = try Preprocessor.init(alloc, importer.imported_items, reporter, migrator);
-    
+
     const query_engine = try QueryEngine.init(alloc, reporter, preprocessor);
     const tests_succeeded = try query_engine.runQueryTests(importer.imported_items.items);
 
