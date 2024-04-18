@@ -10,7 +10,7 @@ fn alwaysOne() Int {
 
 query_test "query" {
 
-    // sort(2, "id")
+    sort(2 true, "id")
     page(0,10)
 
     inputs {

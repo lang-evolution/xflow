@@ -32,15 +32,22 @@ pub const QueryTestClause = struct {
 
 pub const QueryTestClauses = Separated(V.COMMA, QueryTestClause);
 
-pub const SortBy = union {
+pub const SortByField = union {
     field_name: Terminal(V.QUOTED_TEXT),
     field_index: Terminal(V.INTEGER),
 };
 
+pub const InvertableSortByField = struct {
+    sort_by_field: SortByField,
+    invert: Optional(expr.Boolean),
+};
+
+pub const SortByFields = Separated(V.COMMA, InvertableSortByField);
+
 pub const QueryTestSort = struct {
     _0: Terminal(V.KEYWORD_SORT),
     _1: Terminal(V.LEFT_BRACE),
-    sort_by: SortBy,
+    sort_by_fields: SortByFields,
     _2: Terminal(V.RIGHT_BRACE),
 };
 
