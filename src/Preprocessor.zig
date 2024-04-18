@@ -1086,7 +1086,7 @@ fn declarationVariantToString(variant: DeclarationVariant) []const u8 {
     };
 }
 
-fn namespacedIdentifierMatchesDeclaration(self: *Preprocessor, comptime T: type, namespace: Namespace, namespaced_ident: expr.NamespacedIdentifier) !Namespaced(T) {
+pub fn namespacedIdentifierMatchesDeclaration(self: *Preprocessor, comptime T: type, namespace: Namespace, namespaced_ident: expr.NamespacedIdentifier) !Namespaced(T) {
     const items = namespaced_ident.sep_items;
     var decl_within_namespace = items[0];
 

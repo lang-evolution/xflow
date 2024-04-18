@@ -11,6 +11,10 @@ const BuiltinValue = Preprocessor.BuiltinValue;
 const BuiltinString = Preprocessor.BuiltinString;
 const Migrator = @import("./Migrator.zig");
 const Parser = @import("./Parser.zig");
+const rule = @import("./Syntax/rule.zig");
+const Token = @import("./Token.zig");
+const V = Token.Variant;
+const Terminal = Parser.Terminal;
 const optToOpt = Parser.optToOpt;
 const copyIntoBuiltinString = Preprocessor.copyIntoBuiltinString;
 
@@ -49,12 +53,13 @@ pub const Page = struct {
 };
 
 // fn match(comptime OutputSize: usize, self: *Matcher, inputs: []Fields, outputs: *DoubleSlice(OutputSize, Fields), rule_hash: u64, initial_field_values: [max_fields]?BuiltinValue, sort: Sort, page: Page) !void {
-fn match(self: *QueryEngine, namespace: Namespace) !void {
+fn match(self: *QueryEngine, namespace: Namespace, inner_rule: Preprocessor.Namespaced(rule.Rule)) !void {
     // var rule: ?
 
     self.reducer_bindings.reset();
 
     _ = namespace;
+    _ = inner_rule;
 
     // _ = inputs;
     // _ = outputs;
@@ -101,7 +106,9 @@ pub fn runQueryTest(self: *QueryEngine, namespace: Namespace, query_test: QueryT
         };
     }
 
-    try self.match(namespace);
+    const namespaced_rule = try self.preprocessor.namespacedIdentifierMatchesDeclaration(rule.Rule, namespace, query_test.expected_output_rule_heads.sep_items[0].namespaced_ident);
+
+    try self.match(namespace, namespaced_rule);
 }
 
 pub fn runQueryTests(self: *QueryEngine, imported_items: []const Importer.ImportedItem) !bool {

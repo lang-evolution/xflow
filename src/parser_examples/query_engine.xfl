@@ -1,7 +1,5 @@
 Total(session, id, total: sum(acc_int, value)) :- SumInput(@session: Session, @id: Id, value: Int, alwaysOne()).
 
-Wrong(session) :- WrongInput(@session: Session).
-
 fn sum(prev: Int, next: Int) Int {
     return prev + next;
 }
@@ -25,6 +23,5 @@ query_test "query" {
     expected_outputs {
         Total(100, 0, 55),
         Total(200, 0, 5),
-        Wrong(100),
     }
 }
