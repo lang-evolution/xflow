@@ -19,18 +19,46 @@ const optToOpt = Parser.optToOpt;
 const copyIntoBuiltinString = Preprocessor.copyIntoBuiltinString;
 
 const max_reducers = 32;
+const max_inputs = 1024 * 32;
+const max_outputs = 1024 * 32;
 
 const QueryEngine = @This();
 
 const Fields = DoubleSlice(BuiltinValue, max_fields);
 const ReducerBindings = DoubleSlice(BuiltinValue, max_reducers);
 const SortFields = DoubleSlice(InvertableSortField, max_fields);
+const Inputs = DoubleSlice(Input, max_inputs);
+const Outputs = DoubleSlice(Output, max_inputs);
+const InputFields = DoubleSlice(BuiltinValue, max_fields);
+const OutputFields = DoubleSlice(BuiltinValue, max_fields);
 
 reporter: *Reporter,
 preprocessor: *Preprocessor,
 reducer_bindings: ReducerBindings,
 sort_fields: SortFields,
 page: Page,
+inputs: Inputs,
+outputs: Outputs,
+
+pub const BodyPropertyBinding = struct {
+    matched: bool,
+    fixed: bool,
+    value: ?BuiltinValue = null,
+};
+
+pub const Binding = union {
+    value: ReducerBindings,
+    body_propery: BodyPropertyBinding,
+};
+
+pub const Input = struct {
+    clause_hash: u64,
+    fields: InputFields,
+};
+
+pub const Output = struct {
+    fields: OutputFields,
+};
 
 pub const InvertableSortField = struct {
     sort_field: SortField,
@@ -53,13 +81,13 @@ pub const Page = struct {
 };
 
 // fn match(comptime OutputSize: usize, self: *Matcher, inputs: []Fields, outputs: *DoubleSlice(OutputSize, Fields), rule_hash: u64, initial_field_values: [max_fields]?BuiltinValue, sort: Sort, page: Page) !void {
-fn match(self: *QueryEngine, namespace: Namespace, inner_rule: Preprocessor.Namespaced(rule.Rule)) !void {
+fn match(self: *QueryEngine, namespace: Namespace, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
     // var rule: ?
 
     self.reducer_bindings.reset();
 
     _ = namespace;
-    _ = inner_rule;
+    _ = namespaced_rule;
 
     // _ = inputs;
     // _ = outputs;
@@ -70,8 +98,6 @@ fn match(self: *QueryEngine, namespace: Namespace, inner_rule: Preprocessor.Name
 }
 
 pub fn runQueryTest(self: *QueryEngine, namespace: Namespace, query_test: QueryTest) !void {
-    std.debug.print("running query test: {s}\n", .{query_test.name.term_value.?});
-
     self.sort_fields.reset();
     self.page = Page.default;
 
@@ -131,12 +157,25 @@ pub fn runQueryTests(self: *QueryEngine, imported_items: []const Importer.Import
 
 pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Preprocessor) !*QueryEngine {
     const matcher = try allocator.create(QueryEngine);
+
+    const inputs = try Inputs.alloc(allocator);
+    for (inputs.buffer) |*input| {
+        input.fields = try InputFields.alloc(allocator);
+    }
+
+    const outputs = try Outputs.alloc(allocator);
+    for (outputs.buffer) |*output| {
+        output.fields = try InputFields.alloc(allocator);
+    }
+
     matcher.* = .{
         .reporter = reporter,
         .preprocessor = preprocessor,
         .reducer_bindings = try ReducerBindings.alloc(allocator),
         .sort_fields = try SortFields.alloc(allocator),
         .page = Page.default,
+        .inputs = inputs,
+        .outputs = outputs,
     };
     return matcher;
 }
