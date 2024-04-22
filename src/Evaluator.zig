@@ -250,12 +250,11 @@ pub fn evalValue(self: *Evaluator, namespace: Namespace, value: expr.Value, vari
                     .float => |v| return .{ .float = v + right.float },
                     .int => |v| return .{ .int = v + right.int },
                     .string => |v| {
-                        var new_str: Preprocessor.BuiltinString = undefined;
+                        var new_str: [Preprocessor.builtin_string_len * 2]u8 = undefined;
                         const left_str = v[0..Preprocessor.builtinStringLen(v)];
                         const right_str = right.string[0..Preprocessor.builtinStringLen(right.string)];
-                        const result = std.fmt.bufPrint(&new_str, "{s}{s}", .{left_str, right_str}) catch {
-                            std.debug.print("strings are too long to concat: '{s}' and '{s}' - their combined length is {} while the max length is {}\n",
-                                .{v, right.string, v.len + right.string.len, new_str.len});
+                        const result = std.fmt.bufPrint(&new_str, "{s}{s}", .{ left_str, right_str }) catch {
+                            std.debug.print("string concatination failed for some reason (this shouldn't happen)", .{ v, right.string, v.len + right.string.len, new_str.len });
                             return .{ .string = Preprocessor.emptyBuiltinString() };
                         };
                         return .{ .string = Preprocessor.copyIntoBuiltinString(result) };
@@ -378,7 +377,6 @@ pub fn runFunctionTests(self: *Evaluator, imported_items: []const Importer.Impor
     var failures_exist = false;
 
     for (self.failed_tests.slicedBuffer()) |failed_test| {
-
         var already_printed = false;
         for (self.printed_failed_tests.slicedBuffer()) |printed_failed_test| {
             if (std.mem.eql(u8, failed_test.name.term_value.?, printed_failed_test)) {
@@ -392,7 +390,7 @@ pub fn runFunctionTests(self: *Evaluator, imported_items: []const Importer.Impor
         }
 
         try self.printed_failed_tests.append(failed_test.name.term_value.?);
-        
+
         const actual_str = try failed_test.actual_value.valueToString(self.reporter.allocator);
         const expected_str = try failed_test.expected_value.valueToString(self.reporter.allocator);
         try self.reporter.testFailedExpect(failed_test.namespace, failed_test.location, actual_str, expected_str);
