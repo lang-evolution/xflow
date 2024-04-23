@@ -25,4 +25,6 @@ this store is global - for loops with the same values are shared across users
 
 ## Ideas
 
-Proofs on fixed length arrays
+* Proofs on fixed length arrays
+* Fuzzing
+* Counterexample "CounterMe" finder on fixed length arrays
