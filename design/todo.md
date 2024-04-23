@@ -22,6 +22,7 @@ this store is global - for loops with the same values are shared across users
 
 * Rules with aggregate fields require all non-aggregate fields to be primary keys
 * aggregate fields cannot have nested aggregate functions
+* allow for dependant variables
 
 ## Ideas
 
