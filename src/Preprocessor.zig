@@ -850,7 +850,12 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
                 if (optToOpt(call_w_braces.call)) |args| {
                     function_called_with = args.sep_items;
                     for (function_called_with) |called_with| {
-                        try called_with_tys.append(try self.validateValue(namespace, called_with, variables, validation_context, used_acc));
+                        var new_used_acc: ?Location = null;
+                        try called_with_tys.append(try self.validateValue(namespace, called_with, variables, validation_context, &new_used_acc));
+
+                        if (new_used_acc) |_| {
+                            used_acc.* = new_used_acc;
+                        }
                     }
                 }
 
@@ -874,8 +879,14 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
                         return error.PreprocessorWrongArity;
                     } else {
                         for (function_called_with, function_args) |called_with, arg| {
+                            var new_used_acc: ?Location = null;
                             const arg_ty = try self.validateTypeIdentifier(namespace, arg.ty);
-                            const called_with_ty = try self.validateValue(namespace, called_with, variables, validation_context, used_acc);
+                            const called_with_ty = try self.validateValue(namespace, called_with, variables, validation_context, &new_used_acc);
+
+                            if (new_used_acc) |_| {
+                                used_acc.* = new_used_acc;
+                            }
+
                             const arg_str = try typeToString(self.allocator, arg_ty);
                             const called_with_str = try typeToString(self.allocator, called_with_ty);
 
