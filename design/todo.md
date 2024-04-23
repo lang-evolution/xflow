@@ -17,8 +17,11 @@ this store is global - for loops with the same values are shared across users
 * state branching - preview / migration preview - (in memory only)
     Migrations never edit existing data
 * handle variable redefinition (not shadowing, redefinition in the same level)
-* don't return an empty string if string concatenation fails due to lack of space
 
+## Preprocessor
+
+* Rules with aggregate fields require all non-aggregate fields to be primary keys
+* aggregate fields cannot have nested aggregate functions
 
 ## Ideas
 
