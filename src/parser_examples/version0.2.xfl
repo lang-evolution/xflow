@@ -20,7 +20,7 @@ PostCommentCount(session, post_id, count: std.count(acc_int)) :- CommentId(@sess
 
 Sum(session, id, sum: sum(acc_int, value) / sum(acc_int, value)) :- SumInput(session: Session, @id: Id, value: Int).
 
-Sum2(session, id, sum: div0(sum(acc_int, value), sum(acc_int, value))) :- SumInput2(session: Session, @id: Id, value: Int).
+Sum2(session, id, sum: div0(sum(acc_int, sum(acc_int, value)), sum(acc_int, value))) :- SumInput2(session: Session, @id: Id, value: Int).
 
 Average(session, id, avg: 1 + 1) :- SumInput(@session: Session, @id: Id, alwaysOne()).
 
