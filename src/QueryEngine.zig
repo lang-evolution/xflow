@@ -165,7 +165,7 @@ pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Pr
 
     const outputs = try Outputs.alloc(allocator);
     for (outputs.buffer) |*output| {
-        output.fields = try InputFields.alloc(allocator);
+        output.fields = try OutputFields.alloc(allocator);
     }
 
     matcher.* = .{

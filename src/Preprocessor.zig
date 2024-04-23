@@ -507,8 +507,9 @@ const CheckBodyField = struct {
 };
 
 fn validateBodyFieldVariantType(self: *Preprocessor, namespace: Namespace, variant: BodyFieldVariant) !Type {
+    var used_acc: ?Location = null;
     switch (variant) {
-        .value => |value| return try self.validateValue(namespace, value, &.{}, .rule),
+        .value => |value| return try self.validateValue(namespace, value, &.{}, .rule, &used_acc),
         .variable => |variable| {
             return try self.validateTypeIdentifier(namespace, variable.ty);
         },
@@ -733,10 +734,26 @@ fn validateBuiltinFunction(self: *Preprocessor, namespace: Namespace, inner_func
     }
 }
 
-fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, variables: []const Variable, validation_context: ValidationContext) !Type {
+fn isAccumulatorVar(name: []const u8) bool {
+    const acc_vars = &.{
+        "acc_bool",
+        "acc_float",
+        "acc_int",
+        "acc_string",
+    };
+    inline for (acc_vars) |acc_var| {
+        if (std.mem.eql(u8, acc_var, name)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, variables: []const Variable, validation_context: ValidationContext, used_acc: *?Location) !Type {
     switch (value) {
         .not => |not_value| {
-            const ty = try self.validateValue(namespace, not_value.value.*, variables, validation_context);
+            const ty = try self.validateValue(namespace, not_value.value.*, variables, validation_context, used_acc);
 
             if (!compareTypes(ty, .{ .builtin = .boolean })) {
                 if (self.reporter) |reporter| {
@@ -761,11 +778,20 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
                 }
             };
 
-            const left_ty = try self.validateValue(namespace, left_value, variables, validation_context);
-            const right_ty = try self.validateValue(namespace, right_value, variables, validation_context);
+            var left_used_acc: ?Location = null;
+            var right_used_acc: ?Location = null;
+
+            const left_ty = try self.validateValue(namespace, left_value, variables, validation_context, &left_used_acc);
+            const right_ty = try self.validateValue(namespace, right_value, variables, validation_context, &right_used_acc);
             const left_ty_name = try typeToString(self.allocator, left_ty);
             const right_ty_name = try typeToString(self.allocator, right_ty);
             const math_op_name_and_location = mathOpNameAndLocation(math_op.op);
+
+            if (used_acc.*) |_| {} else if (left_used_acc) |inner_left_used_acc| {
+                used_acc.* = inner_left_used_acc;
+            } else if (used_acc.*) |_| {} else if (right_used_acc) |inner_right_used_acc| {
+                used_acc.* = inner_right_used_acc;
+            }
 
             if (compareTypes(left_ty, right_ty)) {
                 if (compareTypes(left_ty, .{ .builtin = .int }) or compareTypes(left_ty, .{ .builtin = .float })) {
@@ -824,7 +850,7 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
                 if (optToOpt(call_w_braces.call)) |args| {
                     function_called_with = args.sep_items;
                     for (function_called_with) |called_with| {
-                        try called_with_tys.append(try self.validateValue(namespace, called_with, variables, validation_context));
+                        try called_with_tys.append(try self.validateValue(namespace, called_with, variables, validation_context, used_acc));
                     }
                 }
 
@@ -849,7 +875,7 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
                     } else {
                         for (function_called_with, function_args) |called_with, arg| {
                             const arg_ty = try self.validateTypeIdentifier(namespace, arg.ty);
-                            const called_with_ty = try self.validateValue(namespace, called_with, variables, validation_context);
+                            const called_with_ty = try self.validateValue(namespace, called_with, variables, validation_context, used_acc);
                             const arg_str = try typeToString(self.allocator, arg_ty);
                             const called_with_str = try typeToString(self.allocator, called_with_ty);
 
@@ -871,14 +897,24 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
                     var found_variable_ty: ?Type = null;
                     for (variables) |variable| {
                         if (std.mem.eql(u8, variable.name.term_value.?, item.term_value.?)) {
+                            if (validation_context == .rule and isAccumulatorVar(variable.name.term_value.?)) {
+                                if (used_acc.*) |inner_used_acc| {
+                                    if (!std.meta.eql(inner_used_acc, item.location)) {
+                                        if (self.reporter) |reporter| {
+                                            try reporter.preprocessorNestedAccumulator(namespace, inner_used_acc, item.location);
+                                        }
+                                        return error.PreprocessorNestedAccumulator;
+                                    }
+                                } else {
+                                    used_acc.* = item.location;
+                                }
+                            }
                             found_variable_ty = variable.ty;
                         }
                     }
 
                     if (found_variable_ty) |inner_found_variable_ty| {
                         if (items.len == 2) {
-                            // return try self.validateDotProperty(namespace, items[0], items[1], inner_found_variable_ty);
-                            // findme
                             const outer_ty = inner_found_variable_ty;
                             const base = items[0];
                             const property = items[1];
@@ -909,7 +945,7 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
                                             .value => |head_attribute_value| {
                                                 try valid_attribute_names.put(head_attribute_value.name.term_value.?, {});
                                                 if (std.mem.eql(u8, head_attribute_value.name.term_value.?, property.term_value.?)) {
-                                                    return try self.validateValue(inner_item.namespace, head_attribute_value.value, &.{}, .rule);
+                                                    return try self.validateValue(inner_item.namespace, head_attribute_value.value, &.{}, .rule, used_acc);
                                                 }
                                             },
                                             else => {},
@@ -1255,13 +1291,14 @@ fn validateQuery(self: *Preprocessor, namespace: Namespace, query: expr.Query, v
             }
 
             if (actual_attribute_type) |inner_actual_attribute_type| {
+                var used_acc: ?Location = null;
                 switch (query_val.op_value) {
                     .some => |op_value| {
-                        field_ty = try self.validateValue(namespace, op_value.value, variables, .template);
+                        field_ty = try self.validateValue(namespace, op_value.value, variables, .template, &used_acc);
                         field_ty_location = calcValueLocation(op_value.value);
                     },
                     .none => {
-                        field_ty = try self.validateValue(namespace, try terminalToValue(self.allocator, field_name), variables, .template);
+                        field_ty = try self.validateValue(namespace, try terminalToValue(self.allocator, field_name), variables, .template, &used_acc);
                         field_ty_location = field_name.location;
                     },
                 }
@@ -1377,8 +1414,9 @@ fn validateSaveOrDeleteStruct(self: *Preprocessor, namespace: Namespace, save_st
         for (save_struct_expr.params.sep_items, 0..) |value, value_index| {
             var type_is_valid = false;
             var actual_type_str: ?[]const u8 = null;
+            var used_acc: ?Location = null;
 
-            const ty = try self.validateValue(namespace, value, variables, .template);
+            const ty = try self.validateValue(namespace, value, variables, .template, &used_acc);
             const ty_to_str = try typeToString(self.allocator, ty);
 
             for (self.check_body_fields.items) |inner_check_body_field| {
@@ -1495,7 +1533,8 @@ fn validateAttributes(self: *Preprocessor, namespace: Namespace, attributes: Opt
                                     }
                                     return error.PreprocessorBindWithChildren;
                                 } else {
-                                    _ = try self.validateValue(namespace, bind_attribute.bind_expr, new_variables.items, .template);
+                                    var used_acc: ?Location = null;
+                                    _ = try self.validateValue(namespace, bind_attribute.bind_expr, new_variables.items, .template, &used_acc);
                                     try bind_attributes.append(bind_attribute._0.location);
                                 }
                             },
@@ -1522,7 +1561,8 @@ fn validateAttributes(self: *Preprocessor, namespace: Namespace, attributes: Opt
 
                                 if (optToOpt(for_attribute.bind_expr.ptr.sort)) |sort_expr| {
                                     for (sort_expr.sort_vals.sep_items) |sort_val| {
-                                        const sort_by_ty = try self.validateValue(namespace, sort_val.sort_by, new_variables.items, .template);
+                                        var used_acc: ?Location = null;
+                                        const sort_by_ty = try self.validateValue(namespace, sort_val.sort_by, new_variables.items, .template, &used_acc);
 
                                         if (!compareTypes(.{ .builtin = .int }, sort_by_ty) and !compareTypes(.{ .builtin = .string }, sort_by_ty)) {
                                             if (self.reporter) |reporter| {
@@ -1533,7 +1573,8 @@ fn validateAttributes(self: *Preprocessor, namespace: Namespace, attributes: Opt
                                         }
 
                                         if (optToOpt(sort_val.invert)) |sort_direction| {
-                                            const sort_direction_ty = try self.validateValue(namespace, sort_direction, new_variables.items, .template);
+                                            var used_acc_inner: ?Location = null;
+                                            const sort_direction_ty = try self.validateValue(namespace, sort_direction, new_variables.items, .template, &used_acc_inner);
 
                                             if (!compareTypes(.{ .builtin = .boolean }, sort_direction_ty)) {
                                                 if (self.reporter) |reporter| {
@@ -1547,8 +1588,10 @@ fn validateAttributes(self: *Preprocessor, namespace: Namespace, attributes: Opt
                                 }
 
                                 if (optToOpt(for_attribute.bind_expr.ptr.page)) |page_expr| {
-                                    const page_index_ty = try self.validateValue(namespace, page_expr.page_index, new_variables.items, .template);
-                                    const page_size_ty = try self.validateValue(namespace, page_expr.page_size, new_variables.items, .template);
+                                    var used_acc: ?Location = null;
+                                    var used_acc_inner: ?Location = null;
+                                    const page_index_ty = try self.validateValue(namespace, page_expr.page_index, new_variables.items, .template, &used_acc);
+                                    const page_size_ty = try self.validateValue(namespace, page_expr.page_size, new_variables.items, .template, &used_acc_inner);
 
                                     if (!compareTypes(.{ .builtin = .int }, page_index_ty)) {
                                         if (self.reporter) |reporter| {
@@ -1676,7 +1719,8 @@ fn validateRef(self: *Preprocessor, namespace: Namespace, namespaced_ident: expr
         }
     } else {
         for (template_args.items, call_args.items) |template_arg, call_arg| {
-            const call_arg_ty = try self.validateValue(namespace, call_arg, variables, .template);
+            var used_acc: ?Location = null;
+            const call_arg_ty = try self.validateValue(namespace, call_arg, variables, .template, &used_acc);
             const call_arg_ty_str = try typeToString(self.allocator, call_arg_ty);
             const template_arg_ty = try self.validateType(namespace, template_arg.ty);
             const template_arg_ty_str = try typeToString(self.allocator, template_arg_ty);
@@ -1703,7 +1747,8 @@ fn validateHtml(self: *Preprocessor, namespace: Namespace, inner_html: html.HTML
             }
         },
         .embedded_value => |embedded_value| {
-            _ = try self.validateValue(namespace, embedded_value.value, variables, .template);
+            var used_acc: ?Location = null;
+            _ = try self.validateValue(namespace, embedded_value.value, variables, .template, &used_acc);
         },
         .quoted_text => {},
         .immediate_ref => |immediate_ref| {
@@ -1885,7 +1930,8 @@ fn validateRules(self: *Preprocessor) !void {
                 }
             };
 
-            _ = try self.validateValue(inner_rule.namespace, value, variables.items, .rule);
+            var used_acc: ?Location = null;
+            _ = try self.validateValue(inner_rule.namespace, value, variables.items, .rule, &used_acc);
         }
     }
 
@@ -2034,7 +2080,8 @@ fn validateRules(self: *Preprocessor) !void {
 fn checkBodyFieldTyNameAndLocation(self: *Preprocessor, namespace: Namespace, check_body_field: CheckBodyField) !NameAndLocation {
     switch (check_body_field.variant) {
         .value => |value| {
-            const ty = try self.validateValue(namespace, value, &.{}, .rule);
+            var used_acc: ?Location = null;
+            const ty = try self.validateValue(namespace, value, &.{}, .rule, &used_acc);
             const ty_str = try typeToString(self.allocator, ty);
             return .{
                 .name = ty_str,
@@ -2083,7 +2130,8 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
                 }
 
                 for (inner_values.items) |inner_value| {
-                    const ty = try self.validateValue(namespace, inner_value, updated_variables.items, validation_context);
+                    var used_acc: ?Location = null;
+                    const ty = try self.validateValue(namespace, inner_value, updated_variables.items, validation_context, &used_acc);
                     const expected_type = .{ .builtin = .boolean };
 
                     if (!std.meta.eql(ty, expected_type)) {
@@ -2100,7 +2148,8 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
             },
             .return_statement => |return_statement| {
                 if (optToOpt(return_statement.value)) |value| {
-                    const ty = try self.validateValue(namespace, value, updated_variables.items, validation_context);
+                    var used_acc: ?Location = null;
+                    const ty = try self.validateValue(namespace, value, updated_variables.items, validation_context, &used_acc);
                     if (!std.meta.eql(ty, return_ty)) {
                         if (self.reporter) |reporter| {
                             try reporter.preprocessorWrongReturnType(namespace, try typeToString(self.allocator, ty), try typeToString(self.allocator, return_ty), calcValueLocation(value), return_ty_location);
@@ -2129,7 +2178,8 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
                     }
                 }
 
-                const value_ty = try self.validateValue(namespace, var_init_statement.value, updated_variables.items, validation_context);
+                var used_acc: ?Location = null;
+                const value_ty = try self.validateValue(namespace, var_init_statement.value, updated_variables.items, validation_context, &used_acc);
 
                 const ty = try self.validateTypeIdentifier(namespace, var_init_statement.ty);
                 try updated_variables.append(.{
@@ -2148,7 +2198,8 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
                 }
             },
             .var_assign_statement => |var_assign_statement| {
-                const value_ty = try self.validateValue(namespace, var_assign_statement.value, updated_variables.items, validation_context);
+                var used_acc: ?Location = null;
+                const value_ty = try self.validateValue(namespace, var_assign_statement.value, updated_variables.items, validation_context, &used_acc);
 
                 var variable_index: usize = updated_variables.items.len;
 
@@ -2181,7 +2232,8 @@ pub fn validateStatements(self: *Preprocessor, namespace: Namespace, statements:
                 }
             },
             .value_statement => |value_statement| {
-                _ = try self.validateValue(namespace, value_statement.value, updated_variables.items, validation_context);
+                var used_acc: ?Location = null;
+                _ = try self.validateValue(namespace, value_statement.value, updated_variables.items, validation_context, &used_acc);
             },
         }
     }
@@ -2268,8 +2320,9 @@ pub fn validateTests(self: *Preprocessor) !void {
                     } else {
                         for (body_clause.value.attributes.sep_items, input_clause.literal_values.sep_items) |body_attribute, literal_value| {
                             const body_attribute_ty = outer: {
+                                var used_acc: ?Location = null;
                                 switch (body_attribute) {
-                                    .value => |value| break :outer try self.validateValue(inner_test.namespace, value, &.{}, .function),
+                                    .value => |value| break :outer try self.validateValue(inner_test.namespace, value, &.{}, .function, &used_acc),
                                     .variable => |variable| break :outer try self.validateTypeIdentifier(inner_test.namespace, variable.ty),
                                 }
                             };

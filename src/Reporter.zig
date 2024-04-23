@@ -351,6 +351,11 @@ pub fn preprocessorQueryTestMultipleRules(self: *Reporter, file: Namespace, rule
     try self.reportAtLocation(file, try allocPrint(self.allocator, "conflicts with rule '{s}'", .{rule1.name}), rule1.location);
 }
 
+pub fn preprocessorNestedAccumulator(self: *Reporter, file: Namespace, var_loc0: Location, var_loc1: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "conflicting acc_* variables:", .{}), var_loc0);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "conflicts with", .{}), var_loc1);
+}
+
 pub fn testFailedName(self: *Reporter, file: Namespace, name: Terminal(V.QUOTED_TEXT)) !void {
     try self.reportAtLocation(file, try allocPrint(self.allocator, "test '{s}' failed", .{name.term_value.?}), name.location);
 }

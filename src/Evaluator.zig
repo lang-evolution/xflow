@@ -254,7 +254,7 @@ pub fn evalValue(self: *Evaluator, namespace: Namespace, value: expr.Value, vari
                         const left_str = v[0..Preprocessor.builtinStringLen(v)];
                         const right_str = right.string[0..Preprocessor.builtinStringLen(right.string)];
                         const result = std.fmt.bufPrint(&new_str, "{s}{s}", .{ left_str, right_str }) catch {
-                            std.debug.print("string concatination failed for some reason (this shouldn't happen)", .{ v, right.string, v.len + right.string.len, new_str.len });
+                            std.debug.print("string concatination failed for some reason (this shouldn't happen)", .{});
                             return .{ .string = Preprocessor.emptyBuiltinString() };
                         };
                         return .{ .string = Preprocessor.copyIntoBuiltinString(result) };
