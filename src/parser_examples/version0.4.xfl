@@ -1,0 +1,25 @@
+// Rule Format:
+// <RuleName>[<MaxStoredItems>](<InputName>: <InputType> ... || <OutputName>: <OutputType> ...) <Sources>
+//    
+// Source Format:
+// <SourceName>(<InputName>: <InputType> ... || <OutputName>: <OutputType> ...)
+
+AverageInput[1024](|| session, id, value)
+
+Count(acc || result)
+    Add(acc, 1 || result)
+
+Average(session, id || avg)
+    AverageInput(|| session, id, value)
+    Add(prev$value, value || sum_result)
+    Count(prev$value || count_result)
+    Div(sum_result, count_result || avg)
+
+Max(int0, int1 || max)
+    If(int0 > int1, int0, int1 || max)
+
+SessionMaxAverage(session || max_avg)
+    Average(session, _ || avg)
+    Max(prev$avg, avg || max_avg)
+
+
