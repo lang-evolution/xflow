@@ -19,3 +19,8 @@ Max(int0: Int32, int1: Int32 || max: Int32) If(int0 > int1, int0, int1 || max);
 SessionMaxAverage(session: Session || max_avg: Int32)
     Average(session, _ || avg)
     Max(prev$avg, avg || max_avg);
+
+
+Home(session: Session)
+    Class("c0", el0)
+    El("div" || el0)
