@@ -4,22 +4,20 @@
 // Source Format:
 // <SourceName>(<InputName>: <InputType> ... || <OutputName>: <OutputType> ...)
 
-AverageInput[1024](|| session, id, value)
+AverageInput[1024](|| session: Session, id: Id, value: Int32)
 
-Count(acc || result)
+Count(acc: Int32 || result: Int32)
     Add(acc, 1 || result)
 
-Average(session, id || avg)
+Average(session: Session, id: Id || avg: Int32)
     AverageInput(|| session, id, value)
     Add(prev$value, value || sum_result)
     Count(prev$value || count_result)
     Div(sum_result, count_result || avg)
 
-Max(int0, int1 || max)
+Max(int0: Int32, int1: Int32 || max: Int32)
     If(int0 > int1, int0, int1 || max)
 
-SessionMaxAverage(session || max_avg)
+SessionMaxAverage(session: Session || max_avg: Int32)
     Average(session, _ || avg)
     Max(prev$avg, avg || max_avg)
-
-
