@@ -14,13 +14,17 @@ partof: REQ-purpose
 
 # Version 0.4
 
-* Variable length strings
-* Migration / dev preview / instances
+* Dashboard
 
 # Version 0.5
 
-* Liveview Rendering
+* Variable length strings
+* Migration / dev preview / instances
 
 # Version 0.6
+
+* Liveview Rendering
+
+# Version 0.7
 
 * Incremental Query Engine
