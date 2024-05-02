@@ -356,6 +356,10 @@ pub fn preprocessorNestedAccumulator(self: *Reporter, file: Namespace, var_loc0:
     try self.reportAtLocation(file, try allocPrint(self.allocator, "conflicts with", .{}), var_loc1);
 }
 
+pub fn preprocessorInvalidBodyClauseImport(self: *Reporter, file: Namespace, body_clause: Terminal(V.IDENTIFIER), import: Terminal(V.IDENTIFIER)) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "body clause '{s}' does not exist on import '{s}'", .{ body_clause.term_value.?, import.term_value.? }), body_clause.location);
+}
+
 pub fn testFailedName(self: *Reporter, file: Namespace, name: Terminal(V.QUOTED_TEXT)) !void {
     try self.reportAtLocation(file, try allocPrint(self.allocator, "test '{s}' failed", .{name.term_value.?}), name.location);
 }

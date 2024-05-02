@@ -3,7 +3,7 @@ import "./other.xfl" as other
 import "./Post.xfl" as Post
 
 PostForm(session, id, deleted, comment_page) :-
-    Post.Id(@session: Session, @id: Id, other: String),
+    Post.Id22(@session: Session, @id: Id, other: String),
     PostDeleted(@session: Session, deleted: Bool),
     PostCommentPage(@session: Session, comment_page: Int). 
 

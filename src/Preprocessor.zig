@@ -536,12 +536,41 @@ fn validateBodyFieldVariantType(self: *Preprocessor, namespace: Namespace, varia
     }
 }
 
-fn initCheckBodyFields(allocator: std.mem.Allocator, rules: std.ArrayList(Namespaced(Syntax.Rule))) !std.ArrayList(CheckBodyField) {
-    var check_body_fields = std.ArrayList(CheckBodyField).init(allocator);
+fn initCheckBodyFields(self: *Preprocessor, rules: std.ArrayList(Namespaced(Syntax.Rule))) !std.ArrayList(CheckBodyField) {
+    var check_body_fields = std.ArrayList(CheckBodyField).init(self.allocator);
 
     for (rules.items) |namespaced_rule| {
         const inner_rule = namespaced_rule.value;
         for (inner_rule.body.sep_items) |body_item| {
+
+            // check that the body item exists in another file if its an import
+            const resolved_ident = try self.resolvedIdent(namespaced_rule.namespace, body_item.namespaced_ident);
+            if (resolved_ident.importer_namespace.hash != resolved_ident.resolved_namespace.hash) {
+                var found_import = false;
+                for (self.declarations.items) |declaration| {
+                    if (declaration.namespace.hash == resolved_ident.resolved_namespace.hash) {
+                        switch (declaration.variant) {
+                            .body_clause => |body_clause| {
+                                const items = body_clause.namespaced_ident.sep_items;
+                                if (items.len == 1 and std.mem.eql(u8, items[0].term_value.?, resolved_ident.ident.name)) {
+                                    found_import = true;
+                                    break;
+                                }
+                            },
+                            else => {},
+                        }
+                    }
+                }
+
+                if (!found_import) {
+                    if (self.reporter) |reporter| {
+                        const items = body_item.namespaced_ident.sep_items;
+                        try reporter.preprocessorInvalidBodyClauseImport(namespaced_rule.namespace, items[1], items[0]);
+                    }
+                    return error.PreprocessorInvalidBodyClauseImport;
+                }
+            }
+
             for (body_item.attributes.sep_items, 0..) |var_or_literal, attribute_index| {
                 switch (var_or_literal) {
                     .value => |value| {
@@ -2617,7 +2646,7 @@ pub fn init(allocator: std.mem.Allocator, items: std.ArrayList(Importer.Imported
     };
 
     preprocessor.declarations = try preprocessor.initDeclarations();
-    preprocessor.check_body_fields = try initCheckBodyFields(allocator, rules);
+    preprocessor.check_body_fields = try preprocessor.initCheckBodyFields(rules);
 
     try preprocessor.validateDeclarations();
     try preprocessor.validateFunctions();
