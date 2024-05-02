@@ -109,15 +109,13 @@ fn scanPrimaryKeys(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(
 }
 
 fn discardMismatchingInputs(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
-    for (self.inputs.slicedBuffer(), 0..) |*input, index| {
+    for (self.inputs.slicedBuffer()) |*input| {
         var found_body_clause = false;
 
         outer: for (namespaced_rule.value.body.sep_items) |body_clause| {
             const clause_hash = Preprocessor.calcNamespacedIdentHash(body_clause.namespaced_ident);
             if (clause_hash == input.clause_hash) {
                 found_body_clause = true;
-
-                std.debug.print("\n{} - {}\n", .{body_clause.attributes.sep_items.len, input.fields.slicedBuffer().len});
 
                 for (body_clause.attributes.sep_items, input.fields.slicedBuffer()) |attribute, field| {
                     switch (attribute) {
@@ -142,8 +140,6 @@ fn discardMismatchingInputs(self: *QueryEngine, namespaced_rule: Preprocessor.Na
         if (!found_body_clause) {
             input.active = false;
         }
-
-        std.debug.print("\n{} - {}\n", .{input.active, index});
     }
 }
 
