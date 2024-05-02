@@ -10,6 +10,7 @@ const max_fields = Preprocessor.max_fields;
 const BuiltinValue = Preprocessor.BuiltinValue;
 const BuiltinString = Preprocessor.BuiltinString;
 const Migrator = @import("./Migrator.zig");
+const Evaluator = @import("./Evaluator.zig");
 const Parser = @import("./Parser.zig");
 const rule = @import("./Syntax/rule.zig");
 const expr = @import("./Syntax/expr.zig");
@@ -27,7 +28,6 @@ const max_expected_outputs = 128;
 
 const QueryEngine = @This();
 
-const Fields = DoubleSlice(BuiltinValue, max_fields);
 const ReducerBindings = DoubleSlice(BuiltinValue, max_reducers);
 const SortFields = DoubleSlice(InvertableSortField, max_fields);
 const Inputs = DoubleSlice(Input, max_inputs);
@@ -35,15 +35,23 @@ const Outputs = DoubleSlice(Output, max_outputs);
 const InputFields = DoubleSlice(BuiltinValue, max_fields);
 const OutputFields = DoubleSlice(BuiltinValue, max_fields);
 const ExpectedOutputs = DoubleSlice(ExpectedOutput, max_expected_outputs);
+const PrimaryKeyValues = DoubleSlice(PrimaryKeyValue, max_inputs);
 
 reporter: *Reporter,
 preprocessor: *Preprocessor,
+evaluator: *Evaluator,
 reducer_bindings: ReducerBindings,
 sort_fields: SortFields,
 page: Page,
 inputs: Inputs,
 outputs: Outputs,
 expected_outputs: ExpectedOutputs,
+primary_key_values: PrimaryKeyValues,
+
+pub const PrimaryKeyValue = struct {
+    key_hash: u64,
+    values_hash: u64,
+};
 
 pub const BodyPropertyBinding = struct {
     matched: bool,
@@ -58,6 +66,7 @@ pub const Binding = union {
 
 pub const Input = struct {
     clause_hash: u64,
+    active: bool,
     fields: InputFields,
 };
 
@@ -90,12 +99,60 @@ pub const Page = struct {
     };
 };
 
-fn match(self: *QueryEngine, namespace: Namespace, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
+fn scanPrimaryKeys(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
+    _ = self;
+    _ = namespaced_rule;
+    // self.primary_key_values.reset();
+
+    // for (self.inputs.slicedBuffer()) |input| {
+    // }
+}
+
+fn discardMismatchingInputs(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
+    for (self.inputs.slicedBuffer(), 0..) |*input, index| {
+        var found_body_clause = false;
+
+        outer: for (namespaced_rule.value.body.sep_items) |body_clause| {
+            const clause_hash = Preprocessor.calcNamespacedIdentHash(body_clause.namespaced_ident);
+            if (clause_hash == input.clause_hash) {
+                found_body_clause = true;
+
+                std.debug.print("\n{} - {}\n", .{body_clause.attributes.sep_items.len, input.fields.slicedBuffer().len});
+
+                for (body_clause.attributes.sep_items, input.fields.slicedBuffer()) |attribute, field| {
+                    switch (attribute) {
+                        .value => |value| {
+                            self.evaluator.var_contexts.reset();
+                            var new_context = try self.evaluator.var_contexts.create();
+                            new_context.variables.reset();
+
+                            const evaled_value = try self.evaluator.evalValue(namespaced_rule.namespace, value, &new_context.variables);
+
+                            if (!std.meta.eql(evaled_value, field)) {
+                                found_body_clause = false;
+                                continue :outer;
+                            }
+                        },
+                        else => {},
+                    }
+                }
+            }
+        }
+
+        if (!found_body_clause) {
+            input.active = false;
+        }
+
+        std.debug.print("\n{} - {}\n", .{input.active, index});
+    }
+}
+
+fn match(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
     self.reducer_bindings.reset();
     self.outputs.reset();
 
-    _ = namespace;
-    _ = namespaced_rule;
+    try self.scanPrimaryKeys(namespaced_rule);
+    try self.discardMismatchingInputs(namespaced_rule);
 }
 
 pub fn compareExpectedOutputs(self: *QueryEngine, namespace: Namespace, location: Location) !void {
@@ -162,6 +219,7 @@ pub fn runQueryTest(self: *QueryEngine, namespace: Namespace, query_test: QueryT
         const clause_hash = Preprocessor.calcNamespacedIdentHash(input_clause.namespaced_ident);
 
         const input = try self.inputs.create();
+        input.active = true;
         input.clause_hash = clause_hash;
         input.fields.reset();
 
@@ -180,7 +238,7 @@ pub fn runQueryTest(self: *QueryEngine, namespace: Namespace, query_test: QueryT
         }
     }
 
-    try self.match(namespace, namespaced_rule);
+    try self.match(namespaced_rule);
 
     try self.compareExpectedOutputs(namespace, query_test._5.location);
 }
@@ -203,7 +261,7 @@ pub fn runQueryTests(self: *QueryEngine, imported_items: []const Importer.Import
     return true;
 }
 
-pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Preprocessor) !*QueryEngine {
+pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Preprocessor, evaluator: *Evaluator) !*QueryEngine {
     const matcher = try allocator.create(QueryEngine);
 
     const inputs = try Inputs.alloc(allocator);
@@ -225,12 +283,14 @@ pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Pr
     matcher.* = .{
         .reporter = reporter,
         .preprocessor = preprocessor,
+        .evaluator = evaluator,
         .reducer_bindings = try ReducerBindings.alloc(allocator),
         .sort_fields = try SortFields.alloc(allocator),
         .page = Page.default,
         .inputs = inputs,
         .outputs = outputs,
         .expected_outputs = expected_outputs,
+        .primary_key_values = try PrimaryKeyValues.alloc(allocator),
     };
     return matcher;
 }
@@ -251,8 +311,9 @@ test "Fixed Body Field" {
     const reporter = try Reporter.init(alloc);
     const migrator = try Migrator.init(alloc);
     const preprocessor = try Preprocessor.init(alloc, importer.imported_items, reporter, migrator);
+    const evaluator = try Evaluator.init(alloc, reporter, preprocessor);
 
-    const query_engine = try QueryEngine.init(alloc, reporter, preprocessor);
+    const query_engine = try QueryEngine.init(alloc, reporter, preprocessor, evaluator);
     const tests_succeeded = try query_engine.runQueryTests(importer.imported_items.items);
 
     try testing.expect(tests_succeeded);

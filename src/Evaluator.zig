@@ -126,13 +126,13 @@ pub fn evalValue(self: *Evaluator, namespace: Namespace, value: expr.Value, vari
                                                     .name = function_arg.name.term_value.?,
                                                     .value = try self.evalValue(namespace, called_with, variables),
                                                 });
-
-                                                if (try self.evalStatements(namespace, inner_function.statements, &new_context.variables)) |returned| {
-                                                    return returned;
-                                                }
-                                                return .void;
                                             }
                                         }
+
+                                        if (try self.evalStatements(namespace, inner_function.statements, &new_context.variables)) |returned| {
+                                            return returned;
+                                        }
+                                        return .void;
                                     }
                                 },
                                 else => {},

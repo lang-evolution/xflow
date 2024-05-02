@@ -16,6 +16,9 @@ query_test "query" {
     inputs {
         // Discard this - last value is not 1
         SumInput(100, 1, 11, 2),
+
+        // Discard this - it was replaced by a value with the same primary key values
+        SumInput(100, 2, 99, 1),
         
         SumInput(100, 2, 33, 1),
         SumInput(100, 3, 22, 1),
