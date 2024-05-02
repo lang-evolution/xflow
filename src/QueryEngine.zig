@@ -14,6 +14,7 @@ const Parser = @import("./Parser.zig");
 const rule = @import("./Syntax/rule.zig");
 const expr = @import("./Syntax/expr.zig");
 const Token = @import("./Token.zig");
+const Location = @import("./Location.zig");
 const V = Token.Variant;
 const Terminal = Parser.Terminal;
 const optToOpt = Parser.optToOpt;
@@ -33,7 +34,7 @@ const Inputs = DoubleSlice(Input, max_inputs);
 const Outputs = DoubleSlice(Output, max_outputs);
 const InputFields = DoubleSlice(BuiltinValue, max_fields);
 const OutputFields = DoubleSlice(BuiltinValue, max_fields);
-const ExpectedOutputs = DoubleSlice(Output, max_expected_outputs);
+const ExpectedOutputs = DoubleSlice(ExpectedOutput, max_expected_outputs);
 
 reporter: *Reporter,
 preprocessor: *Preprocessor,
@@ -64,6 +65,11 @@ pub const Output = struct {
     fields: OutputFields,
 };
 
+pub const ExpectedOutput = struct {
+    location: Location,
+    fields: OutputFields,
+};
+
 pub const InvertableSortField = struct {
     sort_field: SortField,
     invert: bool,
@@ -90,6 +96,26 @@ fn match(self: *QueryEngine, namespace: Namespace, namespaced_rule: Preprocessor
 
     _ = namespace;
     _ = namespaced_rule;
+}
+
+pub fn compareExpectedOutputs(self: *QueryEngine, namespace: Namespace, location: Location) !void {
+    if (self.expected_outputs.used != self.outputs.used) {
+        try self.reporter.queryTestWrongResultCount(namespace, self.expected_outputs.used, self.outputs.used, location);
+        return error.QueryTestWrongResultCount;
+    } else {
+        for (self.expected_outputs.slicedBuffer(), self.outputs.slicedBuffer()) |expected_output, output| {
+            if (expected_output.fields.used != output.fields.used) {
+                // TODO error wrong field count
+                return error.TODO_wrong_field_count;
+            } else {
+                for (expected_output.fields.slicedBuffer(), output.fields.slicedBuffer()) |expected_field, field| {
+                    if (!std.meta.eql(expected_field, field)) {
+                        return error.TODO_mismatching_field_value;
+                    }
+                }
+            }
+        }
+    }
 }
 
 pub fn runQueryTest(self: *QueryEngine, namespace: Namespace, query_test: QueryTest) !void {
@@ -146,6 +172,7 @@ pub fn runQueryTest(self: *QueryEngine, namespace: Namespace, query_test: QueryT
 
     for (query_test.expected_output_rule_heads.sep_items) |rule_head| {
         const expected_output = try self.expected_outputs.create();
+        expected_output.location = Preprocessor.namespacedIdLocation(rule_head.namespaced_ident);
         expected_output.fields.reset();
 
         for (rule_head.literal_values.sep_items) |literal_value| {
@@ -154,6 +181,8 @@ pub fn runQueryTest(self: *QueryEngine, namespace: Namespace, query_test: QueryT
     }
 
     try self.match(namespace, namespaced_rule);
+
+    try self.compareExpectedOutputs(namespace, query_test._5.location);
 }
 
 pub fn runQueryTests(self: *QueryEngine, imported_items: []const Importer.ImportedItem) !bool {
@@ -188,8 +217,9 @@ pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Pr
     }
 
     const expected_outputs = try ExpectedOutputs.alloc(allocator);
-    for (expected_outputs.buffer) |*output| {
-        output.fields = try OutputFields.alloc(allocator);
+    for (expected_outputs.buffer) |*expected_output| {
+        expected_output.location = Location.zero;
+        expected_output.fields = try OutputFields.alloc(allocator);
     }
 
     matcher.* = .{

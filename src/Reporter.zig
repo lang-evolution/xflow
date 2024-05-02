@@ -364,6 +364,10 @@ pub fn testFailedExpect(self: *Reporter, file: Namespace, location: Location, ac
     try self.reportAtLocation(file, try allocPrint(self.allocator, "expected '{s}' to equal '{s}'", .{actual, expected}), location);
 }
 
+pub fn queryTestWrongResultCount(self: *Reporter, file: Namespace, expected_count: u32, actual_count: u32, location: Location) !void {
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "query expected {} items but got {}", .{expected_count, actual_count}), location);
+}
+
 pub fn parseFailures(self: *Reporter, file: Namespace, failure_options: Parser.FailureOptions) !void {
     if (failure_options.found) |found| {
         const location = found.location;
