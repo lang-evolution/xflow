@@ -536,7 +536,7 @@ fn validateBodyFieldVariantType(self: *Preprocessor, namespace: Namespace, varia
     }
 }
 
-fn initCheckBodyField(allocator: std.mem.Allocator, rules: std.ArrayList(Namespaced(Syntax.Rule))) !std.ArrayList(CheckBodyField) {
+fn initCheckBodyFields(allocator: std.mem.Allocator, rules: std.ArrayList(Namespaced(Syntax.Rule))) !std.ArrayList(CheckBodyField) {
     var check_body_fields = std.ArrayList(CheckBodyField).init(allocator);
 
     for (rules.items) |namespaced_rule| {
@@ -1451,8 +1451,7 @@ fn validateSaveOrDeleteStruct(self: *Preprocessor, namespace: Namespace, save_st
             const ty_to_str = try typeToString(self.allocator, ty);
 
             for (self.check_body_fields.items) |inner_check_body_field| {
-                if (namespace.hash == inner_check_body_field.namespace.hash and
-                    compareNamespacedIdentifiers(save_struct_expr.namespaced_id, inner_check_body_field.clause_name) and
+                if (try self.compareNamespacedIdentifiers(namespace, save_struct_expr.namespaced_id, inner_check_body_field.namespace, inner_check_body_field.clause_name) and
                     value_index == inner_check_body_field.attribute_index)
                 {
                     const other_ty = try self.validateBodyFieldVariantType(namespace, inner_check_body_field.variant);
@@ -1900,17 +1899,12 @@ fn validateClauseType(self: *Preprocessor, namespace: Namespace, ty: Terminal(V.
 //     }
 // }
 
-pub fn compareNamespacedIdentifiers(id0: expr.NamespacedIdentifier, id1: expr.NamespacedIdentifier) bool {
-    if (id0.sep_items.len != id1.sep_items.len) {
-        return false;
-    } else {
-        for (id0.sep_items, id1.sep_items) |item0, item1| {
-            if (!std.mem.eql(u8, item0.term_value.?, item1.term_value.?)) {
-                return false;
-            }
-        }
-        return true;
-    }
+pub fn compareNamespacedIdentifiers(self: *Preprocessor, importer_namespace0: Namespace, id0: expr.NamespacedIdentifier, importer_namespace1: Namespace, id1: expr.NamespacedIdentifier) !bool {
+    const resolved_ident0 = try self.resolvedIdent(importer_namespace0, id0);
+    const resolved_ident1 = try self.resolvedIdent(importer_namespace1, id1);
+
+    return resolved_ident0.resolved_namespace.hash == resolved_ident1.resolved_namespace.hash and
+        std.mem.eql(u8, resolved_ident0.ident.name, resolved_ident1.ident.name);
 }
 
 pub fn namespacedIdToString(allocator: std.mem.Allocator, id: expr.NamespacedIdentifier) []const u8 {
@@ -1966,7 +1960,7 @@ fn validateRules(self: *Preprocessor) !void {
         }
     }
 
-    // // ensure at least one body field is primary
+    // ensure at least one body field is primary
 
     for (self.rules.items) |namespaced_rule| {
         const inner_rule = namespaced_rule.value;
@@ -1993,9 +1987,10 @@ fn validateRules(self: *Preprocessor) !void {
 
     for (self.rules.items) |namespaced_rule| {
         const inner_rule = namespaced_rule.value;
+        const namespace = namespaced_rule.namespace;
         for (inner_rule.body.sep_items, 0..) |body_clause, index| {
             for (inner_rule.body.sep_items, 0..) |inner_body_clause, inner_index| {
-                if (index != inner_index and compareNamespacedIdentifiers(body_clause.namespaced_ident, inner_body_clause.namespaced_ident)) {
+                if (index != inner_index and try self.compareNamespacedIdentifiers(namespace, body_clause.namespaced_ident, namespace, inner_body_clause.namespaced_ident)) {
                     if (self.reporter) |reporter| {
                         const location0 = namespacedIdLocation(body_clause.namespaced_ident);
                         const location1 = namespacedIdLocation(inner_body_clause.namespaced_ident);
@@ -2027,7 +2022,7 @@ fn validateRules(self: *Preprocessor) !void {
 
     for (self.check_body_fields.items, 0..) |field, index| {
         for (self.check_body_fields.items, 0..) |inner_field, inner_index| {
-            if (index != inner_index and field.namespace.hash == inner_field.namespace.hash) {
+            if (index != inner_index) {
                 const field_ty = try self.validateBodyFieldVariantType(field.namespace, field.variant);
                 const inner_field_ty = try self.validateBodyFieldVariantType(inner_field.namespace, inner_field.variant);
 
@@ -2037,7 +2032,7 @@ fn validateRules(self: *Preprocessor) !void {
                 // for a rule, all the field names of clauses need to have same type
 
                 if (std.mem.eql(u8, field.rule.term_value.?, inner_field.rule.term_value.?) and
-                    compareNamespacedIdentifiers(field.clause_name, inner_field.clause_name) and
+                    try self.compareNamespacedIdentifiers(field.namespace, field.clause_name, inner_field.namespace, inner_field.clause_name) and
                     field.attribute_index == inner_field.attribute_index)
                 {
                     if (!compareTypes(field_ty, inner_field_ty)) {
@@ -2066,12 +2061,12 @@ fn validateRules(self: *Preprocessor) !void {
 
                 // for a clause, all field indexes need to have same primariness and type (and fields need to have same length)
 
-                if (compareNamespacedIdentifiers(field.clause_name, inner_field.clause_name)) {
+                if (try self.compareNamespacedIdentifiers(field.namespace, field.clause_name, inner_field.namespace, inner_field.clause_name)) {
                     if (field.attribute_len != inner_field.attribute_len) {
                         if (self.reporter) |reporter| {
                             const location0 = namespacedIdLocation(field.clause_name);
                             const location1 = namespacedIdLocation(inner_field.clause_name);
-                            try reporter.preprocessorFieldLenMismatch(field.namespace, location0, field.attribute_len, location1, inner_field.attribute_len);
+                            try reporter.preprocessorFieldLenMismatch(field.namespace, inner_field.namespace, location0, field.attribute_len, location1, inner_field.attribute_len);
                         }
                         return error.PreprocessorFieldLenMismatch;
                     }
@@ -2488,6 +2483,56 @@ pub fn createDeclaration(variant: DeclarationVariant, namespace: Namespace, name
     };
 }
 
+pub const ResolvedIdent = struct {
+    importer_namespace: Namespace,
+    resolved_namespace: Namespace,
+    ident: NameAndLocation,
+};
+
+pub fn resolvedIdent(self: *Preprocessor, importer_namespace: Namespace, namespaced_ident: expr.NamespacedIdentifier) !ResolvedIdent {
+    const items = namespaced_ident.sep_items;
+    if (items.len == 1) {
+        return .{
+            .importer_namespace = importer_namespace,
+            .resolved_namespace = importer_namespace,
+            .ident = .{
+                .name = items[0].term_value.?,
+                .location = items[0].location,
+            },
+        };
+    } else if (items.len == 2) {
+        var found_import: ?NamespacedImport = null;
+        for (self.imports.items) |inner_import| {
+            if (std.mem.eql(u8, inner_import.value.name.term_value.?, items[0].term_value.?) and
+                inner_import.namespace.hash == importer_namespace.hash)
+            {
+                found_import = inner_import;
+            }
+        }
+
+        if (found_import) |inner_found_import| {
+            return .{
+                .importer_namespace = importer_namespace,
+                .resolved_namespace = inner_found_import.import_namespace,
+                .ident = .{
+                    .name = items[1].term_value.?,
+                    .location = items[1].location,
+                },
+            };
+        } else {
+            if (self.reporter) |reporter| {
+                try reporter.preprocessorImportMissing(importer_namespace, items[0].term_value.?, items[0].location);
+            }
+            return error.PreprocessorImportMissing;
+        }
+    } else {
+        if (self.reporter) |reporter| {
+            try reporter.preprocessorMaxOneProperty(importer_namespace, Location.range(items[0].location, items[items.len - 1].location));
+        }
+        return error.PreprocessorMaxOneProperty;
+    }
+}
+
 pub fn initDeclarations(self: *Preprocessor) !std.ArrayList(Declaration) {
     var declarations = std.ArrayList(Declaration).init(self.allocator);
 
@@ -2495,31 +2540,10 @@ pub fn initDeclarations(self: *Preprocessor) !std.ArrayList(Declaration) {
         try declarations.append(try createDeclaration(.{ .rule = inner_rule.value }, inner_rule.namespace, inner_rule.value.head.name));
 
         for (inner_rule.value.body.sep_items) |body_clause| {
-            const items = body_clause.namespaced_ident.sep_items;
-            if (items.len == 1) {
-                try declarations.append(try createDeclaration(.{ .body_clause = body_clause }, inner_rule.namespace, items[0]));
-            } else if (items.len == 2) {
-                var found_import: ?NamespacedImport = null;
-                for (self.imports.items) |inner_import| {
-                    if (std.mem.eql(u8, inner_import.value.name.term_value.?, items[0].term_value.?)) {
-                        found_import = inner_import;
-                    }
-                }
-
-                if (found_import) |inner_found_import| {
-                    try declarations.append(try createDeclaration(.{ .body_clause = body_clause }, inner_found_import.namespace, items[1]));
-                } else {
-                    if (self.reporter) |reporter| {
-                        try reporter.preprocessorImportMissing(inner_rule.namespace, items[0].term_value.?, items[0].location);
-                    }
-                    return error.PreprocessorImportMissing;
-                }
-            } else {
-                if (self.reporter) |reporter| {
-                    try reporter.preprocessorMaxOneProperty(inner_rule.namespace, Location.range(items[0].location, items[items.len - 1].location));
-                }
-                return error.PreprocessorMaxOneProperty;
-            }
+            const namespaced_ident = body_clause.namespaced_ident;
+            const items = namespaced_ident.sep_items;
+            const resolved_ident = try self.resolvedIdent(inner_rule.namespace, namespaced_ident);
+            try declarations.append(try createDeclaration(.{ .body_clause = body_clause }, resolved_ident.resolved_namespace, items[items.len - 1]));
         }
     }
 
@@ -2582,7 +2606,7 @@ pub fn init(allocator: std.mem.Allocator, items: std.ArrayList(Importer.Imported
         .migrator = migrator,
         .builtin_functions = try BuiltinFunctions.init(allocator),
         .body_clauses = try initBodyClauses(allocator, rules),
-        .check_body_fields = try initCheckBodyField(allocator, rules),
+        .check_body_fields = undefined,
         .id_instances = std.ArrayList(IdInstanceScan).init(allocator),
         .single_save_id_instances = undefined,
         // .for_loop_associated_actions = undefined,
@@ -2593,6 +2617,7 @@ pub fn init(allocator: std.mem.Allocator, items: std.ArrayList(Importer.Imported
     };
 
     preprocessor.declarations = try preprocessor.initDeclarations();
+    preprocessor.check_body_fields = try initCheckBodyFields(allocator, rules);
 
     try preprocessor.validateDeclarations();
     try preprocessor.validateFunctions();
