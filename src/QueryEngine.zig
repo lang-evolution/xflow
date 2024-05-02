@@ -22,6 +22,7 @@ const copyIntoBuiltinString = Preprocessor.copyIntoBuiltinString;
 const max_reducers = 32;
 const max_inputs = 1024 * 32;
 const max_outputs = 1024 * 32;
+const max_expected_outputs = 128;
 
 const QueryEngine = @This();
 
@@ -32,6 +33,7 @@ const Inputs = DoubleSlice(Input, max_inputs);
 const Outputs = DoubleSlice(Output, max_outputs);
 const InputFields = DoubleSlice(BuiltinValue, max_fields);
 const OutputFields = DoubleSlice(BuiltinValue, max_fields);
+const ExpectedOutputs = DoubleSlice(Output, max_expected_outputs);
 
 reporter: *Reporter,
 preprocessor: *Preprocessor,
@@ -40,6 +42,7 @@ sort_fields: SortFields,
 page: Page,
 inputs: Inputs,
 outputs: Outputs,
+expected_outputs: ExpectedOutputs,
 
 pub const BodyPropertyBinding = struct {
     matched: bool,
@@ -87,8 +90,6 @@ fn match(self: *QueryEngine, namespace: Namespace, namespaced_rule: Preprocessor
 
     _ = namespace;
     _ = namespaced_rule;
-
-    return error.NotImplented;
 }
 
 pub fn runQueryTest(self: *QueryEngine, namespace: Namespace, query_test: QueryTest) !void {
@@ -129,6 +130,7 @@ pub fn runQueryTest(self: *QueryEngine, namespace: Namespace, query_test: QueryT
     const namespaced_rule = try self.preprocessor.namespacedIdentifierMatchesDeclaration(rule.Rule, namespace, query_test.expected_output_rule_heads.sep_items[0].namespaced_ident);
 
     self.inputs.reset();
+    self.expected_outputs.reset();
 
     for (query_test.input_clauses.sep_items) |input_clause| {
         const clause_hash = Preprocessor.calcNamespacedIdentHash(input_clause.namespaced_ident);
@@ -139,6 +141,15 @@ pub fn runQueryTest(self: *QueryEngine, namespace: Namespace, query_test: QueryT
 
         for (input_clause.literal_values.sep_items) |literal_value| {
             try input.fields.append(try Preprocessor.literalExprToBuiltin(literal_value));
+        }
+    }
+
+    for (query_test.expected_output_rule_heads.sep_items) |rule_head| {
+        const expected_output = try self.expected_outputs.create();
+        expected_output.fields.reset();
+
+        for (rule_head.literal_values.sep_items) |literal_value| {
+            try expected_output.fields.append(try Preprocessor.literalExprToBuiltin(literal_value));
         }
     }
 
@@ -176,6 +187,11 @@ pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Pr
         output.fields = try OutputFields.alloc(allocator);
     }
 
+    const expected_outputs = try ExpectedOutputs.alloc(allocator);
+    for (expected_outputs.buffer) |*output| {
+        output.fields = try OutputFields.alloc(allocator);
+    }
+
     matcher.* = .{
         .reporter = reporter,
         .preprocessor = preprocessor,
@@ -184,6 +200,7 @@ pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Pr
         .page = Page.default,
         .inputs = inputs,
         .outputs = outputs,
+        .expected_outputs = expected_outputs,
     };
     return matcher;
 }
