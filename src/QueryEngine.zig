@@ -28,7 +28,7 @@ const Fields = DoubleSlice(BuiltinValue, max_fields);
 const ReducerBindings = DoubleSlice(BuiltinValue, max_reducers);
 const SortFields = DoubleSlice(InvertableSortField, max_fields);
 const Inputs = DoubleSlice(Input, max_inputs);
-const Outputs = DoubleSlice(Output, max_inputs);
+const Outputs = DoubleSlice(Output, max_outputs);
 const InputFields = DoubleSlice(BuiltinValue, max_fields);
 const OutputFields = DoubleSlice(BuiltinValue, max_fields);
 
@@ -74,13 +74,12 @@ pub const Page = struct {
     page: usize,
     size: usize,
 
-    const default = .{
+    pub const default = .{
         .page = 0,
         .size = std.math.maxInt(usize),
     };
 };
 
-// fn match(comptime OutputSize: usize, self: *Matcher, inputs: []Fields, outputs: *DoubleSlice(OutputSize, Fields), rule_hash: u64, initial_field_values: [max_fields]?BuiltinValue, sort: Sort, page: Page) !void {
 fn match(self: *QueryEngine, namespace: Namespace, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
     // var rule: ?
 

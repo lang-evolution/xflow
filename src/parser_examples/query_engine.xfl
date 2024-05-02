@@ -1,4 +1,4 @@
-Total(session, id, total: sum(acc_int, value)) :- SumInput(@session: Session, @id: Id, value: Int, alwaysOne()).
+Total(session, total: sum(acc_int, value)) :- SumInput(@session: Session, @id: Id, value: Int, alwaysOne()).
 
 fn sum(prev: Int, next: Int) Int {
     return prev + next;
@@ -14,14 +14,16 @@ query_test "query" {
     page(0,10)
 
     inputs {
-        SumInput(100, 0, 11, 2),
-        SumInput(100, 0, 33, 1),
-        SumInput(100, 0, 22, 1),
-        SumInput(200, 0, 5, 1),
+        // Discard this - last value is not 1
+        SumInput(100, 1, 11, 2),
+        
+        SumInput(100, 2, 33, 1),
+        SumInput(100, 3, 22, 1),
+        SumInput(200, 4, 5, 1),
     }
 
     expected_outputs {
-        Total(100, 0, 55),
-        Total(200, 0, 5),
+        Total(100, 55),
+        Total(200, 5),
     }
 }
