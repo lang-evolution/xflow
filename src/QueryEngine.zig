@@ -12,6 +12,7 @@ const BuiltinString = Preprocessor.BuiltinString;
 const Migrator = @import("./Migrator.zig");
 const Parser = @import("./Parser.zig");
 const rule = @import("./Syntax/rule.zig");
+const expr = @import("./Syntax/expr.zig");
 const Token = @import("./Token.zig");
 const V = Token.Variant;
 const Terminal = Parser.Terminal;
@@ -81,19 +82,13 @@ pub const Page = struct {
 };
 
 fn match(self: *QueryEngine, namespace: Namespace, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
-    // var rule: ?
-
     self.reducer_bindings.reset();
+    self.outputs.reset();
 
     _ = namespace;
     _ = namespaced_rule;
 
-    // _ = inputs;
-    // _ = outputs;
-    // _ = rule_hash;
-    // _ = initial_field_values;
-
-    // return error.NotImplented;
+    return error.NotImplented;
 }
 
 pub fn runQueryTest(self: *QueryEngine, namespace: Namespace, query_test: QueryTest) !void {
@@ -132,6 +127,20 @@ pub fn runQueryTest(self: *QueryEngine, namespace: Namespace, query_test: QueryT
     }
 
     const namespaced_rule = try self.preprocessor.namespacedIdentifierMatchesDeclaration(rule.Rule, namespace, query_test.expected_output_rule_heads.sep_items[0].namespaced_ident);
+
+    self.inputs.reset();
+
+    for (query_test.input_clauses.sep_items) |input_clause| {
+        const clause_hash = Preprocessor.calcNamespacedIdentHash(input_clause.namespaced_ident);
+
+        const input = try self.inputs.create();
+        input.clause_hash = clause_hash;
+        input.fields.reset();
+
+        for (input_clause.literal_values.sep_items) |literal_value| {
+            try input.fields.append(try Preprocessor.literalExprToBuiltin(literal_value));
+        }
+    }
 
     try self.match(namespace, namespaced_rule);
 }

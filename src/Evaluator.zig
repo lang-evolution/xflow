@@ -160,23 +160,7 @@ pub fn evalValue(self: *Evaluator, namespace: Namespace, value: expr.Value, vari
             }
         },
         .literal => |literal| {
-            switch (literal) {
-                .string => |string| {
-                    return .{ .string = Preprocessor.copyIntoBuiltinString(string.term_value.?) };
-                },
-                .int => |int| {
-                    return .{ .int = try std.fmt.parseInt(i64, int.term_value.?, 10) };
-                },
-                .float => |float| {
-                    return .{ .float = try std.fmt.parseFloat(f64, float.term_value.?) };
-                },
-                .boolean => |boolean| {
-                    switch (boolean) {
-                        .value_false => return .{ .boolean = false },
-                        .value_true => return .{ .boolean = true },
-                    }
-                },
-            }
+            return try Preprocessor.literalExprToBuiltin(literal);
         },
         .math_op => |math_op| {
             const left_value = outer: {

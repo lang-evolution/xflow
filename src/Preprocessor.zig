@@ -457,6 +457,26 @@ pub fn literalToString(allocator: std.mem.Allocator, literal: expr.LiteralValue)
     }
 }
 
+pub fn literalExprToBuiltin(literal: expr.LiteralValue) !BuiltinValue {
+    switch (literal) {
+        .string => |string| {
+            return .{ .string = Preprocessor.copyIntoBuiltinString(string.term_value.?) };
+        },
+        .int => |int| {
+            return .{ .int = try std.fmt.parseInt(i64, int.term_value.?, 10) };
+        },
+        .float => |float| {
+            return .{ .float = try std.fmt.parseFloat(f64, float.term_value.?) };
+        },
+        .boolean => |boolean| {
+            switch (boolean) {
+                .value_false => return .{ .boolean = false },
+                .value_true => return .{ .boolean = true },
+            }
+        },
+    }
+}
+
 pub const BodyFieldVariable = struct {
     primary_key: ?Terminal(V.AT),
     name: Terminal(V.IDENTIFIER),
