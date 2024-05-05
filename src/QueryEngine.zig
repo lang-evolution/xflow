@@ -109,7 +109,7 @@ fn scanPrimaryKeys(self: *QueryEngine) !void {
     while (index > 0) {
         index -= 1;
 
-        var input = self.inputs.buffer[index];
+        var input = &self.inputs.buffer[index];
 
         if (input.active) {
             var found_existing_key = false;
@@ -169,8 +169,12 @@ fn match(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)
     self.reducer_bindings.reset();
     self.outputs.reset();
 
-    try self.scanPrimaryKeys();
     try self.discardMismatchingInputs(namespaced_rule);
+    try self.scanPrimaryKeys();
+
+    for (self.inputs.slicedBuffer(), 0..) |input, index| {
+        std.debug.print("\nactive {}, index {}, hash {}\n", .{input.active, index, input.primary_keys_hash});
+    }
 }
 
 pub fn compareExpectedOutputs(self: *QueryEngine, namespace: Namespace, location: Location) !bool {
@@ -204,7 +208,7 @@ fn calcPrimaryKeysHash(self: *QueryEngine, input_clause: QueryTestClause, namesp
                 switch (attribute) {
                     .variable => |variable| {
                         if (optToOpt(variable.primary_key)) |_| {
-                            hasher.update(&std.mem.toBytes(literal_value));
+                            hasher.update(&std.mem.toBytes(try Preprocessor.literalExprToBuiltin(literal_value)));
                         }
                     },
                     else => {},
