@@ -6,6 +6,7 @@ const Importer = @import("./Importer.zig");
 const DoubleSlice = @import("./double_slice.zig").DoubleSlice;
 const Namespace = Preprocessor.Namespace;
 const QueryTest = @import("./Syntax/test.zig").QueryTest;
+const QueryTestClause = @import("./Syntax/test.zig").QueryTestClause;
 const max_fields = Preprocessor.max_fields;
 const BuiltinValue = Preprocessor.BuiltinValue;
 const BuiltinString = Preprocessor.BuiltinString;
@@ -35,7 +36,7 @@ const Outputs = DoubleSlice(Output, max_outputs);
 const InputFields = DoubleSlice(BuiltinValue, max_fields);
 const OutputFields = DoubleSlice(BuiltinValue, max_fields);
 const ExpectedOutputs = DoubleSlice(ExpectedOutput, max_expected_outputs);
-const PrimaryKeyValues = DoubleSlice(PrimaryKeyValue, max_inputs);
+const ExistingPrimaryKeys = DoubleSlice(u64, max_inputs);
 
 reporter: *Reporter,
 preprocessor: *Preprocessor,
@@ -46,7 +47,7 @@ page: Page,
 inputs: Inputs,
 outputs: Outputs,
 expected_outputs: ExpectedOutputs,
-primary_key_values: PrimaryKeyValues,
+existing_primary_keys: ExistingPrimaryKeys,
 
 pub const PrimaryKeyValue = struct {
     key_hash: u64,
@@ -66,6 +67,7 @@ pub const Binding = union {
 
 pub const Input = struct {
     clause_hash: u64,
+    primary_keys_hash: u64,
     active: bool,
     fields: InputFields,
 };
@@ -99,13 +101,33 @@ pub const Page = struct {
     };
 };
 
-fn scanPrimaryKeys(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
-    _ = self;
-    _ = namespaced_rule;
-    // self.primary_key_values.reset();
+fn scanPrimaryKeys(self: *QueryEngine) !void {
+    self.existing_primary_keys.reset();
 
-    // for (self.inputs.slicedBuffer()) |input| {
-    // }
+    var index = self.inputs.used;
+
+    while (index > 0) {
+        index -= 1;
+
+        var input = self.inputs.buffer[index];
+
+        if (input.active) {
+            var found_existing_key = false;
+
+            for (self.existing_primary_keys.slicedBuffer()) |existing_primary_key| {
+                if (input.primary_keys_hash == existing_primary_key) {
+                    found_existing_key = true;
+                    break;
+                }
+            }
+
+            if (found_existing_key) {
+                input.active = false;
+            } else {
+                try self.existing_primary_keys.append(input.primary_keys_hash);
+            }
+        }
+    }
 }
 
 fn discardMismatchingInputs(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
@@ -147,14 +169,14 @@ fn match(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)
     self.reducer_bindings.reset();
     self.outputs.reset();
 
-    try self.scanPrimaryKeys(namespaced_rule);
+    try self.scanPrimaryKeys();
     try self.discardMismatchingInputs(namespaced_rule);
 }
 
-pub fn compareExpectedOutputs(self: *QueryEngine, namespace: Namespace, location: Location) !void {
+pub fn compareExpectedOutputs(self: *QueryEngine, namespace: Namespace, location: Location) !bool {
     if (self.expected_outputs.used != self.outputs.used) {
         try self.reporter.queryTestWrongResultCount(namespace, self.expected_outputs.used, self.outputs.used, location);
-        return error.QueryTestWrongResultCount;
+        return false;
     } else {
         for (self.expected_outputs.slicedBuffer(), self.outputs.slicedBuffer()) |expected_output, output| {
             if (expected_output.fields.used != output.fields.used) {
@@ -169,9 +191,34 @@ pub fn compareExpectedOutputs(self: *QueryEngine, namespace: Namespace, location
             }
         }
     }
+
+    return true;
 }
 
-pub fn runQueryTest(self: *QueryEngine, namespace: Namespace, query_test: QueryTest) !void {
+fn calcPrimaryKeysHash(self: *QueryEngine, input_clause: QueryTestClause, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !u64 {
+    for (namespaced_rule.value.body.sep_items) |body_clause| {
+        if (try self.preprocessor.compareNamespacedIdentifiers(namespaced_rule.namespace, body_clause.namespaced_ident, namespaced_rule.namespace, input_clause.namespaced_ident)) {
+            var hasher = std.hash.XxHash3.init(0);
+
+            for (body_clause.attributes.sep_items, input_clause.literal_values.sep_items) |attribute, literal_value| {
+                switch (attribute) {
+                    .variable => |variable| {
+                        if (optToOpt(variable.primary_key)) |_| {
+                            hasher.update(&std.mem.toBytes(literal_value));
+                        }
+                    },
+                    else => {},
+                }
+            }
+
+            return hasher.final();
+        }
+    }
+
+    return error.QueryEngineBodyClauseMismatch;
+}
+
+pub fn runQueryTest(self: *QueryEngine, namespace: Namespace, query_test: QueryTest) !bool {
     self.sort_fields.reset();
     self.page = Page.default;
 
@@ -213,11 +260,13 @@ pub fn runQueryTest(self: *QueryEngine, namespace: Namespace, query_test: QueryT
 
     for (query_test.input_clauses.sep_items) |input_clause| {
         const clause_hash = Preprocessor.calcNamespacedIdentHash(input_clause.namespaced_ident);
+        const primary_keys_hash = try self.calcPrimaryKeysHash(input_clause, namespaced_rule);
 
         const input = try self.inputs.create();
         input.active = true;
         input.clause_hash = clause_hash;
         input.fields.reset();
+        input.primary_keys_hash = primary_keys_hash;
 
         for (input_clause.literal_values.sep_items) |literal_value| {
             try input.fields.append(try Preprocessor.literalExprToBuiltin(literal_value));
@@ -236,7 +285,7 @@ pub fn runQueryTest(self: *QueryEngine, namespace: Namespace, query_test: QueryT
 
     try self.match(namespaced_rule);
 
-    try self.compareExpectedOutputs(namespace, query_test._5.location);
+    return try self.compareExpectedOutputs(namespace, query_test._5.location);
 }
 
 pub fn runQueryTests(self: *QueryEngine, imported_items: []const Importer.ImportedItem) !bool {
@@ -245,7 +294,9 @@ pub fn runQueryTests(self: *QueryEngine, imported_items: []const Importer.Import
             .test_variant => |test_variant| {
                 switch (test_variant) {
                     .query_test => |query_test| {
-                        try self.runQueryTest(imported_item.namespace, query_test);
+                        if (!try self.runQueryTest(imported_item.namespace, query_test)) {
+                            return false;
+                        }
                     },
                     else => {},
                 }
@@ -286,7 +337,7 @@ pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Pr
         .inputs = inputs,
         .outputs = outputs,
         .expected_outputs = expected_outputs,
-        .primary_key_values = try PrimaryKeyValues.alloc(allocator),
+        .existing_primary_keys = try ExistingPrimaryKeys.alloc(allocator),
     };
     return matcher;
 }
