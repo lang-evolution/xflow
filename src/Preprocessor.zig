@@ -783,22 +783,6 @@ fn validateBuiltinFunction(self: *Preprocessor, namespace: Namespace, inner_func
     }
 }
 
-fn isAccumulatorVar(name: []const u8) bool {
-    const acc_vars = &.{
-        "acc_bool",
-        "acc_float",
-        "acc_int",
-        "acc_string",
-    };
-    inline for (acc_vars) |acc_var| {
-        if (std.mem.eql(u8, acc_var, name)) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
 fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, variables: []const Variable, validation_context: ValidationContext, used_acc: *?Location) !Type {
     switch (value) {
         .not => |not_value| {
@@ -957,18 +941,6 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
                     var found_variable_ty: ?Type = null;
                     for (variables) |variable| {
                         if (std.mem.eql(u8, variable.name.term_value.?, item.term_value.?)) {
-                            if (validation_context == .rule and isAccumulatorVar(variable.name.term_value.?)) {
-                                if (used_acc.*) |inner_used_acc| {
-                                    if (!std.meta.eql(inner_used_acc, item.location)) {
-                                        if (self.reporter) |reporter| {
-                                            try reporter.preprocessorNestedAccumulator(namespace, inner_used_acc, item.location);
-                                        }
-                                        return error.PreprocessorNestedAccumulator;
-                                    }
-                                } else {
-                                    used_acc.* = item.location;
-                                }
-                            }
                             found_variable_ty = variable.ty;
                         }
                     }
@@ -1956,11 +1928,6 @@ fn validateRules(self: *Preprocessor) !void {
     for (self.rules.items) |inner_rule| {
         for (inner_rule.value.head.attributes.sep_items) |head_attribute| {
             var variables = std.ArrayList(Variable).init(self.allocator);
-
-            try variables.append(.{ .name = .{ .term_value = "acc_bool", .location = Location.zero, .variant = V.IDENTIFIER }, .mutable = false, .ty = .{ .builtin = .boolean } });
-            try variables.append(.{ .name = .{ .term_value = "acc_float", .location = Location.zero, .variant = V.IDENTIFIER }, .mutable = false, .ty = .{ .builtin = .float } });
-            try variables.append(.{ .name = .{ .term_value = "acc_int", .location = Location.zero, .variant = V.IDENTIFIER }, .mutable = false, .ty = .{ .builtin = .int } });
-            try variables.append(.{ .name = .{ .term_value = "acc_string", .location = Location.zero, .variant = V.IDENTIFIER }, .mutable = false, .ty = .{ .builtin = .string } });
 
             for (self.check_body_fields.items) |field| {
                 if (field.namespace.hash == inner_rule.namespace.hash and

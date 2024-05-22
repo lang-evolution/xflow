@@ -16,11 +16,9 @@ CommentForm(session, post_id, id, body, deleted) :-
 
 AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 
-PostCommentCount(session, post_id, count: std.count(acc_int)) :- CommentId(@session: Session, @post_id: Id, @id: Id).
+PostCommentCount(session, post_id, count: reduce(id, sum)) :- CommentId(@session: Session, @post_id: Id, @id: Id).
 
-Sum(session, id, sum: sum(acc_int, value) / sum(acc_int, value)) :- SumInput(session: Session, @id: Id, value: Int).
-
-Sum2(session, id, sum: div0(sum(acc_int, sum(acc_int, value)), sum(acc_int, value))) :- SumInput2(session: Session, @id: Id, value: Int).
+Sum(session, id, sum: reduce(value, sum)) :- SumInput(session: Session, @id: Id, value: Int).
 
 Average(session, id, avg: 1 + 1) :- SumInput3(@session: Session, @id: Id, value: Int, alwaysOne()).
 
