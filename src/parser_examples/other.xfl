@@ -1,3 +1,7 @@
 // import "./something.xfl"
 
 // fn sum(prev: Int
+
+fn redWrong(prev: Float, _next: Id) Int {
+    return 1;
+}

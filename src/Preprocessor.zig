@@ -1916,8 +1916,11 @@ fn validateRules(self: *Preprocessor) !void {
 
             switch (head_attribute) {
                 .reduce => |reduce| {
-                    // find function
+
+                    const reduced_name_and_location = try namespacedIdentifierToNameAndLocation(self.allocator, reduce.reduce_function);
                     
+                    // find function
+
                     const namespaced_inner_function = try self.namespacedIdentifierMatchesDeclaration(function.Function, inner_rule.namespace, reduce.reduce_function);
                     const inner_function = namespaced_inner_function.value;
 
@@ -1932,23 +1935,30 @@ fn validateRules(self: *Preprocessor) !void {
 
                     if (optToOpt(inner_function.args)) |args| {
                         arg_count = args.sep_items.len;
+
+                        if (arg_count == 2) {
+                            
+                            // ensure the function return type is the same as the first arg type
+
+                            const first_arg_ty = try self.validateTypeIdentifier(namespaced_inner_function.namespace, args.sep_items[0].ty);
+
+                            if (!compareTypes(return_ty, first_arg_ty)) {
+                                if (self.reporter) |reporter| {
+                                    try reporter.preprocessorReducerTypeMismatch(inner_rule.namespace, namespaced_inner_function.namespace, reduced_name_and_location, args.sep_items[0].ty, inner_function.return_type);
+                                }
+                                return error.PreprocessorReducerTypeMismatch;
+                            }
+
+                            // ensure the second argument to 'reduce' has a type equal to the second argument of the function
+                        }
                     }
 
                     if (arg_count != 2) {
                         if (self.reporter) |reporter| {
-                            try reporter.preprocessorWrongReducerArgCount(inner_rule.namespace, namespaced_inner_function.namespace, try namespacedIdentifierToNameAndLocation(self.allocator, reduce.reduce_function), arg_count, inner_function.name.location);
+                            try reporter.preprocessorWrongReducerArgCount(inner_rule.namespace, namespaced_inner_function.namespace, reduced_name_and_location, arg_count, inner_function.name.location);
                         }
                         return error.PreprocessorWrongReducerArgCount;
                     }
-
-                    // ensure the function return type is the same as the first arg type
-
-                    // ensure the second argument to 'reduce' has a type equal to the second argument of the function
-
-                    // var found_func: ?Namespaced(function.Function) = null;
-
-                    // for (self.functions.items) |func| {
-                    // }
                 },
                 .value => |inner_value| {
                     var combined_variables = std.ArrayList(Variable).init(self.allocator);

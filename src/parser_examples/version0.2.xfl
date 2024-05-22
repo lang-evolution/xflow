@@ -16,7 +16,7 @@ CommentForm(session, post_id, id, body, deleted) :-
 
 AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 
-PostCommentCount(session, post_id, count: reduce(alwaysOne, session), count2: count / 2) :- CommentId(@session: Session, @post_id: Id, @id: Id).
+PostCommentCount(session, post_id, count: reduce(other.redWrong, session), count2: count / 2) :- CommentId(@session: Session, @post_id: Id, @id: Id).
 
 Sum(session, id, sum: reduce(redSum, value)) :- SumInput(session: Session, @id: Id, value: Int).
 
