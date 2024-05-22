@@ -1916,9 +1916,25 @@ fn validateRules(self: *Preprocessor) !void {
 
             switch (head_attribute) {
                 .reduce => |reduce| {
-                    const inner_value = try terminalToValue(self.allocator, reduce.body_property);
-                    const ty = try self.validateValue(inner_rule.namespace, inner_value, variables.items, .rule);
-                    try reduced_variables.append(.{ .name = reduce.name, .mutable = false, .ty = ty });
+                    // const inner_value = try terminalToValue(self.allocator, reduce.body_property);
+                    // const ty = try self.validateValue(inner_rule.namespace, inner_value, variables.items, .rule);
+                    // try reduced_variables.append(.{ .name = reduce.name, .mutable = false, .ty = ty });
+
+                    // find function
+                    
+                    const namespaced_inner_function = try self.namespacedIdentifierMatchesDeclaration(function.Function, inner_rule.namespace, reduce.reduce_function);
+                    const inner_function = namespaced_inner_function.value;
+
+                    // add function return type to reduced_variables
+
+                    const return_ty = try self.validateTypeIdentifier(namespaced_inner_function.namespace, inner_function.return_type);
+                    try reduced_variables.append(.{ .name = reduce.name, .mutable = false, .ty = return_ty });
+                    
+
+                    // var found_func: ?Namespaced(function.Function) = null;
+
+                    // for (self.functions.items) |func| {
+                    // }
                 },
                 .value => |inner_value| {
                     var combined_variables = std.ArrayList(Variable).init(self.allocator);

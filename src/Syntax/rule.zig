@@ -18,7 +18,7 @@ pub const HeadAttributeReduce = struct {
     _0: Terminal(V.COLON),
     _1: Terminal(V.KEYWORD_REDUCE),
     _2: Terminal(V.LEFT_BRACE),
-    reduce_function: Terminal(V.IDENTIFIER),
+    reduce_function: expr.Property,
     _3: Terminal(V.COMMA),
     body_property: Terminal(V.IDENTIFIER),
     _4: Terminal(V.RIGHT_BRACE),
