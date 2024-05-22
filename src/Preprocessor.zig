@@ -1916,10 +1916,6 @@ fn validateRules(self: *Preprocessor) !void {
 
             switch (head_attribute) {
                 .reduce => |reduce| {
-                    // const inner_value = try terminalToValue(self.allocator, reduce.body_property);
-                    // const ty = try self.validateValue(inner_rule.namespace, inner_value, variables.items, .rule);
-                    // try reduced_variables.append(.{ .name = reduce.name, .mutable = false, .ty = ty });
-
                     // find function
                     
                     const namespaced_inner_function = try self.namespacedIdentifierMatchesDeclaration(function.Function, inner_rule.namespace, reduce.reduce_function);
@@ -1929,7 +1925,25 @@ fn validateRules(self: *Preprocessor) !void {
 
                     const return_ty = try self.validateTypeIdentifier(namespaced_inner_function.namespace, inner_function.return_type);
                     try reduced_variables.append(.{ .name = reduce.name, .mutable = false, .ty = return_ty });
-                    
+
+                    // ensure function has the right amount of arguments
+
+                    var arg_count: usize = 0;
+
+                    if (optToOpt(inner_function.args)) |args| {
+                        arg_count = args.sep_items.len;
+                    }
+
+                    if (arg_count != 2) {
+                        if (self.reporter) |reporter| {
+                            try reporter.preprocessorWrongReducerArgCount(inner_rule.namespace, namespaced_inner_function.namespace, try namespacedIdentifierToNameAndLocation(self.allocator, reduce.reduce_function), arg_count, inner_function.name.location);
+                        }
+                        return error.PreprocessorWrongReducerArgCount;
+                    }
+
+                    // ensure the function return type is the same as the first arg type
+
+                    // ensure the second argument to 'reduce' has a type equal to the second argument of the function
 
                     // var found_func: ?Namespaced(function.Function) = null;
 

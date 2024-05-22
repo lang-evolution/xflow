@@ -360,6 +360,11 @@ pub fn preprocessorInvalidBodyClauseImport(self: *Reporter, file: Namespace, bod
     try self.reportAtLocation(file, try allocPrint(self.allocator, "body clause '{s}' does not exist on import '{s}'", .{ body_clause.term_value.?, import.term_value.? }), body_clause.location);
 }
 
+pub fn preprocessorWrongReducerArgCount(self: *Reporter, ref_file: Namespace, decl_file: Namespace, func_ref: NameAndLocation, arg_count: usize, func_decl: Location) !void {
+    try self.reportAtLocation(ref_file, try allocPrint(self.allocator, "'reduce'd function always takes exactly 2 arguments - here it got {}", .{ arg_count }), func_ref.location);
+    try self.reportAtLocation(decl_file, try allocPrint(self.allocator, "function '{s}' was defined here", .{ func_ref.name }), func_decl);
+}
+
 pub fn testFailedName(self: *Reporter, file: Namespace, name: Terminal(V.QUOTED_TEXT)) !void {
     try self.reportAtLocation(file, try allocPrint(self.allocator, "test '{s}' failed", .{name.term_value.?}), name.location);
 }
