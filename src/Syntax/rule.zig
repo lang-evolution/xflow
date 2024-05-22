@@ -13,6 +13,17 @@ const Scanner = @import("../Scanner.zig");
 const expr = @import("./expr.zig");
 const Namespace = @import("../Preprocessor.zig").Namespace;
 
+pub const HeadAttributeReduce = struct {
+    name: Terminal(V.IDENTIFIER),
+    _0: Terminal(V.COLON),
+    _1: Terminal(V.KEYWORD_REDUCE),
+    _2: Terminal(V.LEFT_BRACE),
+    body_property: Terminal(V.IDENTIFIER),
+    _3: Terminal(V.COMMA),
+    reduce_function: Terminal(V.IDENTIFIER),
+    _4: Terminal(V.RIGHT_BRACE),
+};
+
 pub const HeadAttributeValue = struct {
     name: Terminal(V.IDENTIFIER),
     _0: Terminal(V.COLON),
@@ -20,6 +31,7 @@ pub const HeadAttributeValue = struct {
 };
 
 pub const HeadAtribute = union(enum) {
+    reduce: HeadAttributeReduce,
     value: HeadAttributeValue,
     body_property: Terminal(V.IDENTIFIER),
 };

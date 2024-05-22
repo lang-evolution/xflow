@@ -16,9 +16,9 @@ CommentForm(session, post_id, id, body, deleted) :-
 
 AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 
-PostCommentCount(session, post_id, count: reduce(id, sum)) :- CommentId(@session: Session, @post_id: Id, @id: Id).
+PostCommentCount(session, post_id, count: reduce(id, redSum), count2: count / 2) :- CommentId(@session: Session, @post_id: Id, @id: Id).
 
-Sum(session, id, sum: reduce(value, sum)) :- SumInput(session: Session, @id: Id, value: Int).
+Sum(session, id, sum: reduce(value, redSum)) :- SumInput(session: Session, @id: Id, value: Int).
 
 Average(session, id, avg: 1 + 1) :- SumInput3(@session: Session, @id: Id, value: Int, alwaysOne()).
 
@@ -35,6 +35,10 @@ migrate {
     PostDeleted(session, id, false) = PostId(session, id).
 
     PostDelete(session, id, deleted, now) = PostDeleted(sesssion, id, alwaysTrue()).
+}
+
+fn redSum(prev: Int, next: Int) Int {
+    return prev + next;
 }
 
 fn div0(a: Int, b: Int) Int {
@@ -101,10 +105,6 @@ fn count(prev: Int) Int {
 
 fn addOneToFloat(float: Float) Float {
     return (float + 1.0) * 1.0;
-}
-
-fn sum(prev: Int, next: Int) Int {
-    return prev + next;
 }
 
 fn max(prev: Int, next: Int) Int {

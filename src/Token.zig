@@ -63,6 +63,7 @@ pub const Variant = enum {
     KEYWORD_INPUTS,
     KEYWORD_EXPECTED_OUTPUTS,
     KEYWORD_NAMESPACE,
+    KEYWORD_REDUCE,
 
     KEYWORD_TRUE,
     KEYWORD_FALSE,
@@ -133,6 +134,7 @@ pub fn stringify(variant: Variant) []const u8 {
         .KEYWORD_INPUTS => "keyword inputs",
         .KEYWORD_EXPECTED_OUTPUTS => "keyword expected_outputs",
         .KEYWORD_NAMESPACE => "keyword namespace",
+        .KEYWORD_REDUCE => "keyword reduce",
 
         .KEYWORD_TRUE => "keyword true",
         .KEYWORD_FALSE => "keyword false",

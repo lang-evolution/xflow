@@ -396,6 +396,8 @@ fn scanToken(self: *Scanner) void {
                 self.appendToken(V.KEYWORD_EXPECTED_OUTPUTS);
             } else if (self.matchKeyword("namespace", false)) {
                 self.appendToken(V.KEYWORD_NAMESPACE);
+            } else if (self.matchKeyword("reduce", false)) {
+                self.appendToken(V.KEYWORD_REDUCE);
             } else if (validNumberStartingChar(c)) {
                 self.number();
             } else if (validIdentifierFirstChar(c)) {
