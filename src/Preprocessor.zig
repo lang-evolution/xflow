@@ -1898,6 +1898,8 @@ pub fn namespacedIdLocation(id: expr.NamespacedIdentifier) Location {
 
 fn validateRules(self: *Preprocessor) !void {
     for (self.rules.items) |inner_rule| {
+        var reduced_variables = std.ArrayList(Variable).init(self.allocator);
+
         for (inner_rule.value.head.attributes.sep_items) |head_attribute| {
             var variables = std.ArrayList(Variable).init(self.allocator);
 
@@ -1912,21 +1914,23 @@ fn validateRules(self: *Preprocessor) !void {
                 }
             }
 
-            const value = outer: {
-                switch (head_attribute) {
-                    .reduce => |reduce| {
-                        break :outer try terminalToValue(self.allocator, reduce.body_property);
-                    },
-                    .value => |inner_value| {
-                        break :outer inner_value.value;
-                    },
-                    .body_property => |body_property| {
-                        break :outer try terminalToValue(self.allocator, body_property);
-                    },
-                }
-            };
-
-            _ = try self.validateValue(inner_rule.namespace, value, variables.items, .rule);
+            switch (head_attribute) {
+                .reduce => |reduce| {
+                    const inner_value = try terminalToValue(self.allocator, reduce.body_property);
+                    const ty = try self.validateValue(inner_rule.namespace, inner_value, variables.items, .rule);
+                    try reduced_variables.append(.{ .name = reduce.name, .mutable = false, .ty = ty });
+                },
+                .value => |inner_value| {
+                    var combined_variables = std.ArrayList(Variable).init(self.allocator);
+                    try combined_variables.appendSlice(reduced_variables.items);
+                    try combined_variables.appendSlice(variables.items);
+                    _ = try self.validateValue(inner_rule.namespace, inner_value.value, combined_variables.items, .rule);
+                },
+                .body_property => |body_property| {
+                    const inner_value = try terminalToValue(self.allocator, body_property);
+                    _ = try self.validateValue(inner_rule.namespace, inner_value, variables.items, .rule);
+                },
+            }
         }
     }
 
