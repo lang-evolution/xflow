@@ -1918,6 +1918,7 @@ fn validateRules(self: *Preprocessor) !void {
                 .reduce => |reduce| {
 
                     const reduced_name_and_location = try namespacedIdentifierToNameAndLocation(self.allocator, reduce.reduce_function);
+                    const body_property_name_and_location = termToNameAndLocation(reduce.body_property);
                     
                     // find function
 
@@ -1944,12 +1945,26 @@ fn validateRules(self: *Preprocessor) !void {
 
                             if (!compareTypes(return_ty, first_arg_ty)) {
                                 if (self.reporter) |reporter| {
-                                    try reporter.preprocessorReducerTypeMismatch(inner_rule.namespace, namespaced_inner_function.namespace, reduced_name_and_location, args.sep_items[0].ty, inner_function.return_type);
+                                    try reporter.preprocessorReducerFirstTypeMismatch(inner_rule.namespace, namespaced_inner_function.namespace, reduced_name_and_location, args.sep_items[0].ty, inner_function.return_type);
                                 }
-                                return error.PreprocessorReducerTypeMismatch;
+                                return error.PreprocessorReducerFirstTypeMismatch;
                             }
-
+                            
                             // ensure the second argument to 'reduce' has a type equal to the second argument of the function
+
+                            const def_second_arg_ty = try self.validateTypeIdentifier(namespaced_inner_function.namespace, args.sep_items[0].ty);
+                            const def_second_arg_ty_name = try typeToString(self.allocator, def_second_arg_ty);
+
+                            const ref_second_arg_value = try terminalToValue(self.allocator, reduce.body_property);
+                            const ref_second_arg_ty = try self.validateValue(inner_rule.namespace, ref_second_arg_value, variables.items, .rule);
+                            const ref_second_arg_ty_name = try typeToString(self.allocator, ref_second_arg_ty);
+
+                            if (!compareTypes(def_second_arg_ty, ref_second_arg_ty)) {
+                                if (self.reporter) |reporter| {
+                                    try reporter.preprocessorReducerSecondTypeMismatch(inner_rule.namespace, namespaced_inner_function.namespace, body_property_name_and_location, args.sep_items[1].ty, ref_second_arg_ty_name, def_second_arg_ty_name);
+                                }
+                                return error.PreprocessorReducerSecondTypeMismatch;
+                            }
                         }
                     }
 
