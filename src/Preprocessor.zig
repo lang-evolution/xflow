@@ -1952,7 +1952,7 @@ fn validateRules(self: *Preprocessor) !void {
                             
                             // ensure the second argument to 'reduce' has a type equal to the second argument of the function
 
-                            const def_second_arg_ty = try self.validateTypeIdentifier(namespaced_inner_function.namespace, args.sep_items[0].ty);
+                            const def_second_arg_ty = try self.validateTypeIdentifier(namespaced_inner_function.namespace, args.sep_items[1].ty);
                             const def_second_arg_ty_name = try typeToString(self.allocator, def_second_arg_ty);
 
                             const ref_second_arg_value = try terminalToValue(self.allocator, reduce.body_property);
