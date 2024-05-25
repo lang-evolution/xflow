@@ -172,6 +172,8 @@ fn match(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)
     try self.discardMismatchingInputs(namespaced_rule);
     try self.scanPrimaryKeys();
 
+    // todo - assign quadrants
+
     for (self.inputs.slicedBuffer(), 0..) |input, index| {
         std.debug.print("\nactive {}, index {}, hash {}\n", .{input.active, index, input.primary_keys_hash});
     }

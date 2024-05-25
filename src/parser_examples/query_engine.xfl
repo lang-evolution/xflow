@@ -1,4 +1,4 @@
-Total(session, total: sum(acc_int, value)) :- SumInput(@session: Session, @id: Id, value: Int, alwaysOne()).
+Total(session, total: reduce(sum, value)) :- SumInput(@session: Session, @id: Id, value: Int, alwaysOne()).
 
 fn sum(prev: Int, next: Int) Int {
     return prev + next;

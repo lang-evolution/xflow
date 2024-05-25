@@ -1965,6 +1965,8 @@ fn validateRules(self: *Preprocessor) !void {
                                 }
                                 return error.PreprocessorReducerSecondTypeMismatch;
                             }
+
+                            // todo - additional validation around missing primary values and non-primaries
                         }
                     }
 
