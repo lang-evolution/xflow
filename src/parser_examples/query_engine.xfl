@@ -1,4 +1,6 @@
-Total(session, total: reduce(sum, value)) :- SumInput(@session: Session, @id: Id, value: Int, alwaysOne()).
+Total(session, total: reduce(sum, value), value2) :-
+    SumInput(@session: Session, @id: Id, value: Int, alwaysOne()),
+    SunInput2(@session: Session, value2: Int).
 
 fn sum(prev: Int, next: Int) Int {
     return prev + next;
@@ -23,10 +25,13 @@ query_test "query" {
         SumInput(100, 2, 33, 1),
         SumInput(100, 3, 22, 1),
         SumInput(200, 4, 5, 1),
+
+        SunInput2(100, 777),
+        SunInput2(200, 888),
     }
 
     expected_outputs {
-        Total(100, 55),
-        Total(200, 5),
+        Total(100, 55, 777),
+        Total(200, 5, 888),
     }
 }
