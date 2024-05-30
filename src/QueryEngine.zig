@@ -23,8 +23,10 @@ const optToOpt = Parser.optToOpt;
 const copyIntoBuiltinString = Preprocessor.copyIntoBuiltinString;
 
 const max_reducers = 32;
-const max_inputs = 1024 * 32;
-const max_outputs = 1024 * 32;
+// const max_inputs = 1024 * 32;
+// const max_outputs = 1024 * 32;
+const max_inputs = 1024 * 2;
+const max_outputs = 1024 * 2;
 const max_expected_outputs = 128;
 
 const QueryEngine = @This();
@@ -69,6 +71,7 @@ pub const Input = struct {
     clause_hash: u64,
     primary_keys_hash: u64,
     active: bool,
+    part_of_last_scan: bool,
     fields: InputFields,
 };
 
@@ -132,6 +135,11 @@ fn scanPrimaryKeys(self: *QueryEngine) !void {
 
 fn discardMismatchingInputs(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
     for (self.inputs.slicedBuffer()) |*input| {
+
+        if (!input.active) {
+            continue;
+        }
+        
         var found_body_clause = false;
 
         outer: for (namespaced_rule.value.body.sep_items) |body_clause| {
@@ -165,18 +173,27 @@ fn discardMismatchingInputs(self: *QueryEngine, namespaced_rule: Preprocessor.Na
     }
 }
 
+fn performJoins(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
+
+    _ = namespaced_rule;
+    
+    for (self.inputs.slicedBuffer()) |input| {
+        if (input.active) {
+            for (self.inputs.slicedBuffer()) |inner_input| {
+                if (inner_input.active) {
+                }
+            }
+        }
+    }
+}
+
 fn match(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
     self.reducer_bindings.reset();
     self.outputs.reset();
 
     try self.discardMismatchingInputs(namespaced_rule);
     try self.scanPrimaryKeys();
-
-    // todo - assign quadrants
-
-    for (self.inputs.slicedBuffer(), 0..) |input, index| {
-        std.debug.print("\nactive {}, index {}, hash {}\n", .{input.active, index, input.primary_keys_hash});
-    }
+    try self.performJoins(namespaced_rule);
 }
 
 pub fn compareExpectedOutputs(self: *QueryEngine, namespace: Namespace, location: Location) !bool {
@@ -273,6 +290,7 @@ pub fn runQueryTest(self: *QueryEngine, namespace: Namespace, query_test: QueryT
         input.clause_hash = clause_hash;
         input.fields.reset();
         input.primary_keys_hash = primary_keys_hash;
+        input.part_of_last_scan = false;
 
         for (input_clause.literal_values.sep_items) |literal_value| {
             try input.fields.append(try Preprocessor.literalExprToBuiltin(literal_value));
@@ -331,6 +349,7 @@ pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Pr
     for (expected_outputs.buffer) |*expected_output| {
         expected_output.location = Location.zero;
         expected_output.fields = try OutputFields.alloc(allocator);
+
     }
 
     matcher.* = .{
