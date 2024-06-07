@@ -179,10 +179,14 @@ fn performJoins(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rul
     
     for (self.inputs.slicedBuffer()) |input| {
         if (input.active) {
+            
+            
             for (self.inputs.slicedBuffer()) |inner_input| {
                 if (inner_input.active) {
                 }
             }
+
+            
         }
     }
 }
