@@ -17,6 +17,7 @@ const rule = @import("./Syntax/rule.zig");
 const expr = @import("./Syntax/expr.zig");
 const Token = @import("./Token.zig");
 const Location = @import("./Location.zig");
+const AccBuf = @import("./AccBuf.zig");
 const V = Token.Variant;
 const Terminal = Parser.Terminal;
 const optToOpt = Parser.optToOpt;
@@ -135,11 +136,10 @@ fn scanPrimaryKeys(self: *QueryEngine) !void {
 
 fn discardMismatchingInputs(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
     for (self.inputs.slicedBuffer()) |*input| {
-
         if (!input.active) {
             continue;
         }
-        
+
         var found_body_clause = false;
 
         outer: for (namespaced_rule.value.body.sep_items) |body_clause| {
@@ -174,19 +174,13 @@ fn discardMismatchingInputs(self: *QueryEngine, namespaced_rule: Preprocessor.Na
 }
 
 fn performJoins(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
-
     _ = namespaced_rule;
-    
+
     for (self.inputs.slicedBuffer()) |input| {
         if (input.active) {
-            
-            
             for (self.inputs.slicedBuffer()) |inner_input| {
-                if (inner_input.active) {
-                }
+                if (inner_input.active) {}
             }
-
-            
         }
     }
 }
@@ -200,8 +194,21 @@ fn match(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)
     try self.performJoins(namespaced_rule);
 }
 
+pub fn expectedOutputsToString(comptime max_used: usize, outputs: DoubleSlice(ExpectedOutput, max_used)) ![]const u8 {
+    var acc_buf = AccBuf.init();
+
+    for (outputs.slicedBuffer()) |output| {
+        try acc_buf.write("asdf");
+        _ = output;
+    }
+
+    return acc_buf.getWritten();
+}
+
 pub fn compareExpectedOutputs(self: *QueryEngine, namespace: Namespace, location: Location) !bool {
     if (self.expected_outputs.used != self.outputs.used) {
+        std.debug.print("{s}\n", .{try expectedOutputsToString(ExpectedOutputs.max_used, self.expected_outputs)});
+
         try self.reporter.queryTestWrongResultCount(namespace, self.expected_outputs.used, self.outputs.used, location);
         return false;
     } else {
@@ -353,7 +360,6 @@ pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Pr
     for (expected_outputs.buffer) |*expected_output| {
         expected_output.location = Location.zero;
         expected_output.fields = try OutputFields.alloc(allocator);
-
     }
 
     matcher.* = .{
