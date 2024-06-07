@@ -1,4 +1,4 @@
-Total(session, total: reduce(sum, value), value2) :-
+Total(session, total: reduce(sum, value), value2, other: "asdf") :-
     SumInput(@session: Session, @id: Id, value: Int, alwaysOne()),
     SunInput2(@session: Session, value2: Int).
 
@@ -31,7 +31,7 @@ query_test "query" {
     }
 
     expected_outputs {
-        Total(100, 55, 777),
-        Total(200, 5, 888),
+        Total(100, 55, 777, "asdf"),
+        Total(200, 5, 888, "asdf"),
     }
 }

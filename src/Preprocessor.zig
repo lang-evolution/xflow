@@ -206,7 +206,7 @@ pub const BuiltinValueType = enum {
     html,
 };
 
-pub const BuiltinString = [builtin_string_len]u8;
+pub const BuiltinString = [builtin_string_len:0]u8;
 
 pub fn builtinStringLen(input: anytype) usize {
     for (input, 0..) |val, index| {
@@ -232,7 +232,10 @@ pub const BuiltinValue = union(BuiltinValueType) {
             .boolean => |value| return try std.fmt.allocPrint(allocator, "{}", .{value}),
             .session => |value| return try std.fmt.allocPrint(allocator, "Session<{}>", .{value}),
             .id => |value| return try std.fmt.allocPrint(allocator, "Id<{}>", .{value}),
-            .string => |value| return try std.fmt.allocPrint(allocator, "{s}", .{value}),
+            .string => |value| {
+                const sentinel_index = std.mem.indexOfSentinel(u8, 0, &value);
+                return try std.fmt.allocPrint(allocator, "{s}", .{value[0..sentinel_index]});
+            },
             .int => |value| return try std.fmt.allocPrint(allocator, "{}", .{value}),
             .float => |value| return try std.fmt.allocPrint(allocator, "{}", .{value}),
             .void => return "void",
@@ -321,7 +324,7 @@ pub fn compareTypes(ty0: Type, ty1: Type) bool {
 }
 
 pub fn copyIntoBuiltinString(str: []const u8) BuiltinString {
-    var buffer: [builtin_string_len]u8 = [_]u8{0} ** builtin_string_len;
+    var buffer: [builtin_string_len:0]u8 = undefined;
     for (0..builtin_string_len) |index| {
         if (index == str.len) {
             buffer[index] = 0;
@@ -329,6 +332,7 @@ pub fn copyIntoBuiltinString(str: []const u8) BuiltinString {
         }
         buffer[index] = str[index];
     }
+    buffer[builtin_string_len - 1] = 0;
     return buffer;
 }
 
@@ -474,6 +478,41 @@ pub fn literalExprToBuiltin(literal: expr.LiteralValue) !BuiltinValue {
                 .value_true => return .{ .boolean = true },
             }
         },
+    }
+}
+
+pub fn builtinValueToString(buffer: []u8, builtin_value: BuiltinValue) ![]const u8 {
+    switch(builtin_value) {
+        .string => |string| {
+            const sentinel_index = std.mem.indexOfSentinel(u8, 0, &string);
+            return try std.fmt.bufPrint(buffer, "{s}", .{string[0..sentinel_index]});
+        },
+        .boolean => |boolean| {
+            if (boolean) {
+                return "true";
+            } else {
+                return "false";
+            }
+        },
+        // .session => |value| return try std.fmt.bufPrint(buffer, "Session<{}>", .{value}),
+        .session => |_| return "session",
+        // .id => |_| return try std.fmt.bufPrint(buffer, "someid", .{}),
+        // .id => |id| {
+        //     std.debug.print("\n got id: {}\n", .{id});
+        //     return "someid";
+        // },
+        // .int => |_| {
+        //     return "int";
+        // },
+        .int => |value| {
+            _ = value;
+            return "int";
+            // return try std.fmt.bufPrint(buffer, "{}", .{value});
+        },
+        // .float => |value| return try std.fmt.bufPrint(buffer, "{}", .{value}),
+        // .void => return "void",
+        // .html => |value| return try std.fmt.bufPrint(buffer, "HTML<{}>", .{value}),
+        else => return "other",
     }
 }
 

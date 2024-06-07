@@ -12,6 +12,10 @@ pub fn write(self: *AccBuf, add: []const u8) !void {
    _ = try self.fixed_buffer_stream.writer().write(add); 
 }
 
+pub fn print(self: *AccBuf, comptime format: []const u8, args: anytype) !void {
+    _ = try self.fixed_buffer_stream.writer().print(format, args);
+}
+
 pub fn getWritten(self: *AccBuf) []const u8 {
     return self.fixed_buffer_stream.getWritten();
 }

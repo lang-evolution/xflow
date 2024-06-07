@@ -194,20 +194,30 @@ fn match(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)
     try self.performJoins(namespaced_rule);
 }
 
-pub fn expectedOutputsToString(comptime max_used: usize, outputs: DoubleSlice(ExpectedOutput, max_used)) ![]const u8 {
+pub fn expectedOutputsToString(comptime max_used: usize, rule_head_name: []const u8, outputs: DoubleSlice(ExpectedOutput, max_used)) ![]const u8 {
     var acc_buf = AccBuf.init();
 
     for (outputs.slicedBuffer()) |output| {
-        try acc_buf.write("asdf");
-        _ = output;
+        try acc_buf.write(rule_head_name);
+        try acc_buf.write("(");
+        
+        for (output.fields.slicedBuffer(), 0..) |field, index| {
+            if (index != 0) {
+                try acc_buf.write(", ");
+            }
+            var buffer: [4096]u8 = undefined;
+            try acc_buf.write(try Preprocessor.builtinValueToString(&buffer, field));
+        }
+        
+        try acc_buf.write(")\n");
     }
 
     return acc_buf.getWritten();
 }
 
-pub fn compareExpectedOutputs(self: *QueryEngine, namespace: Namespace, location: Location) !bool {
+pub fn compareExpectedOutputs(self: *QueryEngine, namespace: Namespace, rule_head_name: []const u8, location: Location) !bool {
     if (self.expected_outputs.used != self.outputs.used) {
-        std.debug.print("{s}\n", .{try expectedOutputsToString(ExpectedOutputs.max_used, self.expected_outputs)});
+        std.debug.print("{s}", .{try expectedOutputsToString(ExpectedOutputs.max_used, rule_head_name, self.expected_outputs)});
 
         try self.reporter.queryTestWrongResultCount(namespace, self.expected_outputs.used, self.outputs.used, location);
         return false;
@@ -320,7 +330,7 @@ pub fn runQueryTest(self: *QueryEngine, namespace: Namespace, query_test: QueryT
 
     try self.match(namespaced_rule);
 
-    return try self.compareExpectedOutputs(namespace, query_test._5.location);
+    return try self.compareExpectedOutputs(namespace, namespaced_rule.value.head.name.term_value.?, query_test._5.location);
 }
 
 pub fn runQueryTests(self: *QueryEngine, imported_items: []const Importer.ImportedItem) !bool {
