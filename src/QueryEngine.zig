@@ -17,7 +17,6 @@ const rule = @import("./Syntax/rule.zig");
 const expr = @import("./Syntax/expr.zig");
 const Token = @import("./Token.zig");
 const Location = @import("./Location.zig");
-const AccBuf = @import("./AccBuf.zig");
 const V = Token.Variant;
 const Terminal = Parser.Terminal;
 const optToOpt = Parser.optToOpt;
@@ -189,6 +188,10 @@ fn match(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)
     self.reducer_bindings.reset();
     self.outputs.reset();
 
+    var output0 = try self.outputs.create();
+    output0.fields.reset();
+    try output0.fields.append(.{ .int = 0 });
+
     try self.discardMismatchingInputs(namespaced_rule);
     try self.scanPrimaryKeys();
     try self.performJoins(namespaced_rule);
@@ -196,25 +199,26 @@ fn match(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)
 
 pub fn outputsToString(alloc: std.mem.Allocator, rule_head_name: []const u8, outputs: anytype) ![]const u8 {
     if (outputs.used == 0) {
-        return "<empty>";
+        return "<empty>\n";
     } else {
-        var acc_buf = AccBuf.init();
+        var buf = std.ArrayList(u8).init(alloc);
+        var writer = buf.writer();
 
         for (outputs.slicedBuffer()) |output| {
-            try acc_buf.write(rule_head_name);
-            try acc_buf.write("(");
+            _ = try writer.write(rule_head_name);
+            _ = try writer.write("(");
 
             for (output.fields.slicedBuffer(), 0..) |field, index| {
                 if (index != 0) {
-                    try acc_buf.write(", ");
+                    _ = try writer.write(", ");
                 }
-                try acc_buf.write(try field.valueToString(alloc));
+                _ = try writer.write(try field.valueToString(alloc));
             }
 
-            try acc_buf.write(")\n");
+            _ = try writer.write(")\n");
         }
 
-        return acc_buf.getWritten();
+        return buf.items;
     }
 }
 

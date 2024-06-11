@@ -15,7 +15,6 @@ const import = @import("./Syntax/import.zig");
 const Test = @import("./Syntax/test.zig").Test;
 const Migrator = @import("./Migrator.zig");
 const BuiltinFunctions = @import("./BuiltinFunctions.zig");
-const AccBuf = @import("./AccBuf.zig");
 const V = Token.Variant;
 const Terminal = Parser.Terminal;
 const Optional = Parser.Optional;
