@@ -194,49 +194,50 @@ fn match(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)
     try self.performJoins(namespaced_rule);
 }
 
-pub fn expectedOutputsToString(comptime max_used: usize, rule_head_name: []const u8, outputs: DoubleSlice(ExpectedOutput, max_used)) ![]const u8 {
+pub fn expectedOutputsToString(alloc: std.mem.Allocator, comptime max_used: usize, rule_head_name: []const u8, outputs: DoubleSlice(ExpectedOutput, max_used)) ![]const u8 {
     var acc_buf = AccBuf.init();
 
     for (outputs.slicedBuffer()) |output| {
         try acc_buf.write(rule_head_name);
         try acc_buf.write("(");
-        
+
         for (output.fields.slicedBuffer(), 0..) |field, index| {
             if (index != 0) {
                 try acc_buf.write(", ");
             }
-            var buffer: [4096]u8 = undefined;
-            try acc_buf.write(try Preprocessor.builtinValueToString(&buffer, field));
+            try acc_buf.write(try field.valueToString(alloc));
         }
-        
+
         try acc_buf.write(")\n");
     }
 
     return acc_buf.getWritten();
 }
 
-pub fn compareExpectedOutputs(self: *QueryEngine, namespace: Namespace, rule_head_name: []const u8, location: Location) !bool {
+pub fn compareExpectedOutputs(self: *QueryEngine, alloc: std.mem.Allocator, namespace: Namespace, rule_head_name: []const u8, location: Location) !bool {
+    var same = true;
+
     if (self.expected_outputs.used != self.outputs.used) {
-        std.debug.print("{s}", .{try expectedOutputsToString(ExpectedOutputs.max_used, rule_head_name, self.expected_outputs)});
+        std.debug.print("a\n\n{s}", .{try expectedOutputsToString(alloc, ExpectedOutputs.max_used, rule_head_name, self.expected_outputs)});
 
         try self.reporter.queryTestWrongResultCount(namespace, self.expected_outputs.used, self.outputs.used, location);
-        return false;
+
+        same = false;
     } else {
         for (self.expected_outputs.slicedBuffer(), self.outputs.slicedBuffer()) |expected_output, output| {
             if (expected_output.fields.used != output.fields.used) {
-                // TODO error wrong field count
-                return error.TODO_wrong_field_count;
+                same = false;
             } else {
                 for (expected_output.fields.slicedBuffer(), output.fields.slicedBuffer()) |expected_field, field| {
                     if (!std.meta.eql(expected_field, field)) {
-                        return error.TODO_mismatching_field_value;
+                        same = false;
                     }
                 }
             }
         }
     }
 
-    return true;
+    return same;
 }
 
 fn calcPrimaryKeysHash(self: *QueryEngine, input_clause: QueryTestClause, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !u64 {
@@ -262,7 +263,7 @@ fn calcPrimaryKeysHash(self: *QueryEngine, input_clause: QueryTestClause, namesp
     return error.QueryEngineBodyClauseMismatch;
 }
 
-pub fn runQueryTest(self: *QueryEngine, namespace: Namespace, query_test: QueryTest) !bool {
+pub fn runQueryTest(self: *QueryEngine, alloc: std.mem.Allocator, namespace: Namespace, query_test: QueryTest) !bool {
     self.sort_fields.reset();
     self.page = Page.default;
 
@@ -330,17 +331,19 @@ pub fn runQueryTest(self: *QueryEngine, namespace: Namespace, query_test: QueryT
 
     try self.match(namespaced_rule);
 
-    return try self.compareExpectedOutputs(namespace, namespaced_rule.value.head.name.term_value.?, query_test._5.location);
+    return try self.compareExpectedOutputs(alloc, namespace, namespaced_rule.value.head.name.term_value.?, query_test._5.location);
 }
 
-pub fn runQueryTests(self: *QueryEngine, imported_items: []const Importer.ImportedItem) !bool {
+pub fn runQueryTests(self: *QueryEngine, alloc: std.mem.Allocator, imported_items: []const Importer.ImportedItem) !bool {
+    var all_tests_succeeded = true;
+
     for (imported_items) |imported_item| {
         switch (imported_item.item) {
             .test_variant => |test_variant| {
                 switch (test_variant) {
                     .query_test => |query_test| {
-                        if (!try self.runQueryTest(imported_item.namespace, query_test)) {
-                            return false;
+                        if (!try self.runQueryTest(alloc, imported_item.namespace, query_test)) {
+                            all_tests_succeeded = false;
                         }
                     },
                     else => {},
@@ -350,7 +353,7 @@ pub fn runQueryTests(self: *QueryEngine, imported_items: []const Importer.Import
         }
     }
 
-    return true;
+    return all_tests_succeeded;
 }
 
 pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Preprocessor, evaluator: *Evaluator) !*QueryEngine {
@@ -406,7 +409,7 @@ test "Fixed Body Field" {
     const evaluator = try Evaluator.init(alloc, reporter, preprocessor);
 
     const query_engine = try QueryEngine.init(alloc, reporter, preprocessor, evaluator);
-    const tests_succeeded = try query_engine.runQueryTests(importer.imported_items.items);
+    const tests_succeeded = try query_engine.runQueryTests(alloc, importer.imported_items.items);
 
     try testing.expect(tests_succeeded);
 }

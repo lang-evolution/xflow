@@ -15,6 +15,7 @@ const import = @import("./Syntax/import.zig");
 const Test = @import("./Syntax/test.zig").Test;
 const Migrator = @import("./Migrator.zig");
 const BuiltinFunctions = @import("./BuiltinFunctions.zig");
+const AccBuf = @import("./AccBuf.zig");
 const V = Token.Variant;
 const Terminal = Parser.Terminal;
 const Optional = Parser.Optional;
@@ -478,41 +479,6 @@ pub fn literalExprToBuiltin(literal: expr.LiteralValue) !BuiltinValue {
                 .value_true => return .{ .boolean = true },
             }
         },
-    }
-}
-
-pub fn builtinValueToString(buffer: []u8, builtin_value: BuiltinValue) ![]const u8 {
-    switch(builtin_value) {
-        .string => |string| {
-            const sentinel_index = std.mem.indexOfSentinel(u8, 0, &string);
-            return try std.fmt.bufPrint(buffer, "{s}", .{string[0..sentinel_index]});
-        },
-        .boolean => |boolean| {
-            if (boolean) {
-                return "true";
-            } else {
-                return "false";
-            }
-        },
-        // .session => |value| return try std.fmt.bufPrint(buffer, "Session<{}>", .{value}),
-        .session => |_| return "session",
-        // .id => |_| return try std.fmt.bufPrint(buffer, "someid", .{}),
-        // .id => |id| {
-        //     std.debug.print("\n got id: {}\n", .{id});
-        //     return "someid";
-        // },
-        // .int => |_| {
-        //     return "int";
-        // },
-        .int => |value| {
-            _ = value;
-            return "int";
-            // return try std.fmt.bufPrint(buffer, "{}", .{value});
-        },
-        // .float => |value| return try std.fmt.bufPrint(buffer, "{}", .{value}),
-        // .void => return "void",
-        // .html => |value| return try std.fmt.bufPrint(buffer, "HTML<{}>", .{value}),
-        else => return "other",
     }
 }
 
