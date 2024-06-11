@@ -194,34 +194,34 @@ fn match(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)
     try self.performJoins(namespaced_rule);
 }
 
-pub fn expectedOutputsToString(alloc: std.mem.Allocator, comptime max_used: usize, rule_head_name: []const u8, outputs: DoubleSlice(ExpectedOutput, max_used)) ![]const u8 {
-    var acc_buf = AccBuf.init();
+pub fn outputsToString(alloc: std.mem.Allocator, rule_head_name: []const u8, outputs: anytype) ![]const u8 {
+    if (outputs.used == 0) {
+        return "<empty>";
+    } else {
+        var acc_buf = AccBuf.init();
 
-    for (outputs.slicedBuffer()) |output| {
-        try acc_buf.write(rule_head_name);
-        try acc_buf.write("(");
+        for (outputs.slicedBuffer()) |output| {
+            try acc_buf.write(rule_head_name);
+            try acc_buf.write("(");
 
-        for (output.fields.slicedBuffer(), 0..) |field, index| {
-            if (index != 0) {
-                try acc_buf.write(", ");
+            for (output.fields.slicedBuffer(), 0..) |field, index| {
+                if (index != 0) {
+                    try acc_buf.write(", ");
+                }
+                try acc_buf.write(try field.valueToString(alloc));
             }
-            try acc_buf.write(try field.valueToString(alloc));
+
+            try acc_buf.write(")\n");
         }
 
-        try acc_buf.write(")\n");
+        return acc_buf.getWritten();
     }
-
-    return acc_buf.getWritten();
 }
 
 pub fn compareExpectedOutputs(self: *QueryEngine, alloc: std.mem.Allocator, namespace: Namespace, rule_head_name: []const u8, location: Location) !bool {
     var same = true;
 
     if (self.expected_outputs.used != self.outputs.used) {
-        std.debug.print("a\n\n{s}", .{try expectedOutputsToString(alloc, ExpectedOutputs.max_used, rule_head_name, self.expected_outputs)});
-
-        try self.reporter.queryTestWrongResultCount(namespace, self.expected_outputs.used, self.outputs.used, location);
-
         same = false;
     } else {
         for (self.expected_outputs.slicedBuffer(), self.outputs.slicedBuffer()) |expected_output, output| {
@@ -229,12 +229,19 @@ pub fn compareExpectedOutputs(self: *QueryEngine, alloc: std.mem.Allocator, name
                 same = false;
             } else {
                 for (expected_output.fields.slicedBuffer(), output.fields.slicedBuffer()) |expected_field, field| {
+                    // TODO cast to intlike
                     if (!std.meta.eql(expected_field, field)) {
                         same = false;
                     }
                 }
             }
         }
+    }
+
+    if (!same) {
+        const actual = try outputsToString(alloc, rule_head_name, self.outputs);
+        const expected = try outputsToString(alloc, rule_head_name, self.expected_outputs);
+        try self.reporter.queryTestWrongResult(namespace, actual, expected, location);
     }
 
     return same;
