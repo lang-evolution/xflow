@@ -202,20 +202,19 @@ pub fn outputsToString(alloc: std.mem.Allocator, rule_head_name: []const u8, out
         return "<empty>\n";
     } else {
         var buf = std.ArrayList(u8).init(alloc);
-        var writer = buf.writer();
 
         for (outputs.slicedBuffer()) |output| {
-            _ = try writer.write(rule_head_name);
-            _ = try writer.write("(");
+            try buf.appendSlice(rule_head_name);
+            try buf.appendSlice("(");
 
             for (output.fields.slicedBuffer(), 0..) |field, index| {
                 if (index != 0) {
-                    _ = try writer.write(", ");
+                    try buf.appendSlice(", ");
                 }
-                _ = try writer.write(try field.valueToString(alloc));
+                try buf.appendSlice(try field.valueToString(alloc));
             }
 
-            _ = try writer.write(")\n");
+            try buf.appendSlice(")\n");
         }
 
         return buf.items;
