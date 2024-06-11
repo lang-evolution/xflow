@@ -1,30 +1,28 @@
 const std = @import("std");
-const FixedBufferStream = std.io.FixedBufferStream;
-const Slice = std.io.fixed_buffer_stream.Slice;
-
-const buffer_size = 4096;
 const AccBuf = @This();
 
+const buffer_size = 4096;
+
 buffer: [buffer_size]u8,
-fixed_buffer_stream: FixedBufferStream([]u8),
+used: usize,
 
 pub fn write(self: *AccBuf, add: []const u8) !void {
-   _ = try self.fixed_buffer_stream.writer().write(add); 
-}
+    if (add.len + self.used >= buffer_size) return error.AccBufferOverflow;
 
-pub fn print(self: *AccBuf, comptime format: []const u8, args: anytype) !void {
-    _ = try self.fixed_buffer_stream.writer().print(format, args);
+    for (0..add.len) |index| {
+        self.buffer[self.used + index] = add[index];
+    }
+
+    self.used += add.len;
 }
 
 pub fn getWritten(self: *AccBuf) []const u8 {
-    return self.fixed_buffer_stream.getWritten();
+    return self.buffer[0..self.used];
 }
 
 pub fn init() AccBuf {
-    var buffer: [buffer_size]u8 = undefined;
-    
     return .{
-        .buffer = buffer,
-        .fixed_buffer_stream = std.io.fixedBufferStream(&buffer),
+        .used = 0,
+        .buffer = undefined,
     };
 }
