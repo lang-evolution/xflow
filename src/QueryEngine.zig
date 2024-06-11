@@ -229,8 +229,7 @@ pub fn compareExpectedOutputs(self: *QueryEngine, alloc: std.mem.Allocator, name
                 same = false;
             } else {
                 for (expected_output.fields.slicedBuffer(), output.fields.slicedBuffer()) |expected_field, field| {
-                    // TODO cast to intlike
-                    if (!std.meta.eql(expected_field, field)) {
+                    if (!std.meta.eql(expected_field, field.intlikesToInt())) {
                         same = false;
                     }
                 }

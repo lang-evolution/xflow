@@ -243,6 +243,15 @@ pub const BuiltinValue = union(BuiltinValueType) {
             .html => |value| return try std.fmt.allocPrint(allocator, "HTML<{}>", .{value}),
         }
     }
+
+    pub fn intlikesToInt(self: @This()) @This() {
+        return switch (self) {
+            .session => |value| .{ .int = @intCast(value) },
+            .id => |value| .{ .int = @intCast(value) },
+            .html => |value| .{ .int = @intCast(value) },
+            else => self,
+        };
+    }
 };
 
 pub const Hash = struct {
