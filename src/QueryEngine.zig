@@ -178,23 +178,27 @@ fn performJoins(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rul
     for (self.inputs.slicedBuffer()) |input| {
         if (input.active) {
             for (self.inputs.slicedBuffer()) |inner_input| {
-                if (inner_input.active) {}
+                if (inner_input.active) {
+                    std.debug.print("\nasdf", .{});
+                }
             }
         }
     }
+}
+
+fn calcVars(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
+    _ = self;
+    _ = namespaced_rule;
 }
 
 fn match(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
     self.reducer_bindings.reset();
     self.outputs.reset();
 
-    var output0 = try self.outputs.create();
-    output0.fields.reset();
-    try output0.fields.append(.{ .int = 0 });
-
     try self.discardMismatchingInputs(namespaced_rule);
     try self.scanPrimaryKeys();
     try self.performJoins(namespaced_rule);
+    try self.calcVars(namespaced_rule);
 }
 
 pub fn outputsToString(alloc: std.mem.Allocator, rule_head_name: []const u8, outputs: anytype) ![]const u8 {
