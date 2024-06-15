@@ -361,21 +361,26 @@ pub fn preprocessorInvalidBodyClauseImport(self: *Reporter, file: Namespace, bod
 }
 
 pub fn preprocessorWrongReducerArgCount(self: *Reporter, ref_file: Namespace, decl_file: Namespace, func_ref: NameAndLocation, arg_count: usize, func_decl: Location) !void {
-    try self.reportAtLocation(ref_file, try allocPrint(self.allocator, "'reduce'd function always takes exactly 2 arguments - here it got {}", .{ arg_count }), func_ref.location);
+    try self.reportAtLocation(ref_file, try allocPrint(self.allocator, "'reduce'd function always takes exactly 3 arguments - here it got {}", .{ arg_count }), func_ref.location);
     try self.reportAtLocation(decl_file, try allocPrint(self.allocator, "function '{s}' was defined here", .{ func_ref.name }), func_decl);
 }
 
-pub fn preprocessorReducerFirstTypeMismatch(self: *Reporter, ref_file: Namespace, decl_file: Namespace, func_ref: NameAndLocation, first_arg_ty: Terminal(V.IDENTIFIER), return_ty: Terminal(V.IDENTIFIER)) !void {
+pub fn preprocessorReducerFirstTypeMismatch(self: *Reporter, ref_file: Namespace, decl_file: Namespace, func_ref: NameAndLocation, first_arg_ty: Terminal(V.IDENTIFIER)) !void {
+    try self.reportAtLocation(ref_file, try allocPrint(self.allocator, "function '{s}' was called in 'reduce' here", .{func_ref.name}), func_ref.location);
+    try self.reportAtLocation(decl_file, try allocPrint(self.allocator, "first argument type of a 'reduce'd function needs to be 'Bool'", .{}), first_arg_ty.location);
+}
+
+pub fn preprocessorReducerSecondTypeMismatch(self: *Reporter, ref_file: Namespace, decl_file: Namespace, func_ref: NameAndLocation, second_arg_ty: Terminal(V.IDENTIFIER), return_ty: Terminal(V.IDENTIFIER)) !void {
     try self.reportAtLocation(ref_file, try allocPrint(self.allocator, "function '{s}' was called in 'reduce' here", .{func_ref.name}), func_ref.location);
     
-    try self.reportAtLocation(decl_file, try allocPrint(self.allocator, "first argument type of a 'reduce'd function needs to match the", .{}), first_arg_ty.location);
+    try self.reportAtLocation(decl_file, try allocPrint(self.allocator, "second argument type of a 'reduce'd function needs to match the", .{}), second_arg_ty.location);
     try self.reportAtLocation(decl_file, try allocPrint(self.allocator, "returned argument type", .{}), return_ty.location);
 }
 
-pub fn preprocessorReducerSecondTypeMismatch(self: *Reporter, ref_file: Namespace, decl_file: Namespace, func_ref: NameAndLocation, def_second_arg_ty: Terminal(V.IDENTIFIER), ref_second_arg_ty_name: []const u8, def_second_arg_ty_name: []const u8) !void {
-    try self.reportAtLocation(ref_file, try allocPrint(self.allocator, "body property '{s}' was referenced in 'reduce' here and has type '{s}'", .{func_ref.name, ref_second_arg_ty_name}), func_ref.location);
+pub fn preprocessorReducerThirdTypeMismatch(self: *Reporter, ref_file: Namespace, decl_file: Namespace, func_ref: NameAndLocation, def_third_arg_ty: Terminal(V.IDENTIFIER), ref_third_arg_ty_name: []const u8, def_third_arg_ty_name: []const u8) !void {
+    try self.reportAtLocation(ref_file, try allocPrint(self.allocator, "body property '{s}' was referenced in 'reduce' here and has type '{s}'", .{func_ref.name, ref_third_arg_ty_name}), func_ref.location);
     
-    try self.reportAtLocation(decl_file, try allocPrint(self.allocator, "however second argument type of the 'reduce'd function has type '{s}'", .{def_second_arg_ty_name}), def_second_arg_ty.location);
+    try self.reportAtLocation(decl_file, try allocPrint(self.allocator, "however third argument type of the 'reduce'd function has type '{s}'", .{def_third_arg_ty_name}), def_third_arg_ty.location);
 }
 
 pub fn testFailedName(self: *Reporter, file: Namespace, name: Terminal(V.QUOTED_TEXT)) !void {

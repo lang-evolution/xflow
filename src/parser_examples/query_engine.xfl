@@ -1,13 +1,13 @@
-Total(session, total: reduce(sumAdd, sumUndo, value), value2, other: "asdf") :-
+Total(session, total: reduce(sum, value), value2, other: "asdf") :-
     SumInput(@session: Session, @id: Id, value: Int, alwaysOne()),
     SunInput2(@session: Session, value2: Int).
 
-fn sumAdd(prev: Int, next: Int) Int {
-    return prev + next;
-}
-
-fn sumUndo(prev: Int, old: Int) Int {
-    return prev - old;
+fn sum(add: Bool, prev: Int, next: Int) Int {
+    if (add) {
+        return prev + next;
+    } else {
+        return prev - next;
+    }
 }
 
 fn alwaysOne() Int {
