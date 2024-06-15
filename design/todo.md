@@ -40,11 +40,12 @@ this store is global - for loops with the same values are shared across users
         by storing X first and X last items
 * add peer to peer storage
 
-## FPGA
+## FPGA - Coordinator (Server)
 
 * Compile the app with Zig, but generate machine code that the OrangeCrab FPGA uses
 * Use Verilator during development
 * Use Verilog proofs
+* Handle migrations from the start
 
 ## Client GPU compute and peer to peer storage
 
@@ -54,3 +55,4 @@ this store is global - for loops with the same values are shared across users
 * Only 100 pages of records are stored on the clients, the rest are archived on the server
 * If a client cannot find another client that is fully updated (it will ask the server for the hash of the
     latest database state) it will load the newest data from slow storage on the server (SD card)
+    Since loading this data is expensive, the client needs to do proof of work (tevador/RandomX)
