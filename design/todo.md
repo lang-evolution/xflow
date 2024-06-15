@@ -29,3 +29,28 @@ this store is global - for loops with the same values are shared across users
 * Proofs on fixed length arrays
 * Fuzzing
 * Counterexample "CounterMe" finder on fixed length arrays
+* all pagination is by time, so we never need to sort
+* if you want to sort not by time, all data indexes are loaded onto the client
+* offload computation onto the client's gpu
+* archive records that are always last when sorting, but keep the state of the reducers
+    * archived records are only used during migrations
+    * only allow sorting by non-reduced values
+    * archive inputs prior to joining
+    * records that can be sorted ascending and descending can be handled
+        by storing X first and X last items
+* add peer to peer storage
+
+## FPGA
+
+* Compile the app with Zig, but generate machine code that the OrangeCrab FPGA uses
+* Use Verilator during development
+* Use Verilog proofs
+
+## Client GPU compute and peer to peer storage
+
+* Use WebGL on the client to perform joins
+* Every client stores the whole database
+    but only the parts they have access to are unencrypted
+* Only 100 pages of records are stored on the clients, the rest are archived on the server
+* If a client cannot find another client that is fully updated (it will ask the server for the hash of the
+    latest database state) it will load the newest data from slow storage on the server (SD card)
