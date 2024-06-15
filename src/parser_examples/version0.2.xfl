@@ -16,9 +16,9 @@ CommentForm(session, post_id, id, body, deleted) :-
 
 AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 
-PostCommentCount(session, post_id, count: reduce(redCount, id), count2: count / 2) :- CommentId(@session: Session, @post_id: Id, @id: Id).
+PostCommentCount(session, post_id, count: reduce(redCount, undoTodo, id), count2: count / 2) :- CommentId(@session: Session, @post_id: Id, @id: Id).
 
-Sum(session, id, sum: reduce(redSum, value), asdf: sum) :- SumInput(session: Session, @id: Id, value: Int).
+Sum(session, id, sum: reduce(redSum, undoTodo, value), asdf: sum) :- SumInput(session: Session, @id: Id, value: Int).
 
 Average(session, id, avg: 1 + 1) :- SumInput3(@session: Session, @id: Id, value: Int, alwaysOne()).
 
@@ -35,6 +35,10 @@ migrate {
     PostDeleted(session, id, false) = PostId(session, id).
 
     PostDelete(session, id, deleted, now) = PostDeleted(sesssion, id, alwaysTrue()).
+}
+
+fn undoTodo(prev: Int, old: Int) Int {
+    return 0;
 }
 
 fn redSum(prev: Int, next: Int) Int {

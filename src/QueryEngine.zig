@@ -179,7 +179,7 @@ fn performJoins(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rul
         if (input.active) {
             for (self.inputs.slicedBuffer()) |inner_input| {
                 if (inner_input.active) {
-                    std.debug.print("\nasdf", .{});
+                    // std.debug.print("\nasdf", .{});
                 }
             }
         }
