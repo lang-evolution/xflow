@@ -1,3 +1,7 @@
 #!/bin/bash
 
-touch ~/asdf321423
+cd "$(dirname "$0")"
+
+shopt -s dotglob
+cp dispenv-home/* ~/
+
