@@ -173,7 +173,9 @@ fn discardMismatchingInputs(self: *QueryEngine, namespaced_rule: Preprocessor.Na
 }
 
 fn performJoins(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
-    _ = namespaced_rule;
+    for (namespaced_rule.value.head.attributes.sep_items) |head_attribute| {
+        _ = head_attribute;        
+    }
 
     for (self.inputs.slicedBuffer()) |input| {
         if (input.active) {

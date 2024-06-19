@@ -40,3 +40,4 @@ this store is global - for loops with the same values are shared across users
         by storing X first and X last items
 * add peer to peer storage
 * optimize nested for loop queries
+* optimize session specific data
