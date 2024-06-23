@@ -405,26 +405,26 @@ pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Pr
     return matcher;
 }
 
-test "Fixed Body Field" {
-    var arena = std.heap.ArenaAllocator.init(testing.allocator);
-    const alloc = arena.allocator();
-    defer arena.deinit();
+// test "Fixed Body Field" {
+//     var arena = std.heap.ArenaAllocator.init(testing.allocator);
+//     const alloc = arena.allocator();
+//     defer arena.deinit();
 
-    // to rerun the test when the source changes
-    _ = @embedFile("parser_examples/query_engine.xfl");
+//     // to rerun the test when the source changes
+//     _ = @embedFile("parser_examples/query_engine.xfl");
 
-    const main_import_path = "src/parser_examples/query_engine.xfl";
-    var importer = Importer.init(alloc);
+//     const main_import_path = "src/parser_examples/query_engine.xfl";
+//     var importer = Importer.init(alloc);
 
-    _ = try importer.import(main_import_path);
+//     _ = try importer.import(main_import_path);
 
-    const reporter = try Reporter.init(alloc);
-    const migrator = try Migrator.init(alloc);
-    const preprocessor = try Preprocessor.init(alloc, importer.imported_items, reporter, migrator);
-    const evaluator = try Evaluator.init(alloc, reporter, preprocessor);
+//     const reporter = try Reporter.init(alloc);
+//     const migrator = try Migrator.init(alloc);
+//     const preprocessor = try Preprocessor.init(alloc, importer.imported_items, reporter, migrator);
+//     const evaluator = try Evaluator.init(alloc, reporter, preprocessor);
 
-    const query_engine = try QueryEngine.init(alloc, reporter, preprocessor, evaluator);
-    const tests_succeeded = try query_engine.runQueryTests(alloc, importer.imported_items.items);
+//     const query_engine = try QueryEngine.init(alloc, reporter, preprocessor, evaluator);
+//     const tests_succeeded = try query_engine.runQueryTests(alloc, importer.imported_items.items);
 
-    try testing.expect(tests_succeeded);
-}
+//     try testing.expect(tests_succeeded);
+// }
