@@ -1,0 +1,6 @@
+[
+  {
+    "label": "Run Tests",
+    "command": "nodemon -e zig,zon -x 'zig build test'"
+  }
+]
