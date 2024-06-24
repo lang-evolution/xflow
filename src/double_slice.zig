@@ -1,4 +1,5 @@
 const std = @import("std");
+const testing = std.testing;
 
 /// A double slice is a slice within a slice
 /// its purpose is to allow for static allocation
@@ -35,7 +36,7 @@ pub fn DoubleSlice(comptime T: type, inner_max_used: usize) type {
                 .used = 0,
             };
         }
-        
+
         pub fn allocDef(allocator: std.mem.Allocator, default: T) !@This() {
             const buffer = try allocator.alloc(T, max_used);
             @memset(buffer, default);
@@ -114,5 +115,33 @@ pub fn DoubleSlice(comptime T: type, inner_max_used: usize) type {
                 return @constCast(&self.buffer[current_used]);
             }
         }
+
+        pub fn delete(self: *@This(), item_index: u8) void {
+            if (item_index < self.used) {
+                for (item_index..self.used) |index| {
+                    self.buffer[index] = self.buffer[index + 1];
+                }
+                self.used -= 1;
+            }
+        }
     };
+}
+
+test "Deletion" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    {
+        var double_slice = try DoubleSlice(f64, 200).alloc(alloc);
+        try double_slice.append(0.0);
+        try double_slice.append(1.0);
+        try double_slice.append(2.0);
+        
+        double_slice.delete(0);
+        
+        try testing.expectEqual(1.0, double_slice.buffer[0]);
+        try testing.expectEqual(2.0, double_slice.buffer[1]);
+        try testing.expectEqual(2, double_slice.used);
+    }
 }
