@@ -116,13 +116,31 @@ pub fn DoubleSlice(comptime T: type, inner_max_used: usize) type {
             }
         }
 
-        pub fn delete(self: *@This(), item_index: u8) void {
+        pub fn deleteIndex(self: *@This(), item_index: u32) bool {
             if (item_index < self.used) {
                 for (item_index..self.used) |index| {
                     self.buffer[index] = self.buffer[index + 1];
                 }
                 self.used -= 1;
+
+                return true;
+            } else {
+                return false;
             }
+        }
+
+        pub fn deleteValue(self: *@This(), value: T) u32 {
+            var deletions: u32 = 0;
+            for (0..self.used) |index| {
+                const inner_value = self.buffer[index];
+                if (std.meta.eql(value, inner_value)) {
+                    if (self.deleteIndex(@intCast(index))) {
+                        deletions += 1;
+                    }
+                }
+            }
+
+            return deletions;
         }
     };
 }
@@ -140,38 +158,54 @@ test "Deletion" {
         try double_slice.append(1.0);
         try double_slice.append(2.0);
 
-        double_slice.delete(0);
+        _ = double_slice.deleteIndex(0);
 
         try testing.expectEqual(1.0, double_slice.buffer[0]);
         try testing.expectEqual(2.0, double_slice.buffer[1]);
         try testing.expectEqual(2, double_slice.used);
     }
-    
+
     // deleting the last item
-    
+
     {
         var double_slice = try DoubleSlice(f64, 200).alloc(alloc);
         try double_slice.append(0.0);
         try double_slice.append(1.0);
         try double_slice.append(2.0);
 
-        double_slice.delete(2);
+        _ = double_slice.deleteIndex(2);
 
         try testing.expectEqual(0.0, double_slice.buffer[0]);
         try testing.expectEqual(1.0, double_slice.buffer[1]);
         try testing.expectEqual(2, double_slice.used);
     }
-    
+
     // does nothing if deletion index is outside of used items
-    
+
     {
         var double_slice = try DoubleSlice(f64, 200).alloc(alloc);
         try double_slice.append(0.0);
         try double_slice.append(1.0);
         try double_slice.append(2.0);
 
-        double_slice.delete(3);
+        _ = double_slice.deleteIndex(3);
 
         try testing.expectEqual(3, double_slice.used);
+    }
+
+    // deleting a value
+
+    {
+        var double_slice = try DoubleSlice(f64, 200).alloc(alloc);
+        try double_slice.append(0.0);
+        try double_slice.append(1.0);
+        try double_slice.append(2.0);
+
+        const delete_count = double_slice.deleteValue(0.0);
+
+        try testing.expectEqual(1.0, double_slice.buffer[0]);
+        try testing.expectEqual(2.0, double_slice.buffer[1]);
+        try testing.expectEqual(2, double_slice.used);
+        try testing.expectEqual(1, delete_count);
     }
 }
