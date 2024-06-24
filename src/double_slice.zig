@@ -132,16 +132,46 @@ test "Deletion" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
+    // deleting the first item
+
     {
         var double_slice = try DoubleSlice(f64, 200).alloc(alloc);
         try double_slice.append(0.0);
         try double_slice.append(1.0);
         try double_slice.append(2.0);
-        
+
         double_slice.delete(0);
-        
+
         try testing.expectEqual(1.0, double_slice.buffer[0]);
         try testing.expectEqual(2.0, double_slice.buffer[1]);
         try testing.expectEqual(2, double_slice.used);
+    }
+    
+    // deleting the last item
+    
+    {
+        var double_slice = try DoubleSlice(f64, 200).alloc(alloc);
+        try double_slice.append(0.0);
+        try double_slice.append(1.0);
+        try double_slice.append(2.0);
+
+        double_slice.delete(2);
+
+        try testing.expectEqual(0.0, double_slice.buffer[0]);
+        try testing.expectEqual(1.0, double_slice.buffer[1]);
+        try testing.expectEqual(2, double_slice.used);
+    }
+    
+    // does nothing if deletion index is outside of used items
+    
+    {
+        var double_slice = try DoubleSlice(f64, 200).alloc(alloc);
+        try double_slice.append(0.0);
+        try double_slice.append(1.0);
+        try double_slice.append(2.0);
+
+        double_slice.delete(3);
+
+        try testing.expectEqual(3, double_slice.used);
     }
 }
