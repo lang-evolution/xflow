@@ -5,8 +5,8 @@ const testing = std.testing;
 const DoubleSlice = @import("./double_slice.zig").DoubleSlice;
 
 pub const Limits = struct {
-    max_edges: u32,
-    max_verts: u32,
+    max_store_edges: u32,
+    max_store_verts: u32,
     max_delta_edges: u32,
     max_delta_verts: u32,
     max_query_verts: u32,
@@ -18,26 +18,33 @@ pub const Edge = struct { u32, u32 };
 
 pub fn RapidFlow(limits: Limits) type {
     return struct {
-        pub const Query = struct {
-            pub const Vertices = DoubleSlice(Vertex, limits.max_query_verts);
-            pub const Edges = DoubleSlice(Edge, limits.max_query_edges);
+        pub fn initGraph(comptime T: type, alloc: std.mem.Allocator) T {
+            return .{
+                .vertices = T.Vertices.alloc(alloc),
+                .edges = T.Edges.alloc(alloc),
+            };
+        }
 
-            vertices: Vertices,
-            edges: Edges,
-        };
+        pub fn Graph(max_edges: u32, max_verts: u32) type {
+            return struct {
+                pub const Vertices = DoubleSlice(Vertex, max_verts);
+                pub const Edges = DoubleSlice(Edge, max_edges);
 
-        pub const Graph = struct {
-            pub const Vertices = DoubleSlice(Vertex, limits.max_verts);
-            pub const Edges = DoubleSlice(Edge, limits.max_edges);
+                vertices: Vertices,
+                edges: Edges,
 
-            vertices: Vertices,
-            edges: Edges,
-        };
+                pub fn init(alloc: std.mem.Allocator) @This() {
+                    return .{
+                        .vertices = Vertices.alloc(alloc),
+                        .edges = Edges.alloc(alloc),
+                    };
+                }
+            };
+        }
 
-        pub const DeltaGraph = struct {
-            vertices: DoubleSlice(Vertex, limits.max_delta_verts),
-            edges: DoubleSlice(Edge, limits.max_delta_edges),
-        };
+        pub const Query = Graph(limits.max_query_edges, limits.max_query_verts);
+        pub const Store = Graph(limits.max_store_edges, limits.max_store_verts);
+        pub const Delta = Graph(limits.max_delta_edges, limits.max_delta_verts);
 
         pub const Operation = enum { add, remove };
 
@@ -46,7 +53,8 @@ pub fn RapidFlow(limits: Limits) type {
         const Self = @This();
 
         query: Query,
-        graph: Graph,
+        store: Store,
+        delta: Delta,
         global_index: GlobalIndex,
 
         fn buildGlobalIndex(self: *Self) void {
@@ -68,8 +76,8 @@ pub fn RapidFlow(limits: Limits) type {
             _ = edge;
         }
 
-        fn modifyGraph(self: *Self, operation: Operation, delta_graph: DeltaGraph) !void {
-            for (delta_graph.edges.items) |edge| {
+        fn modifyGraph(self: *Self, operation: Operation, delta: Delta) !void {
+            for (delta.edges.slicedBuffer()) |edge| {
                 if (operation == .add) {
                     try self.graph.edges.append(edge);
                     try self.updateGlobalIndex(.add, edge);
@@ -85,10 +93,11 @@ pub fn RapidFlow(limits: Limits) type {
             self.generateAutoSet();
         }
 
-        pub fn init(allocator: std.mem.Allocator) Self {
+        pub fn init(alloc: std.mem.Allocator) Self {
             return .{
-                .query = .{},
-                .graph = graph,
+                .query = Query.init(alloc),
+                .store = Store.init(alloc),
+                .delta = Delta.init(alloc),
                 .global_index = .{},
             };
         }
@@ -105,74 +114,16 @@ test "Simple Query" {
         .max_delta_verts = 9000,
         .max_query_edges = 9000,
         .max_query_verts = 9000,
-        .max_edges = 9000,
-        .max_verts = 9000,
+        .max_store_edges = 9000,
+        .max_store_verts = 9000,
     };
 
-    const RapidFlowInst = RapidFlow(limits);
-
-    const query = query: {
-        var vertices = std.ArrayList(Vertex).init(alloc);
-        try vertices.appendSlice(&.{
-            .{ 0, 0 },
-            .{ 1, 1 },
-            .{ 2, 2 },
-        });
-
-        var edges = std.ArrayList(Edge).init(alloc);
-        try edges.appendSlice(&.{
-            .{ 0, 1 },
-            .{ 0, 2 },
-        });
-        break :query .{
-            .vertices = vertices,
-            .edges = edges,
-        };
-    };
-
-    const graph = graph: {
-        var vertices = std.ArrayList(Vertex).init(alloc);
-        try vertices.appendSlice(&.{
-            .{ 0, 0 },
-            .{ 1, 1 },
-            .{ 2, 2 },
-        });
-
-        var edges = std.ArrayList(Edge).init(alloc);
-        try edges.appendSlice(&.{
-            .{ 0, 1 },
-            .{ 0, 2 },
-        });
-        break :graph .{
-            .vertices = vertices,
-            .edges = edges,
-        };
-    };
-
-    var rapid_flow = RapidFlowInst.init(
-        alloc,
-        query,
-        graph,
-    );
-
-    const modify_graph = graph: {
-        var vertices = std.ArrayList(Vertex).init(alloc);
-        try vertices.appendSlice(&.{
-            .{ 0, 0 },
-            .{ 1, 1 },
-            .{ 2, 2 },
-        });
-
-        var edges = std.ArrayList(Edge).init(alloc);
-        try edges.appendSlice(&.{
-            .{ 0, 1 },
-            .{ 0, 2 },
-        });
-        break :graph .{
-            .vertices = vertices,
-            .edges = edges,
-        };
-    };
+    var rapid_flow = RapidFlow(limits).init(alloc);
+    try rapid_flow.store.edges.append(.{ 0, 1 });
+    try rapid_flow.store.edges.append(.{ 0, 2 });
+    try rapid_flow.store.vertices.append(.{ 0, 0 });
+    try rapid_flow.store.vertices.append(.{ 1, 1 });
+    try rapid_flow.store.vertices.append(.{ 2, 2 });
 
     try rapid_flow.modifyGraph(.add, modify_graph);
 
