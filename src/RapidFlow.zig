@@ -17,7 +17,7 @@ pub const Limits = struct {
 };
 
 pub const Vertex = struct { value: u32, label: u32 };
-pub const Edge = struct { u32, u32 };
+pub const Edge = struct { left_vertex: u32, right_vertex: u32 };
 
 pub fn RapidFlow(limits: Limits) type {
     return struct {
@@ -43,12 +43,17 @@ pub fn RapidFlow(limits: Limits) type {
             group_index: u32,
         };
 
+        pub const CandidateSet = struct {
+            set_vertex: u32,
+            item_vertex: u32,
+        };
+
         pub const Query = Graph(limits.max_query_edges, limits.max_query_vertices);
         pub const Store = Graph(limits.max_store_edges, limits.max_store_vertices);
         pub const Delta = Graph(limits.max_delta_edges, limits.max_delta_vertices);
         pub const Output = DoubleSlice(EdgeGroup, limits.max_outputs);
         pub const AutoSets = DoubleSlice(EdgeGroup, limits.max_auto_set_items);
-        pub const CandidateSet = DoubleSlice(u32, limits.max_candidate_set_items);
+        pub const CandidateSets = DoubleSlice(CandidateSet, limits.max_candidate_set_items);
 
         pub const Operation = enum { add, remove };
 
@@ -58,13 +63,84 @@ pub fn RapidFlow(limits: Limits) type {
         store: Store,
         delta: Delta,
         output: Output,
-        candidate_set: CandidateSet,
+        candidate_sets: CandidateSets,
 
-        fn neighborLabelFrequency(self: *Self, left_vertex: Vertex, right_vertex: Vertex) !bool {
-            // todo
-            _ = self;
-            _ = left_vertex;
-            _ = right_vertex;
+        fn neighborsWithLabel(label: u32, vertex: Vertex, graph: anytype) !u32 {
+            var neighbors_with_label: u32 = 0;
+            for (graph.edges.slicedBuffer()) |edge| {
+                var neighbor: ?u32 = null;
+
+                if (edge.left_vertex == vertex.value) {
+                    neighbor = edge.right_vertex;
+                } else if (edge.right_vertex == vertex.value) {
+                    neighbor = edge.left_vertex;
+                }
+
+                if (neighbor) |inner_neighbor| {
+                    var neighbor_label: ?u32 = null;
+                    for (graph.vertices.slicedBuffer()) |neighbor_vertex| {
+                        if (neighbor_vertex.value == inner_neighbor) {
+                            neighbor_label = neighbor_vertex.label;
+                        }
+                    }
+
+                    if (neighbor_label) |inner_neighbor_label| {
+                        if (label == inner_neighbor_label) {
+                            neighbors_with_label += 1;
+                        }
+                    }
+                } else {
+                    return error.EdgeWithoutVertex;
+                }
+            }
+            
+            return neighbors_with_label;
+        }
+
+        fn neighborLabelFrequency(self: *Self, query_vertex: Vertex, store_vertex: Vertex) !bool {
+
+            // find the neighbors of query_vertex
+            // get their labels
+
+            for (self.query.edges.slicedBuffer()) |query_edge| {
+                var neighbor: ?u32 = null;
+
+                if (query_edge.left_vertex == query_vertex.value) {
+                    neighbor = query_edge.right_vertex;
+                } else if (query_edge.right_vertex == query_vertex.value) {
+                    neighbor = query_edge.left_vertex;
+                }
+
+                if (neighbor) |inner_neighbor| {
+                    var neighbor_label: ?u32 = null;
+                    for (self.query.vertices.slicedBuffer()) |neighbor_query_vertex| {
+                        if (neighbor_query_vertex.value == inner_neighbor) {
+                            neighbor_label = neighbor_query_vertex.label;
+                        }
+                    }
+
+                    if (neighbor_label) |inner_neighbor_label| {
+
+                        // get the cardinality of query_vertex's neighbors with this label
+                        const query_vertex_neighbors_with_label: u32 =
+                            try neighborsWithLabel(inner_neighbor_label, query_vertex, &self.query);
+
+                        // get the cardinality of store_vertex's neighbors with this label
+
+                        const store_vertex_neighbors_with_label: u32 =
+                            try neighborsWithLabel(inner_neighbor_label, store_vertex, &self.store);
+
+                        // return whether the first cardinality is less than or equal to the second
+                        return query_vertex_neighbors_with_label <= store_vertex_neighbors_with_label;
+                    } else {
+                        return error.EdgeWithoutVertex;
+                    }
+                }
+            }
+
+            // for the labels (LABEL) of the neighbors of left_vertex
+            // check that the cardinality of the set of left_vertex's neighbors with the label LABEL
+            // is less than the cardinality of the set of right_vertex's neighbors with the label LABEL
 
             return false;
         }
@@ -75,7 +151,19 @@ pub fn RapidFlow(limits: Limits) type {
                     if (query_vertex.label == store_vertex.label and
                         self.neighborLabelFrequency(query_vertex, store_vertex))
                     {
-                        self.candidate_set.append(query_vertex.value);
+                        self.candidate_sets.append(.{ .set_vertex = query_vertex, .item_vertex = store_vertex });
+                    }
+                }
+            }
+
+            for (self.query.edges.slicedBuffer()) |query_edge| {
+                for (self.candidate_sets.slicedBuffer()) |candidate_set| {
+                    if (candidate_set.set_vertex == query_edge.left_vertex) {
+                        // v = candidate_set.item_vertex
+                        // cs = get candidate set of (query_edge.right_vertex)
+                        // n = get neighbors of v
+                        // u = union of cs and n
+                        // assign u to I u u'
                     }
                 }
             }
@@ -135,7 +223,7 @@ pub fn RapidFlow(limits: Limits) type {
                 .store = try Store.init(alloc),
                 .delta = try Delta.init(alloc),
                 .output = try Output.alloc(alloc),
-                .candidate_set = try CandidateSet.alloc(alloc),
+                .candidate_sets = try CandidateSets.alloc(alloc),
             };
         }
     };
@@ -159,8 +247,8 @@ test "Simple Query" {
     };
 
     var rapid_flow = try RapidFlow(limits).init(alloc);
-    try rapid_flow.store.edges.append(.{ 0, 1 });
-    try rapid_flow.store.edges.append(.{ 0, 2 });
+    try rapid_flow.store.edges.append(.{ .left_vertex = 0, .right_vertex = 1 });
+    try rapid_flow.store.edges.append(.{ .left_vertex = 0, .right_vertex = 2 });
     try rapid_flow.store.vertices.append(.{ .value = 0, .label = 0 });
     try rapid_flow.store.vertices.append(.{ .value = 1, .label = 1 });
     try rapid_flow.store.vertices.append(.{ .value = 2, .label = 2 });
