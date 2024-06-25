@@ -14,6 +14,7 @@ pub const Limits = struct {
     max_outputs: u32,
     max_auto_set_items: u32,
     max_candidate_set_items: u32,
+    max_candidate_neighbors: u32,
 };
 
 pub const Vertex = struct { value: u32, label: u32 };
@@ -43,9 +44,16 @@ pub fn RapidFlow(limits: Limits) type {
             group_index: u32,
         };
 
-        pub const CandidateSet = struct {
+        pub const CandidateSetItem = struct {
             set_vertex: u32,
             item_vertex: u32,
+        };
+
+        pub const CandidateNeighbor = struct {
+            set_vertex: u32,
+            item_vertex: u32,
+            top_vertex: u32,
+            bottom_vertex: u32,
         };
 
         pub const Query = Graph(limits.max_query_edges, limits.max_query_vertices);
@@ -53,7 +61,8 @@ pub fn RapidFlow(limits: Limits) type {
         pub const Delta = Graph(limits.max_delta_edges, limits.max_delta_vertices);
         pub const Output = DoubleSlice(EdgeGroup, limits.max_outputs);
         pub const AutoSets = DoubleSlice(EdgeGroup, limits.max_auto_set_items);
-        pub const CandidateSets = DoubleSlice(CandidateSet, limits.max_candidate_set_items);
+        pub const CandidateSets = DoubleSlice(CandidateSetItem, limits.max_candidate_set_items);
+        pub const CandidateNeighbors = DoubleSlice(CandidateNeighbor, limits.max_candidate_neighbors);
 
         pub const Operation = enum { add, remove };
 
@@ -64,6 +73,7 @@ pub fn RapidFlow(limits: Limits) type {
         delta: Delta,
         output: Output,
         candidate_sets: CandidateSets,
+        candidate_neighbors: CandidateNeighbors,
 
         fn neighborsWithLabel(label: u32, vertex: Vertex, graph: anytype) !u32 {
             var neighbors_with_label: u32 = 0;
@@ -93,11 +103,11 @@ pub fn RapidFlow(limits: Limits) type {
                     return error.EdgeWithoutVertex;
                 }
             }
-            
+
             return neighbors_with_label;
         }
 
-        fn neighborLabelFrequency(self: *Self, query_vertex: Vertex, store_vertex: Vertex) !bool {
+        fn lowerNeighborLabelFrequency(self: *Self, query_vertex: Vertex, store_vertex: Vertex) !bool {
 
             // find the neighbors of query_vertex
             // get their labels
@@ -145,13 +155,13 @@ pub fn RapidFlow(limits: Limits) type {
             return false;
         }
 
-        fn buildGlobalIndex(self: *Self) void {
+        fn buildGlobalIndex(self: *Self) !void {
             for (self.query.vertices.slicedBuffer()) |query_vertex| {
                 for (self.store.vertices.slicedBuffer()) |store_vertex| {
                     if (query_vertex.label == store_vertex.label and
-                        self.neighborLabelFrequency(query_vertex, store_vertex))
+                        try self.lowerNeighborLabelFrequency(query_vertex, store_vertex))
                     {
-                        self.candidate_sets.append(.{ .set_vertex = query_vertex, .item_vertex = store_vertex });
+                        try self.candidate_sets.append(.{ .set_vertex = query_vertex.value, .item_vertex = store_vertex.value });
                     }
                 }
             }
@@ -159,17 +169,34 @@ pub fn RapidFlow(limits: Limits) type {
             for (self.query.edges.slicedBuffer()) |query_edge| {
                 for (self.candidate_sets.slicedBuffer()) |candidate_set| {
                     if (candidate_set.set_vertex == query_edge.left_vertex) {
-                        // v = candidate_set.item_vertex
-                        // cs = get candidate set of (query_edge.right_vertex)
-                        // n = get neighbors of v
-                        // u = union of cs and n
-                        // assign u to I u u'
+                        for (self.store.edges.slicedBuffer()) |edge| {
+                            var neighbor: ?u32 = null;
+
+                            if (edge.left_vertex == candidate_set.item_vertex) {
+                                neighbor = edge.right_vertex;
+                            } else if (edge.right_vertex == candidate_set.item_vertex) {
+                                neighbor = edge.left_vertex;
+                            }
+
+                            if (neighbor) |inner_neighbor| {
+                                for (self.candidate_sets.slicedBuffer()) |inner_candidate_set| {
+                                    if (inner_neighbor == inner_candidate_set.set_vertex) {
+                                        try self.candidate_neighbors.append(.{
+                                            .set_vertex = candidate_set.item_vertex,
+                                            .item_vertex = inner_neighbor,
+                                            .top_vertex = query_edge.left_vertex,
+                                            .bottom_vertex = query_edge.right_vertex,
+                                        });
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
 
-        fn generateAutoSet(self: *Self) void {
+        fn generateAutoSet(self: *Self) !void {
             _ = self;
         }
 
@@ -213,8 +240,8 @@ pub fn RapidFlow(limits: Limits) type {
         }
 
         pub fn offlineSetup(self: *Self) !void {
-            self.buildGlobalIndex();
-            self.generateAutoSet();
+            try self.buildGlobalIndex();
+            try self.generateAutoSet();
         }
 
         pub fn init(alloc: std.mem.Allocator) !Self {
@@ -224,6 +251,7 @@ pub fn RapidFlow(limits: Limits) type {
                 .delta = try Delta.init(alloc),
                 .output = try Output.alloc(alloc),
                 .candidate_sets = try CandidateSets.alloc(alloc),
+                .candidate_neighbors = try CandidateNeighbors.alloc(alloc),
             };
         }
     };
@@ -244,6 +272,7 @@ test "Simple Query" {
         .max_outputs = 9000,
         .max_auto_set_items = 9000,
         .max_candidate_set_items = 9000,
+        .max_candidate_neighbors = 9000,
     };
 
     var rapid_flow = try RapidFlow(limits).init(alloc);
@@ -252,6 +281,8 @@ test "Simple Query" {
     try rapid_flow.store.vertices.append(.{ .value = 0, .label = 0 });
     try rapid_flow.store.vertices.append(.{ .value = 1, .label = 1 });
     try rapid_flow.store.vertices.append(.{ .value = 2, .label = 2 });
+
+    try rapid_flow.offlineSetup();
 
     try rapid_flow.modifyGraph(.add);
 }
