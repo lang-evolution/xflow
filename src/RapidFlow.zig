@@ -15,6 +15,7 @@ pub const Limits = struct {
     max_auto_set_items: u32,
     max_candidate_set_items: u32,
     max_candidate_neighbors: u32,
+    max_subgraph_isomorphisms: u32,
 };
 
 pub const Vertex = struct { value: u32, label: u32 };
@@ -55,6 +56,12 @@ pub fn RapidFlow(limits: Limits) type {
             top_vertex: u32,
             bottom_vertex: u32,
         };
+        
+        pub const SubgraphIsomorphism = struct {
+            group: u32,
+            vertex_in: u32,
+            vertex_out: u32,
+        };
 
         pub const Query = Graph(limits.max_query_edges, limits.max_query_vertices);
         pub const Store = Graph(limits.max_store_edges, limits.max_store_vertices);
@@ -63,7 +70,8 @@ pub fn RapidFlow(limits: Limits) type {
         pub const AutoSets = DoubleSlice(EdgeGroup, limits.max_auto_set_items);
         pub const CandidateSets = DoubleSlice(CandidateSetItem, limits.max_candidate_set_items);
         pub const CandidateNeighbors = DoubleSlice(CandidateNeighbor, limits.max_candidate_neighbors);
-
+        pub const SubgraphIsomorphisms = DoubleSlice(SubgraphIsomorphism, limits.max_subgraph_isomorphisms);
+        
         pub const Operation = enum { add, remove };
 
         const Self = @This();
@@ -74,6 +82,7 @@ pub fn RapidFlow(limits: Limits) type {
         output: Output,
         candidate_sets: CandidateSets,
         candidate_neighbors: CandidateNeighbors,
+        subgraph_isomorphisms: SubgraphIsomorphisms,
 
         fn neighborsWithLabel(label: u32, vertex: Vertex, graph: anytype) !u32 {
             var neighbors_with_label: u32 = 0;
@@ -199,9 +208,11 @@ pub fn RapidFlow(limits: Limits) type {
         }
 
         fn findSubgraphIsomorphisms(self: *Self) !void {
+            self.subgraph_isomorphisms.reset();
+            
             
         }
-        
+
         fn generateAutoSet(self: *Self) !void {
             _ = self;
         }
@@ -258,6 +269,7 @@ pub fn RapidFlow(limits: Limits) type {
                 .output = try Output.alloc(alloc),
                 .candidate_sets = try CandidateSets.alloc(alloc),
                 .candidate_neighbors = try CandidateNeighbors.alloc(alloc),
+                .subgraph_isomorphisms = try SubgraphIsomorphisms.alloc(alloc),
             };
         }
     };
@@ -274,32 +286,34 @@ const test_limits = Limits{
     .max_auto_set_items = 9000,
     .max_candidate_set_items = 9000,
     .max_candidate_neighbors = 9000,
+    .max_subgraph_isomorphisms = 9000,
 };
 
 test "Subgraph Isomorphisms" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     const alloc = arena.allocator();
     defer arena.deinit();
-    
+
     var rapid_flow = try RapidFlow(test_limits).init(alloc);
-    
+
     try rapid_flow.store.edges.append(.{ .left_vertex = 0, .right_vertex = 1 });
     try rapid_flow.store.edges.append(.{ .left_vertex = 1, .right_vertex = 2 });
     try rapid_flow.store.edges.append(.{ .left_vertex = 2, .right_vertex = 3 });
     try rapid_flow.store.edges.append(.{ .left_vertex = 3, .right_vertex = 0 });
     try rapid_flow.store.edges.append(.{ .left_vertex = 1, .right_vertex = 3 });
     try rapid_flow.store.edges.append(.{ .left_vertex = 1, .right_vertex = 4 });
-    
+
     for (0..6) |vertex| {
         try rapid_flow.store.vertices.append(.{ .value = vertex, .label = vertex });
     }
+    
+    try rapid_flow.findSubgraphIsomorphisms();
 }
 
 test "Simple Query" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     const alloc = arena.allocator();
     defer arena.deinit();
-
 
     var rapid_flow = try RapidFlow(test_limits).init(alloc);
     try rapid_flow.store.edges.append(.{ .left_vertex = 0, .right_vertex = 1 });
