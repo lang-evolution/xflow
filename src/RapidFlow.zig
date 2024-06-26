@@ -141,7 +141,9 @@ pub fn RapidFlow(limits: Limits) type {
                             try neighborsWithLabel(inner_neighbor_label, store_vertex, &self.store);
 
                         // return whether the first cardinality is less than or equal to the second
-                        return query_vertex_neighbors_with_label <= store_vertex_neighbors_with_label;
+                        if (!(query_vertex_neighbors_with_label <= store_vertex_neighbors_with_label)) {
+                            return false;
+                        }
                     } else {
                         return error.EdgeWithoutVertex;
                     }
@@ -152,7 +154,7 @@ pub fn RapidFlow(limits: Limits) type {
             // check that the cardinality of the set of left_vertex's neighbors with the label LABEL
             // is less than the cardinality of the set of right_vertex's neighbors with the label LABEL
 
-            return false;
+            return true;
         }
 
         fn buildGlobalIndex(self: *Self) !void {
@@ -196,6 +198,10 @@ pub fn RapidFlow(limits: Limits) type {
             }
         }
 
+        fn findSubgraphIsomorphisms(self: *Self) !void {
+            
+        }
+        
         fn generateAutoSet(self: *Self) !void {
             _ = self;
         }
@@ -257,25 +263,45 @@ pub fn RapidFlow(limits: Limits) type {
     };
 }
 
+const test_limits = Limits{
+    .max_delta_edges = 9000,
+    .max_delta_vertices = 9000,
+    .max_query_edges = 9000,
+    .max_query_vertices = 9000,
+    .max_store_edges = 9000,
+    .max_store_vertices = 9000,
+    .max_outputs = 9000,
+    .max_auto_set_items = 9000,
+    .max_candidate_set_items = 9000,
+    .max_candidate_neighbors = 9000,
+};
+
+test "Subgraph Isomorphisms" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+    
+    var rapid_flow = try RapidFlow(test_limits).init(alloc);
+    
+    try rapid_flow.store.edges.append(.{ .left_vertex = 0, .right_vertex = 1 });
+    try rapid_flow.store.edges.append(.{ .left_vertex = 1, .right_vertex = 2 });
+    try rapid_flow.store.edges.append(.{ .left_vertex = 2, .right_vertex = 3 });
+    try rapid_flow.store.edges.append(.{ .left_vertex = 3, .right_vertex = 0 });
+    try rapid_flow.store.edges.append(.{ .left_vertex = 1, .right_vertex = 3 });
+    try rapid_flow.store.edges.append(.{ .left_vertex = 1, .right_vertex = 4 });
+    
+    for (0..6) |vertex| {
+        try rapid_flow.store.vertices.append(.{ .value = vertex, .label = vertex });
+    }
+}
+
 test "Simple Query" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    const limits = Limits{
-        .max_delta_edges = 9000,
-        .max_delta_vertices = 9000,
-        .max_query_edges = 9000,
-        .max_query_vertices = 9000,
-        .max_store_edges = 9000,
-        .max_store_vertices = 9000,
-        .max_outputs = 9000,
-        .max_auto_set_items = 9000,
-        .max_candidate_set_items = 9000,
-        .max_candidate_neighbors = 9000,
-    };
 
-    var rapid_flow = try RapidFlow(limits).init(alloc);
+    var rapid_flow = try RapidFlow(test_limits).init(alloc);
     try rapid_flow.store.edges.append(.{ .left_vertex = 0, .right_vertex = 1 });
     try rapid_flow.store.edges.append(.{ .left_vertex = 0, .right_vertex = 2 });
     try rapid_flow.store.vertices.append(.{ .value = 0, .label = 0 });
