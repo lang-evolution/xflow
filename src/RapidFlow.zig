@@ -294,7 +294,8 @@ test "Subgraph Isomorphisms" {
     const alloc = arena.allocator();
     defer arena.deinit();
 
-    var rapid_flow = try RapidFlow(test_limits).init(alloc);
+    const RapidFlowInst = RapidFlow(test_limits);
+    var rapid_flow = try RapidFlowInst.init(alloc);
 
     try rapid_flow.store.edges.append(.{ .left_vertex = 0, .right_vertex = 1 });
     try rapid_flow.store.edges.append(.{ .left_vertex = 1, .right_vertex = 2 });
@@ -308,6 +309,22 @@ test "Subgraph Isomorphisms" {
     }
     
     try rapid_flow.findAutomorphisms();
+    
+    const expected_automorphisms: []const RapidFlowInst.Automorphism = &.{
+        .{ .group = 0, .vertex_in = 0, .vertex_out = 0 },    
+        .{ .group = 0, .vertex_in = 1, .vertex_out = 1 },    
+        .{ .group = 0, .vertex_in = 2, .vertex_out = 2 },    
+        .{ .group = 0, .vertex_in = 3, .vertex_out = 3 },    
+        .{ .group = 0, .vertex_in = 4, .vertex_out = 4 },
+        
+        .{ .group = 1, .vertex_in = 0, .vertex_out = 2 },    
+        .{ .group = 1, .vertex_in = 1, .vertex_out = 1 },    
+        .{ .group = 1, .vertex_in = 2, .vertex_out = 0 },    
+        .{ .group = 1, .vertex_in = 3, .vertex_out = 3 },    
+        .{ .group = 1, .vertex_in = 4, .vertex_out = 4 },    
+    };
+    
+    try testing.expectEqualDeep(expected_automorphisms, rapid_flow.automorphisms.slicedBuffer());
 }
 
 test "Simple Query" {
