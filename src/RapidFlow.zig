@@ -71,6 +71,7 @@ pub fn RapidFlow(limits: Limits) type {
         pub const CandidateSets = DoubleSlice(CandidateSetItem, limits.max_candidate_set_items);
         pub const CandidateNeighbors = DoubleSlice(CandidateNeighbor, limits.max_candidate_neighbors);
         pub const Automorphisms = DoubleSlice(Automorphism, limits.max_automorphisms);
+        pub const Permutation = DoubleSlice(u32, limits.max_query_vertices);
         
         pub const Operation = enum { add, remove };
 
@@ -206,11 +207,23 @@ pub fn RapidFlow(limits: Limits) type {
                 }
             }
         }
+        
+        fn factorial(n: u32) u32 {
+            var result: u32 = 1;
+            var i: u32 = 1;
+        
+            while (i <= n): (i += 1)
+                result *= i;
+        
+            return result;
+        }
 
         fn findAutomorphisms(self: *Self) !void {
             self.automorphisms.reset();
             
-            
+            for (self.query.vertices.slicedBuffer()) |vertices| {
+                
+            }
         }
 
         fn generateAutoSet(self: *Self) !void {
