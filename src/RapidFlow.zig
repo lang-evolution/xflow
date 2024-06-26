@@ -15,7 +15,7 @@ pub const Limits = struct {
     max_auto_set_items: u32,
     max_candidate_set_items: u32,
     max_candidate_neighbors: u32,
-    max_subgraph_isomorphisms: u32,
+    max_automorphisms: u32,
 };
 
 pub const Vertex = struct { value: u32, label: u32 };
@@ -57,7 +57,7 @@ pub fn RapidFlow(limits: Limits) type {
             bottom_vertex: u32,
         };
         
-        pub const SubgraphIsomorphism = struct {
+        pub const Automorphism = struct {
             group: u32,
             vertex_in: u32,
             vertex_out: u32,
@@ -70,7 +70,7 @@ pub fn RapidFlow(limits: Limits) type {
         pub const AutoSets = DoubleSlice(EdgeGroup, limits.max_auto_set_items);
         pub const CandidateSets = DoubleSlice(CandidateSetItem, limits.max_candidate_set_items);
         pub const CandidateNeighbors = DoubleSlice(CandidateNeighbor, limits.max_candidate_neighbors);
-        pub const SubgraphIsomorphisms = DoubleSlice(SubgraphIsomorphism, limits.max_subgraph_isomorphisms);
+        pub const Automorphisms = DoubleSlice(Automorphism, limits.max_automorphisms);
         
         pub const Operation = enum { add, remove };
 
@@ -82,7 +82,7 @@ pub fn RapidFlow(limits: Limits) type {
         output: Output,
         candidate_sets: CandidateSets,
         candidate_neighbors: CandidateNeighbors,
-        subgraph_isomorphisms: SubgraphIsomorphisms,
+        automorphisms: Automorphisms,
 
         fn neighborsWithLabel(label: u32, vertex: Vertex, graph: anytype) !u32 {
             var neighbors_with_label: u32 = 0;
@@ -207,8 +207,8 @@ pub fn RapidFlow(limits: Limits) type {
             }
         }
 
-        fn findSubgraphIsomorphisms(self: *Self) !void {
-            self.subgraph_isomorphisms.reset();
+        fn findAutomorphisms(self: *Self) !void {
+            self.automorphisms.reset();
             
             
         }
@@ -269,7 +269,7 @@ pub fn RapidFlow(limits: Limits) type {
                 .output = try Output.alloc(alloc),
                 .candidate_sets = try CandidateSets.alloc(alloc),
                 .candidate_neighbors = try CandidateNeighbors.alloc(alloc),
-                .subgraph_isomorphisms = try SubgraphIsomorphisms.alloc(alloc),
+                .automorphisms = try Automorphisms.alloc(alloc),
             };
         }
     };
@@ -286,7 +286,7 @@ const test_limits = Limits{
     .max_auto_set_items = 9000,
     .max_candidate_set_items = 9000,
     .max_candidate_neighbors = 9000,
-    .max_subgraph_isomorphisms = 9000,
+    .max_automorphisms = 9000,
 };
 
 test "Subgraph Isomorphisms" {
@@ -302,12 +302,12 @@ test "Subgraph Isomorphisms" {
     try rapid_flow.store.edges.append(.{ .left_vertex = 3, .right_vertex = 0 });
     try rapid_flow.store.edges.append(.{ .left_vertex = 1, .right_vertex = 3 });
     try rapid_flow.store.edges.append(.{ .left_vertex = 1, .right_vertex = 4 });
-
+    
     for (0..6) |vertex| {
-        try rapid_flow.store.vertices.append(.{ .value = vertex, .label = vertex });
+        try rapid_flow.store.vertices.append(.{ .value = @intCast(vertex), .label = @intCast(vertex) });
     }
     
-    try rapid_flow.findSubgraphIsomorphisms();
+    try rapid_flow.findAutomorphisms();
 }
 
 test "Simple Query" {
