@@ -13,10 +13,11 @@ pub const Limits = struct {
     max_query_edges: u32,
     max_query_vertices: u32,
     max_outputs: u32,
-    max_auto_set_items: u32,
     max_candidate_set_items: u32,
     max_candidate_neighbors: u32,
     max_automorphism_groups: u32,
+    max_auto_set_items: u32,
+    max_auto_set_groups: u32,
 };
 
 pub const Vertex = struct { value: u32, label: u32 };
@@ -67,11 +68,13 @@ pub fn RapidFlow(limits: Limits) type {
         pub const Store = Graph(limits.max_store_edges, limits.max_store_vertices);
         pub const Delta = Graph(limits.max_delta_edges, limits.max_delta_vertices);
         pub const Output = DoubleSlice(EdgeGroup, limits.max_outputs);
-        pub const AutoSets = DoubleSlice(EdgeGroup, limits.max_auto_set_items);
         pub const CandidateSets = DoubleSlice(CandidateSetItem, limits.max_candidate_set_items);
         pub const CandidateNeighbors = DoubleSlice(CandidateNeighbor, limits.max_candidate_neighbors);
         pub const AutomorphismGroup = DoubleSlice(u32, limits.max_query_vertices);
         pub const AutomorphismGroups = DoubleSlice(AutomorphismGroup, limits.max_automorphism_groups);
+        pub const AutosetGroup = DoubleSlice(u32, limits.max_auto_set_items);
+        pub const AutosetGroups = DoubleSlice(AutosetGroup, limits.max_auto_set_groups);
+        pub const SelectedEdges = DoubleSlice(bool, limits.max_query_edges);
 
         pub const Operation = enum { add, remove };
 
@@ -84,6 +87,8 @@ pub fn RapidFlow(limits: Limits) type {
         candidate_sets: CandidateSets,
         candidate_neighbors: CandidateNeighbors,
         automorphism_groups: AutomorphismGroups,
+        autoset_groups: AutosetGroups,
+        selected_edges: SelectedEdges,
 
         fn neighborsWithLabel(label: u32, vertex: Vertex, graph: anytype) !u32 {
             var neighbors_with_label: u32 = 0;
@@ -209,11 +214,35 @@ pub fn RapidFlow(limits: Limits) type {
         }
 
         fn generateAutoSet(self: *Self) !void {
-            _ = self;
-            _ = Bliss(limits.max_query_edges, limits.max_query_vertices, limits.max_automorphism_groups);
-            // try Bliss(limits.max_query_edges, limits.max_query_vertices, limits.max_automorphism_groups)
-            // ;
-            //     .findAutomorphisms(self.query.edges, &self.automorphism_groups);
+            try Bliss(limits.max_query_edges, limits.max_query_vertices, limits.max_automorphism_groups)
+                .findAutomorphisms(self.query.vertices.used, self.query.edges, &self.automorphism_groups);
+
+            self.autoset_groups.reset();
+            for (self.selected_edges.buffer) |*selected_edge| {
+                selected_edge.* = false;
+            }
+
+            for (self.query.edges.slicedBuffer(), 0..) |query_edge, edge_index| {
+                if (!self.selected_edges.buffer[edge_index]) {
+                    var autoset_group = try self.autoset_groups.create();
+                    autoset_group.reset();
+
+                    for (self.automorphism_groups.slicedBuffer()) |automorphism_group| {
+                        const mapping_left = automorphism_group.buffer[query_edge.left_vertex];
+                        const mapping_right = automorphism_group.buffer[query_edge.right_vertex];
+
+                        const mapped_edge = Edge{ .left_vertex = mapping_left, .right_vertex = mapping_right };
+
+                        for (self.query.edges.slicedBuffer(), 0..) |find_edge, find_edge_index| {
+                            if (std.meta.eql(mapped_edge, find_edge)) {
+                               if (!self.selected_edges.buffer[find_edge_index]) {
+                                   
+                               }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         fn updateGlobalIndex(self: *Self, operation: Operation, edge: Edge) !void {
@@ -266,6 +295,11 @@ pub fn RapidFlow(limits: Limits) type {
                 automorphism_group.* = try AutomorphismGroup.alloc(alloc);
             }
 
+            const autoset_groups = try AutosetGroups.alloc(alloc);
+            for (autoset_groups.buffer) |*autoset_group| {
+                autoset_group.* = try AutosetGroup.alloc(alloc);
+            }
+            
             return .{
                 .query = try Query.init(alloc),
                 .store = try Store.init(alloc),
@@ -274,6 +308,8 @@ pub fn RapidFlow(limits: Limits) type {
                 .candidate_sets = try CandidateSets.alloc(alloc),
                 .candidate_neighbors = try CandidateNeighbors.alloc(alloc),
                 .automorphism_groups = automorphism_groups,
+                .autoset_groups = autoset_groups,
+                .selected_edges = try SelectedEdges.alloc(alloc),
             };
         }
     };
@@ -287,10 +323,11 @@ const test_limits = Limits{
     .max_store_edges = 9000,
     .max_store_vertices = 9000,
     .max_outputs = 9000,
-    .max_auto_set_items = 9000,
     .max_candidate_set_items = 9000,
     .max_candidate_neighbors = 9000,
-    .max_automorphism_groups = 10,
+    .max_automorphism_groups = 9000,
+    .max_auto_set_items = 9000,
+    .max_auto_set_groups = 9000,
 };
 
 test "Simple Query" {
@@ -305,11 +342,11 @@ test "Simple Query" {
     try rapid_flow.query.edges.append(.{ .left_vertex = 3, .right_vertex = 0 });
     try rapid_flow.query.edges.append(.{ .left_vertex = 1, .right_vertex = 3 });
     try rapid_flow.query.edges.append(.{ .left_vertex = 1, .right_vertex = 4 });
-    // try rapid_flow.store.edges.append(.{ .left_vertex = 0, .right_vertex = 1 });
-    // try rapid_flow.store.edges.append(.{ .left_vertex = 0, .right_vertex = 2 });
-    // try rapid_flow.store.vertices.append(.{ .value = 0, .label = 0 });
-    // try rapid_flow.store.vertices.append(.{ .value = 1, .label = 1 });
-    // try rapid_flow.store.vertices.append(.{ .value = 2, .label = 2 });
+    try rapid_flow.query.vertices.append(.{ .value = 0, .label = 0 });
+    try rapid_flow.query.vertices.append(.{ .value = 1, .label = 1 });
+    try rapid_flow.query.vertices.append(.{ .value = 2, .label = 2 });
+    try rapid_flow.query.vertices.append(.{ .value = 3, .label = 3 });
+    try rapid_flow.query.vertices.append(.{ .value = 4, .label = 4 });
 
     try rapid_flow.offlineSetup();
 
