@@ -53,7 +53,7 @@ test "Subgraph Isomorphisms" {
     for (automorphism_groups.buffer) |*automorphism_group| {
        automorphism_group.* = try AutomorphismGroup.alloc(alloc); 
     }
-
+    
     try edges.append(.{ .left_vertex = 0, .right_vertex = 1 });
     try edges.append(.{ .left_vertex = 1, .right_vertex = 2 });
     try edges.append(.{ .left_vertex = 2, .right_vertex = 3 });
@@ -64,29 +64,23 @@ test "Subgraph Isomorphisms" {
     const bliss = Bliss(max_edges, max_vertices, max_automorphism_groups);
     try bliss.findAutomorphisms(vertex_count, edges, &automorphism_groups);
 
-    for (automorphism_groups.slicedBuffer(), 0..) |automorphism_group, automorphism_group_index| {
-        for (automorphism_group.slicedBuffer()) |vertex| {
-            std.debug.print("amg ({}): {}\n", .{automorphism_group_index, vertex});
-        }
+    // for (automorphism_groups.slicedBuffer(), 0..) |automorphism_group, automorphism_group_index| {
+    //     for (automorphism_group.slicedBuffer()) |vertex| {
+    //         std.debug.print("amg ({}): {}\n", .{automorphism_group_index, vertex});
+    //     }
+    // }
+
+    var expected_automorphism_groups = try DoubleSlice(AutomorphismGroup, max_automorphism_groups).alloc(alloc);
+    for (expected_automorphism_groups.buffer) |*automorphism_group| {
+       automorphism_group.* = try AutomorphismGroup.alloc(alloc); 
     }
 
-    // try rapid_flow.findAutomorphisms();
+    var automorphism_group = try expected_automorphism_groups.create();
+    try automorphism_group.append(2);
+    try automorphism_group.append(1);
+    try automorphism_group.append(0);
+    try automorphism_group.append(3);
+    try automorphism_group.append(4);
 
-    // const expected_automorphisms: []const RapidFlowInst.Automorphism = &.{
-    //     .{ .group = 0, .vertex_in = 0, .vertex_out = 0 },
-    //     .{ .group = 0, .vertex_in = 1, .vertex_out = 1 },
-    //     .{ .group = 0, .vertex_in = 2, .vertex_out = 2 },
-    //     .{ .group = 0, .vertex_in = 3, .vertex_out = 3 },
-    //     .{ .group = 0, .vertex_in = 4, .vertex_out = 4 },
-
-    //     .{ .group = 1, .vertex_in = 0, .vertex_out = 2 },
-    //     .{ .group = 1, .vertex_in = 1, .vertex_out = 1 },
-    //     .{ .group = 1, .vertex_in = 2, .vertex_out = 0 },
-    //     .{ .group = 1, .vertex_in = 3, .vertex_out = 3 },
-    //     .{ .group = 1, .vertex_in = 4, .vertex_out = 4 },
-    // };
-
-    // _ = expected_automorphisms;
-
-    // // try testing.expectEqualDeep(expected_automorphisms, rapid_flow.automorphisms.slicedBuffer());
+    try testing.expectEqualDeep(expected_automorphism_groups.slicedBuffer(), automorphism_groups.slicedBuffer());
 }
