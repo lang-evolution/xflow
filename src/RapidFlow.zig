@@ -3,6 +3,9 @@
 const std = @import("std");
 const testing = std.testing;
 const DoubleSlice = @import("./double_slice.zig").DoubleSlice;
+const permutator = @import("./permutator.zig");
+const Permutator = permutator.Permutator;
+const factorial = permutator.factorial;
 
 pub const Limits = struct {
     max_store_edges: u32,
@@ -17,76 +20,6 @@ pub const Limits = struct {
     max_candidate_neighbors: u32,
     max_automorphisms: u32,
 };
-
-fn factorial(n: u32) u32 {
-    var result: u32 = 1;
-    var i: u32 = 1;
-
-    while (i <= n) : (i += 1)
-        result *= i;
-
-    return result;
-}
-
-// https://en.wikipedia.org/wiki/Heap%27s_algorithm
-fn permutations(stack_state: anytype, inputs: anytype, outputs: anytype) !void {
-    for (0..inputs.buffer.len) |input_index| {
-        stack_state.buffer[input_index] = 0;
-    }
-
-    try outputs.appendDoubleSlice(inputs);
-
-    var i: u32 = 1;
-    while (i < inputs.buffer.len) {
-        if (stack_state.buffer[i] < i) {
-            if (i % 2 == 0) {
-                // swap
-                const tmp = inputs.buffer[0];
-                inputs.buffer[0] = inputs.buffer[i];
-                inputs.buffer[i] = tmp;
-            } else {
-                // swap
-                const tmp = inputs.buffer[stack_state.buffer[i]];
-                inputs.buffer[stack_state.buffer[i]] = inputs.buffer[i];
-                inputs.buffer[i] = tmp;
-            }
-            try outputs.appendDoubleSlice(inputs);
-            stack_state.buffer[i] += 1;
-            i = 1;
-        } else {
-            stack_state.buffer[i] = 0;
-            i += 1;
-        }
-    }
-}
-
-test "Permutations" {
-    var arena = std.heap.ArenaAllocator.init(testing.allocator);
-    const alloc = arena.allocator();
-    defer arena.deinit();
-
-    const Inputs = DoubleSlice(u32, 3);
-    const Outputs = DoubleSlice(Inputs, comptime factorial(Inputs.max_used));
-    const StackState = Inputs;
-
-    const stack_state = try StackState.alloc(alloc);
-
-    var inputs = try Inputs.alloc(alloc);
-    try inputs.append(3);
-    try inputs.append(2);
-    try inputs.append(1);
-
-    var outputs = try Outputs.alloc(alloc);
-    for (outputs.buffer) |*item| {
-        item.* = try Inputs.alloc(alloc);
-    }
-
-    try permutations(stack_state, inputs, &outputs);
-
-    for (outputs.slicedBuffer()) |output| {
-        std.debug.print("output: {}\n", .{output});
-    }
-}
 
 pub const Vertex = struct { value: u32, label: u32 };
 pub const Edge = struct { left_vertex: u32, right_vertex: u32 };
