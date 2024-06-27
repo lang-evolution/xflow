@@ -137,4 +137,8 @@ fn addDependencies(b: *std.Build, step: *std.Build.Step.Compile, opts: anytype) 
 
     step.root_module.addImport("zap", zap.module("zap"));
     step.linkLibrary(zap.artifact("facil.io"));
+
+    step.addIncludePath(b.path("bliss-0.77/src"));
+    step.addLibraryPath(b.path("bliss-0.77"));
+    step.addObjectFile(b.path("bliss-0.77/libbliss.so"));
 }

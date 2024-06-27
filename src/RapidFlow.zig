@@ -3,6 +3,7 @@
 const std = @import("std");
 const testing = std.testing;
 const DoubleSlice = @import("./double_slice.zig").DoubleSlice;
+const Bliss = @import("./Bliss.zig");
 
 pub const Limits = struct {
     max_store_edges: u32,
@@ -20,6 +21,29 @@ pub const Limits = struct {
 
 pub const Vertex = struct { value: u32, label: u32 };
 pub const Edge = struct { left_vertex: u32, right_vertex: u32 };
+
+pub const EdgeGroup = struct {
+    edge: Edge,
+    group_index: u32,
+};
+
+pub const CandidateSetItem = struct {
+    set_vertex: u32,
+    item_vertex: u32,
+};
+
+pub const CandidateNeighbor = struct {
+    set_vertex: u32,
+    item_vertex: u32,
+    top_vertex: u32,
+    bottom_vertex: u32,
+};
+
+pub const Automorphism = struct {
+    group: u32,
+    vertex_in: u32,
+    vertex_out: u32,
+};
 
 pub fn RapidFlow(limits: Limits) type {
     return struct {
@@ -39,29 +63,6 @@ pub fn RapidFlow(limits: Limits) type {
                 }
             };
         }
-
-        pub const EdgeGroup = struct {
-            edge: Edge,
-            group_index: u32,
-        };
-
-        pub const CandidateSetItem = struct {
-            set_vertex: u32,
-            item_vertex: u32,
-        };
-
-        pub const CandidateNeighbor = struct {
-            set_vertex: u32,
-            item_vertex: u32,
-            top_vertex: u32,
-            bottom_vertex: u32,
-        };
-
-        pub const Automorphism = struct {
-            group: u32,
-            vertex_in: u32,
-            vertex_out: u32,
-        };
 
         pub const Query = Graph(limits.max_query_edges, limits.max_query_vertices);
         pub const Store = Graph(limits.max_store_edges, limits.max_store_vertices);
@@ -83,6 +84,7 @@ pub fn RapidFlow(limits: Limits) type {
         candidate_sets: CandidateSets,
         candidate_neighbors: CandidateNeighbors,
         automorphisms: Automorphisms,
+        bliss: Bliss,
 
         fn neighborsWithLabel(label: u32, vertex: Vertex, graph: anytype) !u32 {
             var neighbors_with_label: u32 = 0;
@@ -207,16 +209,8 @@ pub fn RapidFlow(limits: Limits) type {
             }
         }
 
-        fn findAutomorphisms(self: *Self) !void {
-            self.automorphisms.reset();
-
-            for (self.query.vertices.slicedBuffer()) |vertex| {
-                _ = vertex;
-            }
-        }
-
         fn generateAutoSet(self: *Self) !void {
-            _ = self;
+            try self.bliss.findAutomorphisms(self.query.edges, &self.automorphisms);
         }
 
         fn updateGlobalIndex(self: *Self, operation: Operation, edge: Edge) !void {
@@ -272,6 +266,7 @@ pub fn RapidFlow(limits: Limits) type {
                 .candidate_sets = try CandidateSets.alloc(alloc),
                 .candidate_neighbors = try CandidateNeighbors.alloc(alloc),
                 .automorphisms = try Automorphisms.alloc(alloc),
+                .bliss = try Bliss.init(alloc),
             };
         }
     };
@@ -290,46 +285,6 @@ const test_limits = Limits{
     .max_candidate_neighbors = 9000,
     .max_automorphisms = 9000,
 };
-
-test "Subgraph Isomorphisms" {
-    var arena = std.heap.ArenaAllocator.init(testing.allocator);
-    const alloc = arena.allocator();
-    defer arena.deinit();
-
-    const RapidFlowInst = RapidFlow(test_limits);
-    var rapid_flow = try RapidFlowInst.init(alloc);
-
-    try rapid_flow.store.edges.append(.{ .left_vertex = 0, .right_vertex = 1 });
-    try rapid_flow.store.edges.append(.{ .left_vertex = 1, .right_vertex = 2 });
-    try rapid_flow.store.edges.append(.{ .left_vertex = 2, .right_vertex = 3 });
-    try rapid_flow.store.edges.append(.{ .left_vertex = 3, .right_vertex = 0 });
-    try rapid_flow.store.edges.append(.{ .left_vertex = 1, .right_vertex = 3 });
-    try rapid_flow.store.edges.append(.{ .left_vertex = 1, .right_vertex = 4 });
-
-    for (0..6) |vertex| {
-        try rapid_flow.store.vertices.append(.{ .value = @intCast(vertex), .label = @intCast(vertex) });
-    }
-
-    try rapid_flow.findAutomorphisms();
-
-    const expected_automorphisms: []const RapidFlowInst.Automorphism = &.{
-        .{ .group = 0, .vertex_in = 0, .vertex_out = 0 },
-        .{ .group = 0, .vertex_in = 1, .vertex_out = 1 },
-        .{ .group = 0, .vertex_in = 2, .vertex_out = 2 },
-        .{ .group = 0, .vertex_in = 3, .vertex_out = 3 },
-        .{ .group = 0, .vertex_in = 4, .vertex_out = 4 },
-
-        .{ .group = 1, .vertex_in = 0, .vertex_out = 2 },
-        .{ .group = 1, .vertex_in = 1, .vertex_out = 1 },
-        .{ .group = 1, .vertex_in = 2, .vertex_out = 0 },
-        .{ .group = 1, .vertex_in = 3, .vertex_out = 3 },
-        .{ .group = 1, .vertex_in = 4, .vertex_out = 4 },
-    };
-
-    _ = expected_automorphisms;
-
-    // try testing.expectEqualDeep(expected_automorphisms, rapid_flow.automorphisms.slicedBuffer());
-}
 
 test "Simple Query" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
