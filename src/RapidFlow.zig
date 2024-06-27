@@ -3,9 +3,6 @@
 const std = @import("std");
 const testing = std.testing;
 const DoubleSlice = @import("./double_slice.zig").DoubleSlice;
-const permutator = @import("./permutator.zig");
-const Permutator = permutator.Permutator;
-const factorial = permutator.factorial;
 
 pub const Limits = struct {
     max_store_edges: u32,
@@ -74,8 +71,6 @@ pub fn RapidFlow(limits: Limits) type {
         pub const CandidateSets = DoubleSlice(CandidateSetItem, limits.max_candidate_set_items);
         pub const CandidateNeighbors = DoubleSlice(CandidateNeighbor, limits.max_candidate_neighbors);
         pub const Automorphisms = DoubleSlice(Automorphism, limits.max_automorphisms);
-        pub const Permutations = DoubleSlice(u32, factorial(limits.max_query_vertices));
-        pub const PermutationStack = DoubleSlice(u32, limits.max_query_vertices);
 
         pub const Operation = enum { add, remove };
 
