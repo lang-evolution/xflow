@@ -123,7 +123,7 @@ pub fn build(b: *std.Build) void {
     wasm_exe.initial_memory = std.wasm.page_size * wasm_number_of_pages;
     wasm_exe.max_memory = std.wasm.page_size * wasm_number_of_pages;
 
-    b.installArtifact(wasm_exe);    
+    b.installArtifact(wasm_exe);
 }
 
 fn addDependencies(b: *std.Build, step: *std.Build.Step.Compile, opts: anytype) void {
@@ -138,7 +138,22 @@ fn addDependencies(b: *std.Build, step: *std.Build.Step.Compile, opts: anytype) 
     step.root_module.addImport("zap", zap.module("zap"));
     step.linkLibrary(zap.artifact("facil.io"));
 
+    step.linkLibC();
+    step.linkLibCpp();
+
     step.addIncludePath(b.path("bliss-0.77/src"));
-    step.addLibraryPath(b.path("bliss-0.77"));
-    step.addObjectFile(b.path("bliss-0.77/libbliss.so"));
+    step.addCSourceFiles(.{
+        .root = b.path("./bliss-0.77/src"),
+        .files = &.{
+            "abstractgraph.cc",
+            "bliss_C.cc",
+            "defs.cc",
+            "digraph.cc",
+            "graph.cc",
+            "orbit.cc",
+            "partition.cc",
+            "uintseqhash.cc",
+            "utils.cc",
+        },
+    });
 }
