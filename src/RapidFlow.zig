@@ -377,13 +377,59 @@ test "GenerateAutoset" {
 
     try rapid_flow.generateAutoset();
 
-    std.debug.print("{}", .{rapid_flow.autoset_groups});
+    // std.debug.print("{}", .{rapid_flow.autoset_groups});
 
     // for (rapid_flow.autoset_groups.slicedBuffer(), 0..) |autoset_group, autoset_group_index| {
     //     for (autoset_group.slicedBuffer(), 0..) |autoset, autoset_index| {
     //         std.debug.print("{} - {}, edges: {}\n", .{autoset_group_index, autoset_index, autoset.edge});
     //     }
     // }
+}
+
+test "BuildGlobalIndex" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    const RapidFlowInst = RapidFlow(test_limits);
+
+    var rapid_flow = try RapidFlowInst.init(alloc);
+
+    const query = try RapidFlowInst.Query.initWith(alloc, &.{
+        .{ 0, 1 },
+        .{ 1, 2 },
+        .{ 2, 3 },
+        .{ 3, 0 },
+        .{ 1, 3 },
+        .{ 1, 4 },
+    }, &.{
+        .{ 0, 0 },
+        .{ 1, 1 },
+        .{ 2, 2 },
+        .{ 3, 3 },
+        .{ 4, 4 },
+    });
+    rapid_flow.query = query;
+    
+    const store = try RapidFlowInst.Query.initWith(alloc, &.{
+        .{ 0, 1 },
+        .{ 1, 2 },
+        .{ 2, 3 },
+        .{ 3, 0 },
+        .{ 1, 3 },
+        .{ 1, 4 },
+    }, &.{
+        .{ 0, 0 },
+        .{ 1, 1 },
+        .{ 2, 2 },
+        .{ 3, 3 },
+        .{ 4, 4 },
+    });
+    rapid_flow.store = store;
+
+    try rapid_flow.buildGlobalIndex();
+
+    // std.debug.print("{}", .{rapid_flow.});
 }
 
 test "Simple Query" {
