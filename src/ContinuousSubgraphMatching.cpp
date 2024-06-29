@@ -2,16 +2,60 @@ extern "C" {
 #include "ContinuousSubgraphMatching.h"
 }
 
+#include "../ContinuousSubgraphMatching/graph/graph.h"
+#include "../ContinuousSubgraphMatching/matching/graphflow.h"
+
 struct graphflow_instance {
-    int a;
+  Graphflow *inner;
+  Graph *query_graph;
 };
 
 extern "C" GraphflowInstance *graphflow_new(void) {
-    GraphflowInstance* graphflow = new graphflow_instance; 
-    graphflow->a= 1234;
-    return graphflow;
+  GraphflowInstance *graphflow = new graphflow_instance;
+  graphflow->query_graph = new Graph();
+  return graphflow;
 }
 
-extern "C" int graphflow_inner(GraphflowInstance* gi) {
-    return gi->a;
+extern "C" void add_query_edge(GraphflowInstance *graphflow,
+                               unsigned int left_vertex,
+                               unsigned int right_vertex, unsigned int label) {
+  graphflow->query_graph->AddEdge(left_vertex, right_vertex, label);
 }
+
+// important: add vertices before edges
+extern "C" void add_query_vertex(GraphflowInstance *graphflow, unsigned int id,
+                                 unsigned int label) {
+  graphflow->query_graph->AddVertex(id, label);
+}
+
+extern "C" void init_query(GraphflowInstance *graphflow) {
+  Graph *initial_data = new Graph();
+  graphflow->inner = new Graphflow(*graphflow->query_graph, *initial_data,
+                                   100, false, false, false);
+  graphflow->inner->Preprocessing();
+  graphflow->inner->InitialMatching();
+}
+
+extern "C" void add_edge(GraphflowInstance *graphflow, unsigned int left_vertex,
+                         unsigned int right_vertex, unsigned int label) {
+  graphflow->inner->AddEdge(left_vertex, right_vertex, label);
+}
+
+extern "C" void add_vertex(GraphflowInstance *graphflow, unsigned int id,
+                           unsigned int label) {
+  graphflow->inner->AddVertex(id, label);
+}
+
+extern "C" void remove_edge(GraphflowInstance *graphflow,
+                            unsigned int left_vertex, unsigned int right_vertex,
+                            unsigned int label) {
+  graphflow->inner->RemoveEdge(left_vertex, right_vertex);
+}
+
+extern "C" void remove_vertex(GraphflowInstance *graphflow, unsigned int id) {
+  graphflow->inner->RemoveVertex(id);
+}
+
+extern "C" unsigned int find_matches(GraphflowInstance *graphflow,
+                                     unsigned int order_index,
+                                     unsigned int depth);

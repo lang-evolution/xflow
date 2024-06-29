@@ -161,11 +161,22 @@ fn addDependencies(b: *std.Build, step: *std.Build.Step.Compile, opts: anytype) 
 
     // Continous Subgraph Matching
     step.addIncludePath(b.path("src"));
+    step.addIncludePath(b.path("./ContinuousSubgraphMatching/"));
     
     step.addCSourceFiles(.{
         .root = b.path("./src"),
         .files = &.{
             "ContinuousSubgraphMatching.cpp",
+        },
+    });
+    step.addCSourceFiles(.{
+        .root = b.path("./ContinuousSubgraphMatching/"),
+        .files = &.{
+            "graph/graph.cpp",
+            "graph/induced_graph.cpp",
+            "matching/graphflow.cpp",
+            "matching/matching.cpp",
+            "utils/globals.cpp",
         },
     });
 }

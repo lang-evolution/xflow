@@ -5,6 +5,16 @@ typedef struct graphflow_instance GraphflowInstance;
 
 GraphflowInstance* graphflow_new(void);
 
-int graphflow_inner(GraphflowInstance* gi);
+void add_query_edge(GraphflowInstance* graphflow, unsigned int left_vertex, unsigned int right_vertex, unsigned int label);
+void add_query_vertex(GraphflowInstance* graphflow, unsigned int id, unsigned int label);
+
+void init_query(GraphflowInstance* graphflow);
+
+void add_edge(GraphflowInstance* graphflow, unsigned int left_vertex, unsigned int right_vertex, unsigned int label);
+void add_vertex(GraphflowInstance* graphflow, unsigned int id, unsigned int label);
+void remove_edge(GraphflowInstance* graphflow, unsigned int left_vertex, unsigned int right_vertex, unsigned int label);
+void remove_vertex(GraphflowInstance* graphflow, unsigned int label);
+
+unsigned int find_matches(GraphflowInstance* graphflow, unsigned int order_index, unsigned int depth);
 
 #endif // ContinousSubgraphMatching_h_INCLUDED
