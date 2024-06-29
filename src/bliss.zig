@@ -24,6 +24,7 @@ pub fn Bliss(max_edges: u32, max_vertices: u32, max_automorphism_groups: u32) ty
         }
 
         pub fn findAutomorphisms(vertex_count: u32, edges: Edges, automorphism_groups: *AutomorphismGroups) !void {
+            automorphism_groups.reset();
             const graph = c.bliss_new(vertex_count) orelse return error.BlissCreateGraphFailed;
             var stats: c.BlissStats = .{};
 

@@ -56,6 +56,17 @@ pub fn RapidFlow(limits: Limits) type {
                         .edges = try Edges.alloc(alloc),
                     };
                 }
+
+                pub fn initWith(alloc: std.mem.Allocator, edges: []const struct { u32, u32 }, vertices: []const struct { u32, u32 }) !@This() {
+                    var graph = try @This().init(alloc);
+                    for (edges) |edge| {
+                        try graph.edges.append(.{ .left_vertex = edge[0], .right_vertex = edge[1] });
+                    }
+                    for (vertices) |vertex| {
+                        try graph.vertices.append(.{ .value = vertex[0], .label = vertex[1] });
+                    }
+                    return graph;
+                }
             };
         }
 
@@ -214,7 +225,7 @@ pub fn RapidFlow(limits: Limits) type {
             }
         }
 
-        fn generateAutoSet(self: *Self) !void {
+        fn generateAutoset(self: *Self) !void {
             try Bliss(limits.max_query_edges, limits.max_query_vertices, limits.max_automorphism_groups)
                 .findAutomorphisms(self.query.vertices.used, self.query.edges, &self.automorphism_groups);
 
@@ -288,7 +299,7 @@ pub fn RapidFlow(limits: Limits) type {
 
         pub fn offlineSetup(self: *Self) !void {
             try self.buildGlobalIndex();
-            try self.generateAutoSet();
+            try self.generateAutoset();
         }
 
         pub fn init(alloc: std.mem.Allocator) !Self {
@@ -331,6 +342,40 @@ const test_limits = Limits{
     .max_auto_set_items = 9000,
     .max_auto_set_groups = 9000,
 };
+
+test "GenerateAutoset" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    const RapidFlowInst = RapidFlow(test_limits);
+
+    var rapid_flow = try RapidFlowInst.init(alloc);
+
+    const query = try RapidFlowInst.Query.initWith(alloc, &.{
+        .{ 0, 1 },
+        .{ 1, 2 },
+        .{ 2, 3 },
+        .{ 3, 0 },
+        .{ 1, 3 },
+        .{ 1, 4 },
+    }, &.{
+        .{ 0, 0 },
+        .{ 1, 1 },
+        .{ 2, 2 },
+        .{ 3, 3 },
+        .{ 4, 4 },
+    });
+    rapid_flow.query = query;
+
+    try rapid_flow.generateAutoset();
+
+    // for (rapid_flow.autoset_groups.slicedBuffer(), 0..) |autoset_group, autoset_group_index| {
+    //     for (autoset_group.slicedBuffer(), 0..) |autoset, autoset_index| {
+    //         std.debug.print("{} - {}, edges: {}\n", .{autoset_group_index, autoset_index, autoset.edge});
+    //     }
+    // }
+}
 
 test "Simple Query" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
