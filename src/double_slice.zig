@@ -100,7 +100,7 @@ pub fn DoubleSlice(comptime T: type, inner_max_used: usize) type {
             @memcpy(new_item.buffer, double_slice.buffer);
             new_item.used = double_slice.used;
         }
-        
+
         pub fn append(self: *@This(), item: T) !void {
             if (self.used == max_used) {
                 std.debug.print("DoubleSlice of '{s}' is over its memory limit of {} items\n", .{ @typeName(T), max_used });
@@ -147,6 +147,17 @@ pub fn DoubleSlice(comptime T: type, inner_max_used: usize) type {
             }
 
             return deletions;
+        }
+
+        pub fn format(self: @This(), comptime fmt: []const u8, options: std.fmt.FormatOptions, writer: anytype) !void {
+            _ = fmt;
+            _ = options;
+
+            try writer.print("DoubleSlice (used: {}, max: {}):\n", .{ self.used, max_used });
+            for (self.slicedBuffer(), 0..) |item, item_index| {
+                try writer.print("{}) - {}", .{ item_index, item });
+            }
+            try writer.print("\n", .{});
         }
     };
 }

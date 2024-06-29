@@ -83,6 +83,13 @@ pub fn RapidFlow(limits: Limits) type {
         pub const Autoset = struct {
             edge: Edge,
             automorphism_group: AutomorphismGroup,
+
+            pub fn format(self: @This(), comptime fmt: []const u8, options: std.fmt.FormatOptions, writer: anytype) !void {
+                _ = fmt;
+                _ = options;
+
+                try writer.print("Autoset - edge: {} - {}\n", .{ self.edge.left_vertex, self.edge.right_vertex });
+            }
         };
 
         pub const AutosetGroup = DoubleSlice(Autoset, limits.max_auto_set_items);
@@ -369,6 +376,8 @@ test "GenerateAutoset" {
     rapid_flow.query = query;
 
     try rapid_flow.generateAutoset();
+
+    std.debug.print("{}", .{rapid_flow.autoset_groups});
 
     // for (rapid_flow.autoset_groups.slicedBuffer(), 0..) |autoset_group, autoset_group_index| {
     //     for (autoset_group.slicedBuffer(), 0..) |autoset, autoset_index| {
