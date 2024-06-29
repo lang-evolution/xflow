@@ -38,6 +38,13 @@ pub const CandidateNeighbor = struct {
     item_vertex: u32,
     top_vertex: u32,
     bottom_vertex: u32,
+
+    pub fn format(self: @This(), comptime fmt: []const u8, options: std.fmt.FormatOptions, writer: anytype) !void {
+        _ = fmt;
+        _ = options;
+
+        try writer.print("CandidateNeighbor - vertices - set: {}, item: {}, top: {}, bottom: {}\n", .{ self.set_vertex, self.item_vertex, self.top_vertex, self.bottom_vertex });
+    }
 };
 
 pub fn RapidFlow(limits: Limits) type {
@@ -133,8 +140,6 @@ pub fn RapidFlow(limits: Limits) type {
                             neighbors_with_label += 1;
                         }
                     }
-                } else {
-                    return error.EdgeWithoutVertex;
                 }
             }
 
@@ -266,9 +271,42 @@ pub fn RapidFlow(limits: Limits) type {
         }
 
         fn updateGlobalIndex(self: *Self, operation: Operation, edge: Edge) !void {
-            _ = self;
+            const edge_orders: []const Edge = &.{ edge, .{ .left_vertex = edge.right_vertex, .right_vertex = edge.left_vertex } };
+
+            for (self.query.edges.slicedBuffer()) |query_edge| {
+                for (edge_orders) |order_edge| {
+                    var left_match = false;
+                    var right_match = false;
+
+                    for (self.candidate_sets.slicedBuffer()) |candidate_set| {
+                        if (candidate_set.set_vertex == query_edge.left_vertex and candidate_set.item_vertex == order_edge.left_vertex) {
+                            left_match = true;
+                        }
+
+                        if (candidate_set.set_vertex == query_edge.right_vertex and candidate_set.item_vertex == order_edge.right_vertex) {
+                            right_match = true;
+                        }
+                    }
+
+                    if (left_match and right_match) {
+                        try self.candidate_neighbors.append(.{
+                            .set_vertex = order_edge.left_vertex,
+                            .item_vertex = order_edge.right_vertex,
+                            .top_vertex = query_edge.left_vertex,
+                            .bottom_vertex = query_edge.right_vertex,
+                        });
+                        
+                        try self.candidate_neighbors.append(.{
+                            .set_vertex = order_edge.right_vertex,
+                            .item_vertex = order_edge.left_vertex,
+                            .top_vertex = query_edge.right_vertex,
+                            .bottom_vertex = query_edge.left_vertex,
+                        });
+                    }
+                }
+            }
+
             _ = operation;
-            _ = edge;
         }
 
         fn findIncrementalMatch(self: *Self, edge: Edge) !void {
@@ -410,8 +448,8 @@ test "BuildGlobalIndex" {
         .{ 4, 4 },
     });
     rapid_flow.query = query;
-    
-    const store = try RapidFlowInst.Query.initWith(alloc, &.{
+
+    const store = try RapidFlowInst.Store.initWith(alloc, &.{
         .{ 0, 1 },
         .{ 1, 2 },
         .{ 2, 3 },
@@ -429,7 +467,7 @@ test "BuildGlobalIndex" {
 
     try rapid_flow.buildGlobalIndex();
 
-    // std.debug.print("{}", .{rapid_flow.});
+    // std.debug.print("{}", .{rapid_flow.candidate_neighbors});
 }
 
 test "Simple Query" {
