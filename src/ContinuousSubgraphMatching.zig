@@ -5,5 +5,6 @@ const c = @cImport({
 });
 
 test "Continuous Subgraph Matching" {
-   try testing.expectEqual(c.returnZero(), 0); 
+    const graphflow: *c.GraphflowInstance = c.graphflow_new() orelse return error.GraphflowInitFailed;
+   try testing.expectEqual(c.graphflow_inner(graphflow), 1234); 
 }
