@@ -271,6 +271,8 @@ pub fn RapidFlow(limits: Limits) type {
         }
 
         fn updateGlobalIndex(self: *Self, operation: Operation, edge: Edge) !void {
+            _ = operation;
+
             const edge_orders: []const Edge = &.{ edge, .{ .left_vertex = edge.right_vertex, .right_vertex = edge.left_vertex } };
 
             for (self.query.edges.slicedBuffer()) |query_edge| {
@@ -295,7 +297,7 @@ pub fn RapidFlow(limits: Limits) type {
                             .top_vertex = query_edge.left_vertex,
                             .bottom_vertex = query_edge.right_vertex,
                         });
-                        
+
                         try self.candidate_neighbors.append(.{
                             .set_vertex = order_edge.right_vertex,
                             .item_vertex = order_edge.left_vertex,
@@ -306,7 +308,7 @@ pub fn RapidFlow(limits: Limits) type {
                 }
             }
 
-            _ = operation;
+            
         }
 
         fn findIncrementalMatch(self: *Self, edge: Edge) !void {

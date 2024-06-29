@@ -141,9 +141,11 @@ fn addDependencies(b: *std.Build, step: *std.Build.Step.Compile, opts: anytype) 
     step.linkLibC();
     step.linkLibCpp();
 
+    // Bliss
+
     step.addIncludePath(b.path("bliss-0.77/src"));
     step.addCSourceFiles(.{
-        .root = b.path("./bliss-0.77/src"),
+        .root = b.path("bliss-0.77/src"),
         .files = &.{
             "abstractgraph.cc",
             "bliss_C.cc",
@@ -154,6 +156,16 @@ fn addDependencies(b: *std.Build, step: *std.Build.Step.Compile, opts: anytype) 
             "partition.cc",
             "uintseqhash.cc",
             "utils.cc",
+        },
+    });
+
+    // Continous Subgraph Matching
+    step.addIncludePath(b.path("src"));
+    
+    step.addCSourceFiles(.{
+        .root = b.path("./src"),
+        .files = &.{
+            "ContinuousSubgraphMatching.cpp",
         },
     });
 }
