@@ -40,11 +40,6 @@ pub const CandidateNeighbor = struct {
     bottom_vertex: u32,
 };
 
-pub const Automorphism = struct {
-    group: u32,
-    vertex: u32,
-};
-
 pub fn RapidFlow(limits: Limits) type {
     return struct {
         pub fn Graph(max_edges: u32, max_vertices: u32) type {
@@ -72,9 +67,15 @@ pub fn RapidFlow(limits: Limits) type {
         pub const CandidateNeighbors = DoubleSlice(CandidateNeighbor, limits.max_candidate_neighbors);
         pub const AutomorphismGroup = DoubleSlice(u32, limits.max_query_vertices);
         pub const AutomorphismGroups = DoubleSlice(AutomorphismGroup, limits.max_automorphism_groups);
-        pub const AutosetGroup = DoubleSlice(u32, limits.max_auto_set_items);
-        pub const AutosetGroups = DoubleSlice(AutosetGroup, limits.max_auto_set_groups);
         pub const SelectedEdges = DoubleSlice(bool, limits.max_query_edges);
+
+        pub const Autoset = struct {
+            edge: Edge,
+            automorphism_group: AutomorphismGroup,
+        };
+
+        pub const AutosetGroup = DoubleSlice(Autoset, limits.max_auto_set_items);
+        pub const AutosetGroups = DoubleSlice(AutosetGroup, limits.max_auto_set_groups);
 
         pub const Operation = enum { add, remove };
 
@@ -235,9 +236,10 @@ pub fn RapidFlow(limits: Limits) type {
 
                         for (self.query.edges.slicedBuffer(), 0..) |find_edge, find_edge_index| {
                             if (std.meta.eql(mapped_edge, find_edge)) {
-                               if (!self.selected_edges.buffer[find_edge_index]) {
-                                   
-                               }
+                                if (!self.selected_edges.buffer[find_edge_index]) {
+                                    try autoset_group.append(.{ .edge = find_edge, .automorphism_group = automorphism_group });
+                                    self.selected_edges.buffer[find_edge_index] = true;
+                                }
                             }
                         }
                     }
@@ -299,7 +301,7 @@ pub fn RapidFlow(limits: Limits) type {
             for (autoset_groups.buffer) |*autoset_group| {
                 autoset_group.* = try AutosetGroup.alloc(alloc);
             }
-            
+
             return .{
                 .query = try Query.init(alloc),
                 .store = try Store.init(alloc),
