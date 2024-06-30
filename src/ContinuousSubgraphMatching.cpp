@@ -71,3 +71,23 @@ extern "C" unsigned long get_num_negative_results(GraphflowInstance *graphflow) 
     graphflow->inner->GetNumNegativeResults(count);    
     return count;
 }
+
+ extern "C" struct MatchPopResult pop_matches(GraphflowInstance* graphflow) {
+    if (!graphflow->inner->matches.empty()) {
+        Match match = graphflow->inner->matches.back();
+        graphflow->inner->matches.pop_back();
+        unsigned int* match_array = (unsigned int*) malloc(sizeof(unsigned int) * match.items.size()); 
+        for (auto i = 0; i < match.items.size(); i++) {
+            match_array[i] = match.items[i];
+        }
+        struct MatchPopResult match_pop_result = { match_array, match.items.size(), match.add, false };
+        return match_pop_result;
+    } else {
+        struct MatchPopResult match_pop_result = { nullptr, 0, true, true };
+        return match_pop_result;
+    }
+ }
+
+ extern "C" void clear_matches(GraphflowInstance* graphflow) {
+     graphflow->inner->matches.clear();
+} 

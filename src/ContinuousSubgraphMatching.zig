@@ -31,6 +31,25 @@ pub fn StringStorage(max_strings: u32) type {
     };
 }
 
+pub fn printMatchesAndReset(graphflow: *c.GraphflowInstance) !void {
+    while (true) {
+        const match_pop_result: c.MatchPopResult = c.pop_matches(graphflow);
+        if (match_pop_result.empty) {
+            break;
+        } else {
+            if (match_pop_result.add) {
+                std.debug.print("Add:\n", .{});
+            } else {
+                std.debug.print("Remove:\n", .{});
+            }
+            for (0..match_pop_result.match_array_size) |match_array_index| {
+                std.debug.print("   {} = {}\n", .{match_array_index, match_pop_result.match_array[match_array_index]});
+            }
+            std.debug.print("\n", .{});
+        }
+    }
+}
+
 test "Continuous Subgraph Matching" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     const alloc = arena.allocator();
@@ -79,12 +98,16 @@ test "Continuous Subgraph Matching" {
     // c.add_edge(graphflow, 10, 12, 0);
     // c.add_edge(graphflow, 12, 11, 0);
 
-    std.debug.print("got {} new items\n", .{c.get_num_positive_results(graphflow)});
-    std.debug.print("got {} removed items\n", .{c.get_num_negative_results(graphflow)});
+    try printMatchesAndReset(graphflow);
+    // std.debug.print("got {} new items\n", .{c.get_num_positive_results(graphflow)});
+    // std.debug.print("got {} removed items\n", .{c.get_num_negative_results(graphflow)});
 
     c.remove_edge(graphflow, comment_id_value0, comment_title_value0, 0);
-    std.debug.print("got {} new items\n", .{c.get_num_positive_results(graphflow)});
-    std.debug.print("got {} removed items\n", .{c.get_num_negative_results(graphflow)});
+    
+    try printMatchesAndReset(graphflow);
+    // std.debug.print("got {} new items\n", .{c.get_num_positive_results(graphflow)});
+    // std.debug.print("got {} removed items\n", .{c.get_num_negative_results(graphflow)});
 
     // try testing.expectEqual(c.graphflow_inner(graphflow), 1234);
+    //
 }

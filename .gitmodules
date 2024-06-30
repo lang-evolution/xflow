@@ -1,3 +1,4 @@
 [submodule "ContinuousSubgraphMatching"]
 	path = ContinuousSubgraphMatching
-	url = https://github.com/stoand/ContinuousSubgraphMatching
+	url = git@github.com:stoand/ContinuousSubgraphMatching.git
+    branch = stoand_mod
