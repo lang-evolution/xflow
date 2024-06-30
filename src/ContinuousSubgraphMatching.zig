@@ -62,6 +62,16 @@ test "Continuous Subgraph Matching" {
     c.add_edge(graphflow, comment_id_value0, comment_title_value0, 0);
     c.add_edge(graphflow, comment_id_value0, comment_body_value0, 0);
 
+    const comment_id_value1 = try string_storage_delta.add("CommentId:session0:post0:id1");
+    const comment_title_value1 = try string_storage_delta.add("CommentId:session0:post0:id1:titleval1");
+    const comment_body_value1 = try string_storage_delta.add("CommentId:session0:post0:id1:bodyval1");
+
+    c.add_vertex(graphflow, comment_id_value1, comment_id_label);
+    c.add_vertex(graphflow, comment_title_value1, comment_title_label);
+    c.add_vertex(graphflow, comment_body_value1, comment_body_label);
+    c.add_edge(graphflow, comment_id_value1, comment_title_value1, 0);
+    c.add_edge(graphflow, comment_id_value1, comment_body_value1, 0);
+
     // c.add_vertex(graphflow, 10, 0);
     // c.add_vertex(graphflow, 11, 0);
     // c.add_vertex(graphflow, 12, 0);
