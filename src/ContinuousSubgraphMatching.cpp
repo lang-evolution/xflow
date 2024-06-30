@@ -59,3 +59,15 @@ extern "C" void remove_vertex(GraphflowInstance *graphflow, unsigned int id) {
 extern "C" unsigned int find_matches(GraphflowInstance *graphflow,
                                      unsigned int order_index,
                                      unsigned int depth);
+
+extern "C" unsigned long get_num_positive_results(GraphflowInstance *graphflow) {
+    unsigned long count = 0;
+    graphflow->inner->GetNumPositiveResults(count);    
+    return count;
+}
+
+extern "C" unsigned long get_num_negative_results(GraphflowInstance *graphflow) {
+    unsigned long count = 0;
+    graphflow->inner->GetNumNegativeResults(count);    
+    return count;
+}

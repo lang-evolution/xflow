@@ -17,4 +17,7 @@ void remove_vertex(GraphflowInstance* graphflow, unsigned int label);
 
 unsigned int find_matches(GraphflowInstance* graphflow, unsigned int order_index, unsigned int depth);
 
+unsigned long get_num_positive_results(GraphflowInstance *graphflow);
+unsigned long get_num_negative_results(GraphflowInstance *graphflow);
+
 #endif // ContinousSubgraphMatching_h_INCLUDED
