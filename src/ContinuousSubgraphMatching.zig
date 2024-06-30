@@ -40,6 +40,7 @@ pub fn StringStorage(max_strings: u32) type {
 }
 
 pub fn printMatchesAndReset(graphflow: *c.GraphflowInstance, string_storage_query: anytype, string_storage_delta: anytype) !void {
+    std.debug.print("Printing Delta Matches\n", .{});
     while (true) {
         const match_pop_result: c.MatchPopResult = c.pop_matches(graphflow);
         if (match_pop_result.empty) {

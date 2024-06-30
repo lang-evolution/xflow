@@ -74,8 +74,8 @@ extern "C" unsigned long get_num_negative_results(GraphflowInstance *graphflow) 
 
  extern "C" struct MatchPopResult pop_matches(GraphflowInstance* graphflow) {
     if (!graphflow->inner->matches.empty()) {
-        Match match = graphflow->inner->matches.back();
-        graphflow->inner->matches.pop_back();
+        Match match = graphflow->inner->matches[0];
+        graphflow->inner->matches.erase(graphflow->inner->matches.begin());
         unsigned int* match_array = (unsigned int*) malloc(sizeof(unsigned int) * match.items.size()); 
         for (auto i = 0; i < match.items.size(); i++) {
             match_array[i] = match.items[i];
