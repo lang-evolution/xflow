@@ -28,10 +28,18 @@ pub fn StringStorage(max_strings: u32) type {
             try self.strings.append(str);
             return current_index;
         }
+
+        fn get(self: *@This(), index: u32) ![]const u8 {
+            if (index >= self.strings.used) {
+                return error.StringStorageOutOfBounds;
+            } else {
+                return self.strings.buffer[index];
+            }
+        }
     };
 }
 
-pub fn printMatchesAndReset(graphflow: *c.GraphflowInstance) !void {
+pub fn printMatchesAndReset(graphflow: *c.GraphflowInstance, string_storage_query: anytype, string_storage_delta: anytype) !void {
     while (true) {
         const match_pop_result: c.MatchPopResult = c.pop_matches(graphflow);
         if (match_pop_result.empty) {
@@ -43,7 +51,9 @@ pub fn printMatchesAndReset(graphflow: *c.GraphflowInstance) !void {
                 std.debug.print("Remove:\n", .{});
             }
             for (0..match_pop_result.match_array_size) |match_array_index| {
-                std.debug.print("   {} = {}\n", .{match_array_index, match_pop_result.match_array[match_array_index]});
+                const string_left = try string_storage_query.get(@truncate(match_array_index));
+                const string_right = try string_storage_delta.get(@truncate(match_pop_result.match_array[match_array_index]));
+                std.debug.print("    {s} = {s}\n", .{string_left, string_right});
             }
             std.debug.print("\n", .{});
         }
@@ -98,13 +108,13 @@ test "Continuous Subgraph Matching" {
     // c.add_edge(graphflow, 10, 12, 0);
     // c.add_edge(graphflow, 12, 11, 0);
 
-    try printMatchesAndReset(graphflow);
+    try printMatchesAndReset(graphflow, &string_storage_query, &string_storage_delta);
     // std.debug.print("got {} new items\n", .{c.get_num_positive_results(graphflow)});
     // std.debug.print("got {} removed items\n", .{c.get_num_negative_results(graphflow)});
 
     c.remove_edge(graphflow, comment_id_value0, comment_title_value0, 0);
     
-    try printMatchesAndReset(graphflow);
+    try printMatchesAndReset(graphflow, &string_storage_query, &string_storage_delta);
     // std.debug.print("got {} new items\n", .{c.get_num_positive_results(graphflow)});
     // std.debug.print("got {} removed items\n", .{c.get_num_negative_results(graphflow)});
 
