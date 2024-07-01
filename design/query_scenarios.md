@@ -4,7 +4,7 @@ partof: REQ-purpose
 
 # Change Scenarios
 
-## 
+## Scenario 0 - Posts, Comments and Tags 
 
 Rules:
 
@@ -46,3 +46,15 @@ for { session, id as post_id, title } in PostForm
         <div>Tag Value: { value }</div>
 ```
 
+Delta 0
+
+```
++PostId("session0", "postid0")
++PostTitle("session0", "postid0", "posttitle0")
+```
+
+Output 0
+
+```
++PostForm("session0", "postid0", "posttitle0")
+```
