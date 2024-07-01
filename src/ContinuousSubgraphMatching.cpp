@@ -31,7 +31,7 @@ extern "C" void add_query_vertex(GraphflowInstance *graphflow, unsigned int id,
 extern "C" void init_query(GraphflowInstance *graphflow) {
   Graph *initial_data = new Graph();
   graphflow->inner = new Graphflow(*graphflow->query_graph, *initial_data,
-                                   100, false, false, false);
+                                   300, false, false, false);
   graphflow->inner->Preprocessing();
   graphflow->inner->InitialMatching();
 }

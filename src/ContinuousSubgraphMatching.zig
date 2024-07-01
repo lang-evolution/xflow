@@ -109,16 +109,83 @@ test "Continuous Subgraph Matching" {
     // c.add_edge(graphflow, 10, 12, 0);
     // c.add_edge(graphflow, 12, 11, 0);
 
-    try printMatchesAndReset(graphflow, &string_storage_query, &string_storage_delta);
-    // std.debug.print("got {} new items\n", .{c.get_num_positive_results(graphflow)});
-    // std.debug.print("got {} removed items\n", .{c.get_num_negative_results(graphflow)});
+    // try printMatchesAndReset(graphflow, &string_storage_query, &string_storage_delta);
 
     c.remove_edge(graphflow, comment_id_value0, comment_title_value0, 0);
     
-    try printMatchesAndReset(graphflow, &string_storage_query, &string_storage_delta);
-    // std.debug.print("got {} new items\n", .{c.get_num_positive_results(graphflow)});
-    // std.debug.print("got {} removed items\n", .{c.get_num_negative_results(graphflow)});
+    // try printMatchesAndReset(graphflow, &string_storage_query, &string_storage_delta);
+}
 
-    // try testing.expectEqual(c.graphflow_inner(graphflow), 1234);
-    //
+test "Complex Subgraphs" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    const graphflow: *c.GraphflowInstance = c.graphflow_new() orelse return error.GraphflowInitFailed;
+
+    var string_storage_query = try StringStorage(9000).init(alloc);
+    
+    const post_id_label = try string_storage_query.add("Post Id");
+    const post_title_label = try string_storage_query.add("Post Title");
+
+    const comment_id_label = try string_storage_query.add("Comment Id");
+    const comment_post_id_label = try string_storage_query.add("Comment Post Id");
+    const comment_body_label = try string_storage_query.add("Comment Body");
+
+    const tag_id_label = try string_storage_query.add("Tag Id");
+    const tag_post_id_label = try string_storage_query.add("Tag Post Id");
+    const tag_value_label = try string_storage_query.add("Tag Value");
+
+    c.add_query_vertex(graphflow, 0, post_id_label);
+    c.add_query_vertex(graphflow, 1, post_title_label);
+    
+    c.add_query_vertex(graphflow, 2, comment_id_label);
+    c.add_query_vertex(graphflow, 3, comment_post_id_label);
+    c.add_query_vertex(graphflow, 4, comment_body_label);
+    
+    c.add_query_vertex(graphflow, 5, tag_id_label);
+    c.add_query_vertex(graphflow, 6, tag_post_id_label);
+    c.add_query_vertex(graphflow, 7, tag_value_label);
+    
+    c.add_query_edge(graphflow, 0, 1, 0);
+    c.add_query_edge(graphflow, 0, 2, 0);
+    c.add_query_edge(graphflow, 0, 3, 0);
+    c.add_query_edge(graphflow, 2, 3, 0);
+    c.add_query_edge(graphflow, 2, 4, 0);
+    c.add_query_edge(graphflow, 0, 6, 0);
+    c.add_query_edge(graphflow, 5, 6, 0);
+    c.add_query_edge(graphflow, 5, 7, 0);
+
+    c.init_query(graphflow);
+
+    var string_storage_delta = try StringStorage(9000).init(alloc);
+    const post_id_value0 = try string_storage_delta.add("PostId:session0:post0");
+    const post_title_value0 = try string_storage_delta.add("PostTitle:session0:post0:title00");
+
+    c.add_vertex(graphflow, post_id_value0, post_id_label);
+    c.add_vertex(graphflow, post_title_value0, post_title_label);
+    c.add_edge(graphflow, post_id_value0, post_title_value0, 0);
+
+    // const comment_id_value1 = try string_storage_delta.add("CommentId:session0:post0:id1");
+    // const comment_title_value1 = try string_storage_delta.add("CommentId:session0:post0:id1:titleval1");
+    // const comment_body_value1 = try string_storage_delta.add("CommentId:session0:post0:id1:bodyval1");
+
+    // c.add_vertex(graphflow, comment_id_value1, comment_id_label);
+    // c.add_vertex(graphflow, comment_title_value1, comment_title_label);
+    // c.add_vertex(graphflow, comment_body_value1, comment_body_label);
+    // c.add_edge(graphflow, comment_id_value1, comment_title_value1, 0);
+    // c.add_edge(graphflow, comment_id_value1, comment_body_value1, 0);
+
+    // // c.add_vertex(graphflow, 10, 0);
+    // // c.add_vertex(graphflow, 11, 0);
+    // // c.add_vertex(graphflow, 12, 0);
+    // // c.add_edge(graphflow, 10, 11, 0);
+    // // c.add_edge(graphflow, 10, 12, 0);
+    // // c.add_edge(graphflow, 12, 11, 0);
+
+    try printMatchesAndReset(graphflow, &string_storage_query, &string_storage_delta);
+
+    // c.remove_edge(graphflow, comment_id_value0, comment_title_value0, 0);
+    
+    // try printMatchesAndReset(graphflow, &string_storage_query, &string_storage_delta);
 }

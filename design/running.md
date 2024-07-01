@@ -7,6 +7,6 @@ partof: REQ-purpose
 * Install Zig Lang
 * `zig build test`
 * or:
-* `nodemon -e zig -x 'zig build test'`
+* `nodemon -e zig,cpp,h -x 'zig build test'`
 * or:
 * `nodemon -e zig,xfl -x 'zig build run -- src/parser_examples/version0.2.xfl'`
