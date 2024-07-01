@@ -58,3 +58,9 @@ Output 0
 ```
 +PostForm("session0", "postid0", "posttitle0")
 ```
+
+Delta 1
+
+```
++CommentId("session0", "post
+```
