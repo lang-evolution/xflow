@@ -14,13 +14,15 @@ class DramTest(Elaboratable):
         m.d.sync += self.count.eq(self.count + 1)
         rgb = platform.request('rgb_led', 0)
         button = platform.request('button', 0)
+        program = platform.request('program', 0)
         
         red_led = rgb.r
         green_led = rgb.g
         blue_led = rgb.b
 
         m.d.comb += [
-            red_led.o.eq(button.i),
+            program.o.eq(button.i),
+            red_led.o.eq(0),
             green_led.o.eq(0),
             blue_led.o.eq(self.count[25]),
         ]
