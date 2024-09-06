@@ -7,3 +7,4 @@ partof: REQ-purpose
 * Proofs from compiler to std library
 * Timely-Dataflow-esque language
     * Scopes
+* Persistent event log
