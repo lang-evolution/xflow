@@ -1,4 +1,4 @@
-import { type DBModel, type DBString, type DBLink, Query } from './type-db';
+import { type DBModel, type DBString, type DBLink, Query, type DBId } from './type-db';
 import { reflect } from 'typescript-rtti';
 
 interface User extends DBModel {
@@ -31,9 +31,9 @@ const data: DBModels[] = [{
     email: 'admin22@example.com',
 }];
 
-interface AdminId {}
-interface AdminEmail extends string {}
+interface AdminId extends DBId {}
+interface AdminEmail extends DBString {}
 interface AdminUser extends User { id: AdminId, email: AdminEmail, adminPrivileges: true };
-interface AdminPost { model: 'post', title: string, creator: AdminId, adminEmail: AdminUser['email'] };
+interface AdminPost { model: 'post', title: string, creator: AdminId, adminEmail: AdminEmail };
 
 Query(reflect<AdminPost>());
