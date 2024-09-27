@@ -1,14 +1,8 @@
+import { type DBModel, type Id, Query } from './type-db';
 
-type Id = number;
-
-interface DBModel {
-    id: Id,
-    model: string,
-}
-
-interface AdminUser extends DBModel {
+interface User extends DBModel {
     model: 'user',
-    adminPrivileges?: true,
+    adminPrivileges?: boolean,
     email: string,
 }
 
@@ -18,7 +12,7 @@ interface Post extends DBModel {
     title: string,
 }
 
-type DBModels = AdminUser | Post;
+type DBModels = User | Post;
 
 const data: DBModels[] = [{
     id: 0,
@@ -36,7 +30,7 @@ const data: DBModels[] = [{
     email: 'admin22@example.com',
 }];
 
-let admins = QueryMagic<AdminUser>(data);
+type AdminUser = { model: 'user', id: Id, adminPrivileges: true };
+type AdminPost = { model: 'post', title: string, creator: AdminUser['id'] };
 
-
-// let adminPosts = QueryMagic <
+Query<AdminPost>();

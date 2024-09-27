@@ -1,0 +1,19 @@
+{
+  "name": "type-db",
+  "module": "type-db.ts",
+  "type": "module",
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^5.6.2"
+  },
+  "dependencies": {
+    "ts-patch": "^3.2.1",
+    "typescript-rtti": "^0.9.6"
+  },
+  "scripts": {
+    "prepare": "ts-patch install -s",
+    "start": "tsc --watch & bun --watch build/test.js & wait"
+  }
+}
