@@ -5,7 +5,7 @@ const V = Token.Variant;
 const Location = @import("./Location.zig");
 const pretty = @import("pretty");
 const Reporter = @import("./Reporter.zig");
-const Pointer = std.builtin.Type.Pointer;
+const @"pointer" = std.builtin.Type.@"pointer";
 const Preprocessor = @import("./Preprocessor.zig");
 const Namespace = Preprocessor.Namespace;
 
@@ -49,7 +49,7 @@ pub fn Terminal(comptime variant: V) type {
 
 pub fn getTerminalVariant(comptime T: type) ?V {
     switch (@typeInfo(T)) {
-        .Struct => {
+        .@"struct" => {
             if (@hasDecl(T, "terminal_variant")) {
                 return T.terminal_variant;
             }
@@ -68,8 +68,8 @@ pub fn AntiLoop(comptime T: type) type {
 
 pub fn isAntiLoop(comptime T: type) bool {
     switch (@typeInfo(T)) {
-        .Pointer => |pointer| {
-            return @hasField(pointer.child, "anti_loop_inner");
+        .@"pointer" => |ptr| {
+            return @hasField(ptr.child, "anti_loop_inner");
         },
         else => {},
     }
@@ -85,7 +85,7 @@ pub fn Optional(T: anytype) type {
 }
 
 fn optionalType(T: type) type {
-    return @typeInfo(T).Union.fields[0].type;
+    return @typeInfo(T).@"union".fields[0].type;
 }
 
 pub fn optToOpt(opt: anytype) ?optionalType(@TypeOf(opt)) {
@@ -109,7 +109,7 @@ pub fn Separated(comptime outer_sep: V, comptime T: type) type {
 
 pub fn getSeparator(comptime T: type) ?V {
     switch (@typeInfo(T)) {
-        .Struct => {
+        .@"struct" => {
             if (@hasDecl(T, "separated_separator")) {
                 return T.separated_separator;
             }
@@ -177,8 +177,8 @@ fn fieldValueToNameAndLocation(self: *Parser, value: anytype) !Preprocessor.Name
 
 fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) {
     if (comptime getSeparator(T)) |separator| {
-        const arr_type = @typeInfo(T).Struct.fields[0].type;
-        const item_type = @typeInfo(arr_type).Pointer.child;
+        const arr_type = @typeInfo(T).@"struct".fields[0].type;
+        const item_type = @typeInfo(arr_type).@"pointer".child;
 
         var results = std.ArrayList(item_type).init(self.allocator);
 
@@ -253,7 +253,7 @@ fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) 
         }
     } else {
         switch (@typeInfo(T)) {
-            .Struct => |str| {
+            .@"struct" => |str| {
                 var result: T = undefined;
                 var prev_failures = std.ArrayList(Failure).init(self.allocator);
 
@@ -309,9 +309,9 @@ fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) 
 
                 return .{ .success = .{ .result = result, .prev_failures = prev_failures } };
             },
-            .Pointer => |pointer| {
-                const C = pointer.child;
-                if (pointer.size == .One) {
+            .@"pointer" => |ptr| {
+                const C = ptr.child;
+                if (ptr.size == .One) {
                     if (comptime isAntiLoop(T)) {
                         const key = self.token_offset;
 
@@ -322,7 +322,7 @@ fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) 
                         try self.anti_loop_offsets.put(key, true);
                     }
 
-                    switch (try self.parseInner(pointer.child)) {
+                    switch (try self.parseInner(ptr.child)) {
                         .success => |success| {
                             const result = success.result;
                             const copy = try self.allocator.dupe(@TypeOf(result), &.{result});
@@ -362,7 +362,7 @@ fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) 
                     };
                 }
             },
-            .Union => |un| {
+            .@"union" => |un| {
                 var prev_failures = std.ArrayList(Failure).init(self.allocator);
 
                 inline for (un.fields) |field| {
@@ -372,8 +372,8 @@ fn parseInner(self: *Parser, comptime T: type) ParserErrors!InnerParseResult(T) 
                             try prev_failures.appendSlice(success.prev_failures.items);
                             const result = success.result;
                             const result_type = InnerParseResult(T);
-                            const result_union_loc = @typeInfo(result_type).Union.fields[0].type;
-                            const result_union = @typeInfo(result_union_loc).Struct.fields[0].type;
+                            const result_union_loc = @typeInfo(result_type).@"union".fields[0].type;
+                            const result_union = @typeInfo(result_union_loc).@"struct".fields[0].type;
 
                             return .{ .success = .{
                                 .result = @unionInit(result_union, field.name, result),

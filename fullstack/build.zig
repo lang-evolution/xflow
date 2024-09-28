@@ -137,46 +137,4 @@ fn addDependencies(b: *std.Build, step: *std.Build.Step.Compile, opts: anytype) 
 
     step.root_module.addImport("zap", zap.module("zap"));
     step.linkLibrary(zap.artifact("facil.io"));
-
-    step.linkLibC();
-    step.linkLibCpp();
-
-    // Bliss
-
-    step.addIncludePath(b.path("bliss-0.77/src"));
-    step.addCSourceFiles(.{
-        .root = b.path("bliss-0.77/src"),
-        .files = &.{
-            "abstractgraph.cc",
-            "bliss_C.cc",
-            "defs.cc",
-            "digraph.cc",
-            "graph.cc",
-            "orbit.cc",
-            "partition.cc",
-            "uintseqhash.cc",
-            "utils.cc",
-        },
-    });
-
-    // Continous Subgraph Matching
-    step.addIncludePath(b.path("src"));
-    step.addIncludePath(b.path("./ContinuousSubgraphMatching/"));
-    
-    step.addCSourceFiles(.{
-        .root = b.path("./src"),
-        .files = &.{
-            "ContinuousSubgraphMatching.cpp",
-        },
-    });
-    step.addCSourceFiles(.{
-        .root = b.path("./ContinuousSubgraphMatching/"),
-        .files = &.{
-            "graph/graph.cpp",
-            "graph/induced_graph.cpp",
-            "matching/graphflow.cpp",
-            "matching/matching.cpp",
-            "utils/globals.cpp",
-        },
-    });
 }

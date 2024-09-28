@@ -5,7 +5,7 @@ const DoubleSlice = @import("./double_slice.zig").DoubleSlice;
 
 pub fn initPayload(allocator: std.mem.Allocator, comptime T: type) !T {
     var payload: T = undefined;
-    const fields = @typeInfo(T).Struct.fields;
+    const fields = @typeInfo(T).@"struct".fields;
     inline for (fields) |field| {
         @field(payload, field.name) = try field.type.alloc(allocator);
     }
@@ -26,7 +26,7 @@ pub fn payloadBufferSize(comptime T: anytype) usize {
 
 pub fn PayloadHeader(comptime T: type) type {
     comptime {
-        const str = @typeInfo(T).Struct;
+        const str = @typeInfo(T).@"struct";
         var new_fields: [str.fields.len]Type.StructField = undefined;
         for (str.fields, 0..) |field, field_index| {
             new_fields[field_index] = Type.StructField{
@@ -37,7 +37,7 @@ pub fn PayloadHeader(comptime T: type) type {
                 .type = u32,
             };
         }
-        return @Type(.{ .Struct = .{
+        return @Type(.{ .@"struct" = .{
             .layout = .@"packed",
             .fields = &new_fields,
             .decls = &.{},
@@ -51,7 +51,7 @@ pub fn serialize(comptime T: type, payload: T, payload_buffer: []u8) []u8 {
 
     var header: PayloadHeader(T) = undefined;
 
-    const fields = @typeInfo(T).Struct.fields;
+    const fields = @typeInfo(T).@"struct".fields;
 
     inline for (fields) |field| {
         const field_used_items = @field(payload, field.name).used;
@@ -82,12 +82,12 @@ pub fn deserialize(comptime T: type, payload_buffer: []u8) T {
     const payload_header: *align(1) PayloadHeader(T) = std.mem.bytesAsValue(PayloadHeader(T), &payload_buffer[byte_offset]);
     byte_offset += @sizeOf(PayloadHeader(T));
 
-    const fields = @typeInfo(T).Struct.fields;
+    const fields = @typeInfo(T).@"struct".fields;
     inline for (fields) |field| {
         const used = @field(payload_header, field.name);
 
-        const slice_type = @typeInfo(field.type).Struct.fields[0].type;
-        const item_type = @typeInfo(slice_type).Pointer.child;
+        const slice_type = @typeInfo(field.type).@"struct".fields[0].type;
+        const item_type = @typeInfo(slice_type).@"pointer".child;
 
         const additional_offset = @sizeOf(item_type) * used;
         const buffer = payload_buffer[byte_offset .. byte_offset + additional_offset];
