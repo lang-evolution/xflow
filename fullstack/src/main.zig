@@ -45,7 +45,7 @@ pub fn main() !void {
     }
 
     const query_engine = try QueryEngine.init(alloc, reporter, preprocessor, evaluator);
-    if (try query_engine.runQueryTests(importer.imported_items.items)) {
+    if (try query_engine.runQueryTests(alloc, importer.imported_items.items)) {
         std.log.info("All query tests succeeded!", .{});
     } else {
         return;

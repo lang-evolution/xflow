@@ -30,6 +30,7 @@ NotDeleted(session, id) :-
     PostId(@session: Session, @id: Id),
     PostDeleted(@session: Session, false).
 
+// Not working yet
 migrate {
     PostId(session, id, "asdf") = PostId(session, wrong()).
     PostDeleted(session, id, false) = PostId(session, id).
