@@ -23,6 +23,7 @@ const Terminal = Parser.Terminal;
 const optToOpt = Parser.optToOpt;
 const copyIntoBuiltinString = Preprocessor.copyIntoBuiltinString;
 
+const max_body_clauses = 256;
 const max_reducers = 32;
 // const max_inputs = 1024 * 32;
 // const max_outputs = 1024 * 32;
@@ -32,43 +33,29 @@ const max_expected_outputs = 128;
 
 const QueryEngine = @This();
 
-const ReducerBindings = DoubleSlice(BuiltinValue, max_reducers);
 const SortFields = DoubleSlice(InvertableSortField, max_fields);
 const Inputs = DoubleSlice(Input, max_inputs);
 const Outputs = DoubleSlice(Output, max_outputs);
 const InputFields = DoubleSlice(BuiltinValue, max_fields);
-const OutputFields = DoubleSlice(BuiltinValue, max_fields);
+const OutputFields = DoubleSlice(?BuiltinValue, max_fields);
 const ExpectedOutputs = DoubleSlice(ExpectedOutput, max_expected_outputs);
-const ExistingPrimaryKeys = DoubleSlice(u64, max_inputs);
 
 reporter: *Reporter,
 preprocessor: *Preprocessor,
 evaluator: *Evaluator,
-reducer_bindings: ReducerBindings,
 sort_fields: SortFields,
 page: Page,
 inputs: Inputs,
 outputs: Outputs,
 expected_outputs: ExpectedOutputs,
-existing_primary_keys: ExistingPrimaryKeys,
 
 pub const PrimaryKeyValue = struct {
     key_hash: u64,
     values_hash: u64,
 };
 
-pub const BodyPropertyBinding = struct {
-    matched: bool,
-    fixed: bool,
-    value: ?BuiltinValue = null,
-};
-
-pub const Binding = union {
-    value: ReducerBindings,
-    body_propery: BodyPropertyBinding,
-};
-
 pub const Input = struct {
+    rule_hash: u64,
     clause_hash: u64,
     primary_keys_hash: u64,
     active: bool,
@@ -77,7 +64,11 @@ pub const Input = struct {
 };
 
 pub const Output = struct {
+    rule_hash: u64,
+    clause_hash: u64,
+    primary_keys_hash: u64,
     fields: OutputFields,
+    complete: bool,
 };
 
 pub const ExpectedOutput = struct {
@@ -104,35 +95,6 @@ pub const Page = struct {
         .size = std.math.maxInt(usize),
     };
 };
-
-fn scanPrimaryKeys(self: *QueryEngine) !void {
-    self.existing_primary_keys.reset();
-
-    var index = self.inputs.used;
-
-    while (index > 0) {
-        index -= 1;
-
-        var input = &self.inputs.buffer[index];
-
-        if (input.active) {
-            var found_existing_key = false;
-
-            for (self.existing_primary_keys.slicedBuffer()) |existing_primary_key| {
-                if (input.primary_keys_hash == existing_primary_key) {
-                    found_existing_key = true;
-                    break;
-                }
-            }
-
-            if (found_existing_key) {
-                input.active = false;
-            } else {
-                try self.existing_primary_keys.append(input.primary_keys_hash);
-            }
-        }
-    }
-}
 
 fn discardMismatchingInputs(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
     for (self.inputs.slicedBuffer()) |*input| {
@@ -173,36 +135,64 @@ fn discardMismatchingInputs(self: *QueryEngine, namespaced_rule: Preprocessor.Na
     }
 }
 
-fn performJoins(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
-    for (namespaced_rule.value.head.attributes.sep_items) |head_attribute| {
-        _ = head_attribute;        
+fn potentialOutputs(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
+    self.outputs.reset();
+
+    outer: for (self.inputs.slicedBuffer()) |*input| {
+        for (self.outputs.slicedBuffer()) |*output| {
+            if (output.primary_keys_hash == input.primary_keys_hash) {
+                continue :outer;
+            }
+
+            var inner_output = try self.outputs.create();
+            inner_output.primary_keys_hash = input.primary_keys_hash;
+            inner_output.rule_hash = input.rule_hash;
+            inner_output.complete = false;
+            for (inner_output.fields.buffer) |*field| {
+                field.* = null;
+            }
+        }
     }
 
-    for (self.inputs.slicedBuffer()) |input| {
-        if (input.active) {
-            for (self.inputs.slicedBuffer()) |inner_input| {
-                if (inner_input.active) {
-                    try pretty.print(std.heap.page_allocator, inner_input, .{ .array_max_len =  5 });
-                    
-                }
+    _ = namespaced_rule;
+}
+
+fn performJoins(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
+    _ = namespaced_rule;
+    for (self.inputs.slicedBuffer()) |*input| {
+        for (self.outputs.slicedBuffer()) |*output| {
+            for (input.fields.slicedBuffer()) |*input_field| {
+
+                // input_field.clause_hash
+
+                // for (self.
+
+                // if (input_field.clause_hash == 
+
+                _  = output;
+                _ = input_field;
+                // if (output.primary_keys_hash == input.primary_keys_hash) {
+                //     output.fields.buffer[0] = input.fields.buffer[0];
+                // }
+                
             }
         }
     }
 }
 
-fn calcVars(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
+fn performAggregations(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
     _ = self;
     _ = namespaced_rule;
 }
 
 fn match(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
-    self.reducer_bindings.reset();
-    self.outputs.reset();
-
     try self.discardMismatchingInputs(namespaced_rule);
-    try self.scanPrimaryKeys();
+    try self.potentialOutputs(namespaced_rule);
+
+    try pretty.print(std.heap.page_allocator, self.outputs, .{ .array_max_len = 5 });
+
     try self.performJoins(namespaced_rule);
-    try self.calcVars(namespaced_rule);
+    try self.performAggregations(namespaced_rule);
 }
 
 pub fn outputsToString(alloc: std.mem.Allocator, rule_head_name: []const u8, outputs: anytype) ![]const u8 {
@@ -219,7 +209,7 @@ pub fn outputsToString(alloc: std.mem.Allocator, rule_head_name: []const u8, out
                 if (index != 0) {
                     try buf.appendSlice(", ");
                 }
-                try buf.appendSlice(try field.valueToString(alloc));
+                try buf.appendSlice(try field.?.valueToString(alloc));
             }
 
             try buf.appendSlice(")\n");
@@ -240,7 +230,7 @@ pub fn compareExpectedOutputs(self: *QueryEngine, alloc: std.mem.Allocator, name
                 same = false;
             } else {
                 for (expected_output.fields.slicedBuffer(), output.fields.slicedBuffer()) |expected_field, field| {
-                    if (!std.meta.eql(expected_field, field.intlikesToInt())) {
+                    if (!std.meta.eql(expected_field, field.?.intlikesToInt())) {
                         same = false;
                     }
                 }
@@ -280,6 +270,10 @@ fn calcPrimaryKeysHash(self: *QueryEngine, input_clause: QueryTestClause, namesp
     return error.QueryEngineBodyClauseMismatch;
 }
 
+pub fn calcRuleHash(namespaced_rule: Preprocessor.Namespaced(rule.Rule)) u64 {
+    return std.hash.XxHash3.hash(namespaced_rule.namespace.hash,  namespaced_rule.value.head.name.term_value.?);
+}
+
 pub fn runQueryTest(self: *QueryEngine, alloc: std.mem.Allocator, namespace: Namespace, query_test: QueryTest) !bool {
     self.sort_fields.reset();
     self.page = Page.default;
@@ -316,6 +310,7 @@ pub fn runQueryTest(self: *QueryEngine, alloc: std.mem.Allocator, namespace: Nam
     }
 
     const namespaced_rule = try self.preprocessor.namespacedIdentifierMatchesDeclaration(rule.Rule, namespace, query_test.expected_output_rule_heads.sep_items[0].namespaced_ident);
+    const rule_hash = calcRuleHash(namespaced_rule);
 
     self.inputs.reset();
     self.expected_outputs.reset();
@@ -326,6 +321,7 @@ pub fn runQueryTest(self: *QueryEngine, alloc: std.mem.Allocator, namespace: Nam
 
         const input = try self.inputs.create();
         input.active = true;
+        input.rule_hash = rule_hash;
         input.clause_hash = clause_hash;
         input.fields.reset();
         input.primary_keys_hash = primary_keys_hash;
@@ -396,37 +392,11 @@ pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Pr
         .reporter = reporter,
         .preprocessor = preprocessor,
         .evaluator = evaluator,
-        .reducer_bindings = try ReducerBindings.alloc(allocator),
         .sort_fields = try SortFields.alloc(allocator),
         .page = Page.default,
         .inputs = inputs,
         .outputs = outputs,
         .expected_outputs = expected_outputs,
-        .existing_primary_keys = try ExistingPrimaryKeys.alloc(allocator),
     };
     return matcher;
 }
-
-// test "Fixed Body Field" {
-//     var arena = std.heap.ArenaAllocator.init(testing.allocator);
-//     const alloc = arena.allocator();
-//     defer arena.deinit();
-
-//     // to rerun the test when the source changes
-//     _ = @embedFile("parser_examples/query_engine.xfl");
-
-//     const main_import_path = "src/parser_examples/query_engine.xfl";
-//     var importer = Importer.init(alloc);
-
-//     _ = try importer.import(main_import_path);
-
-//     const reporter = try Reporter.init(alloc);
-//     const migrator = try Migrator.init(alloc);
-//     const preprocessor = try Preprocessor.init(alloc, importer.imported_items, reporter, migrator);
-//     const evaluator = try Evaluator.init(alloc, reporter, preprocessor);
-
-//     const query_engine = try QueryEngine.init(alloc, reporter, preprocessor, evaluator);
-//     const tests_succeeded = try query_engine.runQueryTests(alloc, importer.imported_items.items);
-
-//     try testing.expect(tests_succeeded);
-// }

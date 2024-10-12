@@ -512,6 +512,7 @@ const CheckBodyField = struct {
     rule: Terminal(V.IDENTIFIER),
     rule_hash: Hash,
     clause_name: expr.NamespacedIdentifier,
+    clause_hash: Hash,
     attribute_index: usize,
     attribute_len: usize,
     variant: BodyFieldVariant,
@@ -552,6 +553,20 @@ fn validateBodyFieldVariantType(self: *Preprocessor, namespace: Namespace, varia
             return try self.validateTypeIdentifier(namespace, variable.ty);
         },
     }
+}
+
+fn hashSeparated(separated: Parser.Separated(.DOT, Parser.Terminal(.IDENTIFIER))) Hash {
+    const key = [_]u8{0} ** 16;
+    var sip_hash = std.hash.SipHash64(4, 8).init(&key);
+    for (separated.sep_items) |sep_item| {
+        sip_hash.update(sep_item.term_value.?);
+    }
+
+    const hash_out: u32 = @truncate(sip_hash.finalInt());
+    return Hash{
+        .hash_out = hash_out,
+        // .original = src,
+    };
 }
 
 fn initCheckBodyFields(self: *Preprocessor, rules: std.ArrayList(Namespaced(Syntax.Rule))) !std.ArrayList(CheckBodyField) {
@@ -596,6 +611,7 @@ fn initCheckBodyFields(self: *Preprocessor, rules: std.ArrayList(Namespaced(Synt
                             .rule = inner_rule.head.name,
                             .rule_hash = hash(inner_rule.head.name.term_value.?),
                             .clause_name = body_item.namespaced_ident,
+                            .clause_hash = hashSeparated(body_item.namespaced_ident),
                             .attribute_index = attribute_index,
                             .attribute_len = body_item.attributes.sep_items.len,
                             .variant = .{
@@ -632,6 +648,7 @@ fn initCheckBodyFields(self: *Preprocessor, rules: std.ArrayList(Namespaced(Synt
                             .rule = inner_rule.head.name,
                             .rule_hash = hash(inner_rule.head.name.term_value.?),
                             .clause_name = body_item.namespaced_ident,
+                            .clause_hash = hashSeparated(body_item.namespaced_ident),
                             .attribute_index = attribute_index,
                             .attribute_len = body_item.attributes.sep_items.len,
                             .variant = .{
@@ -2015,7 +2032,7 @@ fn validateRules(self: *Preprocessor) !std.ArrayList(HeadRuleField) {
                         return error.PreprocessorWrongReducerArgCount;
                     }
 
-                    try head_rule_fields.append(.{ .head_rule = inner_rule, .variable = .{ .name = reduce.name, .ty = return_ty }  });
+                    try head_rule_fields.append(.{ .head_rule = inner_rule, .variable = .{ .name = reduce.name, .ty = return_ty } });
                 },
                 .value => |inner_value| {
                     var combined_variables = std.ArrayList(Variable).init(self.allocator);

@@ -80,6 +80,8 @@ fn_test "basic" {
     // bi.stringExpect(a, "a" + "asdf");
 }
 
+// TODO - validate that all Body clauses have the same primary keys
+
 SimpleJoin(session, id, a, b, c) :-
     JoinA(@session: Session, @id: Id, a: Bool),
     JoinB(@session: Session, @id: Id, b: Int), 
@@ -88,6 +90,7 @@ SimpleJoin(session, id, a, b, c) :-
 query_test "Simple Joins" {
 
     inputs {
+       JoinA(0, 10, true),
        JoinA(0, 10, false),
        JoinB(0, 10, 214123),
        JoinC(0, 10, "asdf"),
