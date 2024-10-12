@@ -182,7 +182,8 @@ fn performJoins(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rul
         if (input.active) {
             for (self.inputs.slicedBuffer()) |inner_input| {
                 if (inner_input.active) {
-                    try pretty.print(std.heap.page_allocator, inner_input, .{});
+                    try pretty.print(std.heap.page_allocator, inner_input, .{ .array_max_len =  5 });
+                    
                 }
             }
         }

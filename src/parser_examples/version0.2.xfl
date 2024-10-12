@@ -30,6 +30,7 @@ NotDeleted(session, id) :-
     PostId(@session: Session, @id: Id),
     PostDeleted(@session: Session, false).
 
+
 // Not working yet
 migrate {
     PostId(session, id, "asdf") = PostId(session, wrong()).
@@ -92,6 +93,18 @@ query_test "query" {
 
     expected_outputs {
         PostForm(100, 0, false, 0),
+    }
+}
+
+query_test "average" {
+    inputs {
+        CommentId(1, 10, 100),
+        CommentId(2, 10, 100),
+        CommentId(3, 10, 100),
+    }
+
+    expected_outputs {
+        PostCommentCount(1, 10, 100, 2),
     }
 }
 
