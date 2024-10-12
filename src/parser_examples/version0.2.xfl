@@ -4,6 +4,11 @@ import "./Post.xfl" as Post
 
 AllPosts(id, name, body) :- Post3(@id: Id, name: String, body: String).
 
+PostForm(session, id, deleted, comment_page) :-
+    Post.Id(@session: Session, @id: Id),
+    PostDeleted(@session: Session, deleted: Bool),
+    PostCommentPage(@session: Session, comment_page: Int). 
+
 CommentForm(session, post_id, id, body, deleted) :-
     CommentId(@session: Session, @post_id: Id, @id: Id),
     CommentBody(@session: Session, @post_id: Id, body: String), 
@@ -75,28 +80,28 @@ fn_test "basic" {
     // bi.stringExpect(a, "a" + "asdf");
 }
 
-PostForm(session, id, deleted, comment_page) :-
-    Post.Id(@session: Session, @id: Id),
-    PostDeleted(@session: Session, deleted: Bool),
-    PostCommentPage(@session: Session, comment_page: Int). 
+SimpleJoin(session, id, a, b, c) :-
+    JoinA(@session: Session, @id: Id, a: Bool),
+    JoinB(@session: Session, @id: Id, b: Int), 
+    JoinC(@session: Session, @id: Id, c: String). 
 
 query_test "Simple Joins" {
 
     inputs {
-       Post.Id(0, 1),
-       PostDeleted(0, false),
-       PostCommentPage(0, 2),
+       JoinA(0, 10, false),
+       JoinB(0, 10, 214123),
+       JoinC(0, 10, "asdf"),
        
-       Post.Id(1, 3),
-       PostDeleted(1, true),
-       PostCommentPage(1, 4),
+       JoinA(0, 11, true),
+       JoinB(0, 11, 99),
+       JoinC(0, 11, "other"),
        
-       Post.Id(2, 5),
+       JoinA(0, 12, false),
     }
 
     expected_outputs {
-        PostForm(0, 1, false, 3),
-        PostForm(1, 3, true, 4),
+        SimpleJoin(0, 10, false, 214123, "asdf"),
+        SimpleJoin(0, 11, true, 99, "other"),
     }
 }
 
