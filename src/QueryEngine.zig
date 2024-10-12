@@ -192,7 +192,7 @@ fn match(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)
     try self.performAggregations(namespaced_rule);
 }
 
-pub fn outputsToString(alloc: std.mem.Allocator, rule_head_name: []const u8, outputs: anytype) ![]const u8 {
+pub fn outputsToString(comptime T: type, alloc: std.mem.Allocator, rule_head_name: []const u8, outputs: std.ArrayList(T)) ![]const u8 {
     var buf = std.ArrayList(u8).init(alloc);
 
     var found = false;
@@ -252,8 +252,8 @@ pub fn compareExpectedOutputs(self: *QueryEngine, alloc: std.mem.Allocator, name
     }
 
     if (!same) {
-        const actual = try outputsToString(alloc, rule_head_name, cloned_outputs);
-        const expected = try outputsToString(alloc, rule_head_name, cloned_expected_outputs);
+        const actual = try outputsToString(Output, alloc, rule_head_name, cloned_outputs);
+        const expected = try outputsToString(ExpectedOutput, alloc, rule_head_name, cloned_expected_outputs);
         try self.reporter.queryTestWrongResult(namespace, actual, expected, location);
     }
 
@@ -273,6 +273,7 @@ fn calcPrimaryKeysHash(self: *QueryEngine, input_clause: QueryTestClause, namesp
                             hasher.update(&std.mem.toBytes(value.hash()));
                         }
                     },
+                    .value => {}
                 }
             }
 

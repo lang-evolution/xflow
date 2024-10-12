@@ -632,20 +632,20 @@ fn initCheckBodyFields(self: *Preprocessor, rules: std.ArrayList(Namespaced(Synt
 
             for (body_item.attributes.sep_items, 0..) |var_or_literal, attribute_index| {
                 switch (var_or_literal) {
-                    // .value => |value| {
-                    //     try check_body_fields.append(.{
-                    //         .rule = inner_rule.head.name,
-                    //         .rule_hash = hash(inner_rule.head.name.term_value.?),
-                    //         .clause_name = body_item.namespaced_ident,
-                    //         .clause_hash = hashSeparated(body_item.namespaced_ident),
-                    //         .attribute_index = attribute_index,
-                    //         .attribute_len = body_item.attributes.sep_items.len,
-                    //         .variant = .{
-                    //             .value = value,
-                    //         },
-                    //         .namespace = namespaced_rule.namespace,
-                    //     });
-                    // },
+                    .value => |value| {
+                        try check_body_fields.append(.{
+                            .rule = inner_rule.head.name,
+                            .rule_hash = hash(inner_rule.head.name.term_value.?),
+                            .clause_name = body_item.namespaced_ident,
+                            .clause_hash = hashSeparated(body_item.namespaced_ident),
+                            .attribute_index = attribute_index,
+                            .attribute_len = body_item.attributes.sep_items.len,
+                            .variant = .{
+                                .value = value,
+                            },
+                            .namespace = namespaced_rule.namespace,
+                        });
+                    },
                     .variable => |attribute| {
                         var rule_attribute_index: ?usize = null;
                         for (inner_rule.head.attributes.sep_items, 0..) |rule_attribute, index| {
@@ -2457,7 +2457,7 @@ pub fn validateTests(self: *Preprocessor) !void {
                         for (body_clause.value.attributes.sep_items, input_clause.literal_values.sep_items) |body_attribute, literal_value| {
                             const body_attribute_ty = outer: {
                                 switch (body_attribute) {
-                                    // .value => |value| break :outer try self.validateValue(inner_test.namespace, value, &.{}, .function),
+                                    .value => |value| break :outer try self.validateValue(inner_test.namespace, value, &.{}, .function),
                                     .variable => |variable| break :outer try self.validateTypeIdentifier(inner_test.namespace, variable.ty),
                                 }
                             };
