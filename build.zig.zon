@@ -17,7 +17,7 @@
     .dependencies = .{
         .pretty = .{
             .url = "https://api.github.com/repos/xflow-systems/pretty/tarball/main",
-            .hash = "1220f197b8d69054980845898088cb928872d36013bc361d673d5335b6bdde19da72",
+            .hash = "12203f501fe9a4af0b153d19a0bc68173f1231854263e6625c25f2390b9292b6fc58",
         },
         .chameleon = .{
             .url = "https://api.github.com/repos/xflow-systems/chameleon/tarball/main",

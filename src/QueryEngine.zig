@@ -17,6 +17,7 @@ const rule = @import("./Syntax/rule.zig");
 const expr = @import("./Syntax/expr.zig");
 const Token = @import("./Token.zig");
 const Location = @import("./Location.zig");
+const pretty = @import("pretty");
 const V = Token.Variant;
 const Terminal = Parser.Terminal;
 const optToOpt = Parser.optToOpt;
@@ -181,7 +182,7 @@ fn performJoins(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rul
         if (input.active) {
             for (self.inputs.slicedBuffer()) |inner_input| {
                 if (inner_input.active) {
-                    // std.debug.print("\nasdf", .{});
+                    try pretty.print(std.heap.page_allocator, inner_input, .{});
                 }
             }
         }
