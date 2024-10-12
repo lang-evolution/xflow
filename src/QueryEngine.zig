@@ -74,6 +74,7 @@ pub const Output = struct {
 pub const ExpectedOutput = struct {
     location: Location,
     fields: OutputFields,
+    complete: bool,
 };
 
 pub const InvertableSortField = struct {
@@ -96,86 +97,83 @@ pub const Page = struct {
     };
 };
 
-fn discardMismatchingInputs(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
-    for (self.inputs.slicedBuffer()) |*input| {
-        if (!input.active) {
-            continue;
-        }
-
-        var found_body_clause = false;
-
-        outer: for (namespaced_rule.value.body.sep_items) |body_clause| {
-            const clause_hash = Preprocessor.calcNamespacedIdentHash(body_clause.namespaced_ident);
-            if (clause_hash == input.clause_hash) {
-                found_body_clause = true;
-
-                for (body_clause.attributes.sep_items, input.fields.slicedBuffer()) |attribute, field| {
-                    switch (attribute) {
-                        .value => |value| {
-                            self.evaluator.var_contexts.reset();
-                            var new_context = try self.evaluator.var_contexts.create();
-                            new_context.variables.reset();
-
-                            const evaled_value = try self.evaluator.evalValue(namespaced_rule.namespace, value, &new_context.variables);
-
-                            if (!std.meta.eql(evaled_value, field)) {
-                                found_body_clause = false;
-                                continue :outer;
-                            }
-                        },
-                        else => {},
-                    }
-                }
-            }
-        }
-
-        if (!found_body_clause) {
-            input.active = false;
-        }
-    }
-}
-
 fn potentialOutputs(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
     self.outputs.reset();
 
     outer: for (self.inputs.slicedBuffer()) |*input| {
+        if (input.rule_hash != calcRuleHash(namespaced_rule)) {
+            continue;
+        }
+        
         for (self.outputs.slicedBuffer()) |*output| {
-            if (output.primary_keys_hash == input.primary_keys_hash) {
+            if (output.primary_keys_hash == input.primary_keys_hash and output.rule_hash == input.rule_hash) {
                 continue :outer;
             }
+        }
 
-            var inner_output = try self.outputs.create();
-            inner_output.primary_keys_hash = input.primary_keys_hash;
-            inner_output.rule_hash = input.rule_hash;
-            inner_output.complete = false;
-            for (inner_output.fields.buffer) |*field| {
-                field.* = null;
-            }
+        var inner_output = try self.outputs.create();
+        inner_output.primary_keys_hash = input.primary_keys_hash;
+        inner_output.rule_hash = input.rule_hash;
+        inner_output.complete = false;
+        for (inner_output.fields.buffer) |*field| {
+            field.* = null;
         }
     }
-
-    _ = namespaced_rule;
 }
 
+// loop over inputs
+// add an output for every unique primary_keys_hash input
+
+// loop over inputs
+// if the primary_keys_hash is the same
+// loop over the fields of the input
+// if a field exists in the rule head, set it at that index of the output
+
 fn performJoins(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
-    _ = namespaced_rule;
     for (self.inputs.slicedBuffer()) |*input| {
-        for (self.outputs.slicedBuffer()) |*output| {
-            for (input.fields.slicedBuffer()) |*input_field| {
+        var body_clause: ?rule.BodyClause = undefined;
 
-                // input_field.clause_hash
-
-                // for (self.
-
-                // if (input_field.clause_hash == 
-
-                _  = output;
-                _ = input_field;
-                // if (output.primary_keys_hash == input.primary_keys_hash) {
-                //     output.fields.buffer[0] = input.fields.buffer[0];
-                // }
-                
+        for (namespaced_rule.value.body.sep_items) |*inner_body_clause| {
+            if (input.clause_hash == Preprocessor.calcNamespacedIdentHash(inner_body_clause.namespaced_ident)) {
+                body_clause = inner_body_clause.*;
             }
+        }
+
+        if (body_clause) |inner_body_clause| {
+            for (self.outputs.slicedBuffer()) |*output| {
+                if (input.primary_keys_hash == output.primary_keys_hash and input.rule_hash == output.rule_hash) {
+                    for (input.fields.slicedBuffer(), 0..) |input_field, input_field_index| {
+                        const body_clause_attribute = inner_body_clause.attributes.sep_items[input_field_index];
+                        const head_attributes = namespaced_rule.value.head.attributes;
+
+                        for (head_attributes.sep_items, 0..) |head_attribute, head_attribute_index| {
+                            switch (head_attribute) {
+                                .body_property => |body_property| {
+                                    if (std.mem.eql(u8, body_property.term_value.?, body_clause_attribute.variable.name.term_value.?)) {
+                                        output.fields.buffer[head_attribute_index] = input_field;
+
+                                        output.complete = true;
+                                        output.fields.used = @intCast(head_attributes.sep_items.len);
+                                        var complete_count: usize = 0;
+                                        for (0..head_attributes.sep_items.len) |inner_head_attribute_index| {
+                                            if (output.fields.buffer[inner_head_attribute_index]) |_| {
+                                                complete_count += 1;
+                                            } else {
+                                                output.complete = false;
+                                            }
+                                        }
+                                    }
+                                },
+                                else => {
+                                    // TODO
+                                },
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            return error.InputNotMatchingAnyClauses;
         }
     }
 }
@@ -186,22 +184,21 @@ fn performAggregations(self: *QueryEngine, namespaced_rule: Preprocessor.Namespa
 }
 
 fn match(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
-    try self.discardMismatchingInputs(namespaced_rule);
     try self.potentialOutputs(namespaced_rule);
 
-    try pretty.print(std.heap.page_allocator, self.outputs, .{ .array_max_len = 5 });
+    // try pretty.print(std.heap.page_allocator, self.outputs, .{ .array_max_len = 5 });
 
     try self.performJoins(namespaced_rule);
     try self.performAggregations(namespaced_rule);
 }
 
 pub fn outputsToString(alloc: std.mem.Allocator, rule_head_name: []const u8, outputs: anytype) ![]const u8 {
-    if (outputs.used == 0) {
-        return "<empty>\n";
-    } else {
-        var buf = std.ArrayList(u8).init(alloc);
+    var buf = std.ArrayList(u8).init(alloc);
 
-        for (outputs.slicedBuffer()) |output| {
+    var found = false;
+
+    for (outputs.slicedBuffer()) |output| {
+        if (output.complete) {
             try buf.appendSlice(rule_head_name);
             try buf.appendSlice("(");
 
@@ -213,10 +210,16 @@ pub fn outputsToString(alloc: std.mem.Allocator, rule_head_name: []const u8, out
             }
 
             try buf.appendSlice(")\n");
-        }
 
-        return buf.items;
+            found = true;
+        }
     }
+
+    if (!found) {
+        return "<empty>\n";
+    }
+
+    return buf.items;
 }
 
 pub fn compareExpectedOutputs(self: *QueryEngine, alloc: std.mem.Allocator, namespace: Namespace, rule_head_name: []const u8, location: Location) !bool {
@@ -256,13 +259,13 @@ fn calcPrimaryKeysHash(self: *QueryEngine, input_clause: QueryTestClause, namesp
                 switch (attribute) {
                     .variable => |variable| {
                         if (optToOpt(variable.primary_key)) |_| {
-                            hasher.update(&std.mem.toBytes(try Preprocessor.literalExprToBuiltin(literal_value)));
+                            const value = try Preprocessor.literalExprToBuiltin(literal_value);
+                            hasher.update(&std.mem.toBytes(value.hash()));
                         }
                     },
-                    else => {},
                 }
             }
-
+            
             return hasher.final();
         }
     }
@@ -271,7 +274,7 @@ fn calcPrimaryKeysHash(self: *QueryEngine, input_clause: QueryTestClause, namesp
 }
 
 pub fn calcRuleHash(namespaced_rule: Preprocessor.Namespaced(rule.Rule)) u64 {
-    return std.hash.XxHash3.hash(namespaced_rule.namespace.hash,  namespaced_rule.value.head.name.term_value.?);
+    return std.hash.XxHash3.hash(namespaced_rule.namespace.hash, namespaced_rule.value.head.name.term_value.?);
 }
 
 pub fn runQueryTest(self: *QueryEngine, alloc: std.mem.Allocator, namespace: Namespace, query_test: QueryTest) !bool {
@@ -336,6 +339,7 @@ pub fn runQueryTest(self: *QueryEngine, alloc: std.mem.Allocator, namespace: Nam
         const expected_output = try self.expected_outputs.create();
         expected_output.location = Preprocessor.namespacedIdLocation(rule_head.namespaced_ident);
         expected_output.fields.reset();
+        expected_output.complete = true;
 
         for (rule_head.literal_values.sep_items) |literal_value| {
             try expected_output.fields.append(try Preprocessor.literalExprToBuiltin(literal_value));
