@@ -104,7 +104,7 @@ fn potentialOutputs(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced
         if (input.rule_hash != calcRuleHash(namespaced_rule)) {
             continue;
         }
-        
+
         for (self.outputs.slicedBuffer()) |*output| {
             if (output.primary_keys_hash == input.primary_keys_hash and output.rule_hash == input.rule_hash) {
                 continue :outer;
@@ -225,6 +225,17 @@ pub fn outputsToString(alloc: std.mem.Allocator, rule_head_name: []const u8, out
 pub fn compareExpectedOutputs(self: *QueryEngine, alloc: std.mem.Allocator, namespace: Namespace, rule_head_name: []const u8, location: Location) !bool {
     var same = true;
 
+    var actual_outputs = std.ArrayList(Output).init(alloc);
+
+    for (self.outputs.slicedBuffer()) |*output| {
+        if (output.complete) {
+            try actual_outputs.append(output.*);
+        }
+    }
+    
+    self.outputs.buffer = actual_outputs.items;
+    self.outputs.used = @intCast(actual_outputs.items.len);
+
     if (self.expected_outputs.used != self.outputs.used) {
         same = false;
     } else {
@@ -265,7 +276,7 @@ fn calcPrimaryKeysHash(self: *QueryEngine, input_clause: QueryTestClause, namesp
                     },
                 }
             }
-            
+
             return hasher.final();
         }
     }
