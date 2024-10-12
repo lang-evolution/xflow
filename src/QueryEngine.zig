@@ -154,11 +154,8 @@ fn performJoins(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rul
 
                                         output.complete = true;
                                         output.fields.used = @intCast(head_attributes.sep_items.len);
-                                        var complete_count: usize = 0;
                                         for (0..head_attributes.sep_items.len) |inner_head_attribute_index| {
-                                            if (output.fields.buffer[inner_head_attribute_index]) |_| {
-                                                complete_count += 1;
-                                            } else {
+                                            if (output.fields.buffer[inner_head_attribute_index]) |_| {} else {
                                                 output.complete = false;
                                             }
                                         }
@@ -273,7 +270,7 @@ fn calcPrimaryKeysHash(self: *QueryEngine, input_clause: QueryTestClause, namesp
                             hasher.update(&std.mem.toBytes(value.hash()));
                         }
                     },
-                    .value => {}
+                    .value => {},
                 }
             }
 

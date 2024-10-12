@@ -24,7 +24,7 @@ query_test "Simple Joins" {
     }
 }
 
-Average(session, sum: reduce(redSum, value), count: reduce(redCount, user_id), avg: sum / count) :- AverageInput(@session: Session, user_id: Id, value: Int).
+Average(session, sum: reduce(redSum, value), count: reduce(redCount, void), avg: sum / count) :- AverageInput(@session: Session, user_id: Id, value: Int).
 
 query_test "Aggregations" {
 
@@ -53,7 +53,7 @@ fn redSum(add: Bool, prev: Int, next: Int) Int {
     }
 }
 
-fn redCount(add: Bool, prev: Int, _next: Id) Int {
+fn redCount(add: Bool, prev: Int, _next: Void) Int {
     if (add) {
         return prev + 1;
     } else {

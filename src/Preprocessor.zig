@@ -565,7 +565,7 @@ const CheckBodyField = struct {
     fn sameVariableName(self: @This(), other: @This()) bool {
         if (self.getVariable()) |variable| {
             if (other.getVariable()) |inner_variable| {
-                return  std.mem.eql(u8, variable.name.term_value.?, inner_variable.name.term_value.?);
+                return std.mem.eql(u8, variable.name.term_value.?, inner_variable.name.term_value.?);
             }
         }
         return false;
@@ -921,6 +921,10 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
         },
         .prop_or_call => |prop_or_call| {
             const items = prop_or_call.property.sep_items;
+            
+            if (items.len == 1 and std.mem.eql(u8, items[0].term_value.?, "void")) {
+                return .{ .builtin = .void };
+            }
 
             if (items.len > 2) {
                 if (self.reporter) |reporter| {
@@ -2047,7 +2051,7 @@ fn validateRules(self: *Preprocessor) !std.ArrayList(HeadRuleField) {
                                 return error.PreprocessorReducerThirdTypeMismatch;
                             }
 
-                            // todo - additional validation around missing primary values and non-primaries
+                            // TODO - additional validation around missing primary values and non-primaries
                         }
                     }
 
