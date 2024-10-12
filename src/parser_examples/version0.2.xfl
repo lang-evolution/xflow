@@ -80,7 +80,7 @@ fn_test "basic" {
     // bi.stringExpect(a, "a" + "asdf");
 }
 
-Average(session, count: reduce(redCount, id), sum: reduce(redSum, value), avg: sum / count) :- AverageInput(@session: Session, @id: Id, value: Int).
+Average(session, count: reduce(redCount, user_id), sum: reduce(redSum, value), avg: sum / count) :- AverageInput(@session: Session, @user_id: Id, value: Int).
 
 query_test "query" {
 
@@ -91,12 +91,11 @@ query_test "query" {
         AverageInput(0, 1, 10),
         AverageInput(0, 1, 20),
         AverageInput(0, 1, 0),
-        AverageInput(0, 2, 20),
+        AverageInput(0, 2, 30),
     }
 
     expected_outputs {
-        Average(0, 3, 30, 10),
-        Average(0, 1, 20, 20),
+        Average(0, 2, 60, 30),
     }
 }
 
