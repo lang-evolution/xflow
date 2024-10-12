@@ -197,7 +197,7 @@ pub fn outputsToString(alloc: std.mem.Allocator, rule_head_name: []const u8, out
 
     var found = false;
 
-    for (outputs.slicedBuffer()) |output| {
+    for (outputs.items) |output| {
         if (output.complete) {
             try buf.appendSlice(rule_head_name);
             try buf.appendSlice("(");
@@ -225,21 +225,20 @@ pub fn outputsToString(alloc: std.mem.Allocator, rule_head_name: []const u8, out
 pub fn compareExpectedOutputs(self: *QueryEngine, alloc: std.mem.Allocator, namespace: Namespace, rule_head_name: []const u8, location: Location) !bool {
     var same = true;
 
-    var actual_outputs = std.ArrayList(Output).init(alloc);
-
+    var cloned_outputs = std.ArrayList(Output).init(alloc);
     for (self.outputs.slicedBuffer()) |*output| {
         if (output.complete) {
-            try actual_outputs.append(output.*);
+            try cloned_outputs.append(output.*);
         }
     }
-    
-    self.outputs.buffer = actual_outputs.items;
-    self.outputs.used = @intCast(actual_outputs.items.len);
 
-    if (self.expected_outputs.used != self.outputs.used) {
+    var cloned_expected_outputs = std.ArrayList(ExpectedOutput).init(alloc);
+    try cloned_expected_outputs.appendSlice(self.expected_outputs.slicedBuffer());
+
+    if (cloned_expected_outputs.items.len != cloned_outputs.items.len) {
         same = false;
     } else {
-        for (self.expected_outputs.slicedBuffer(), self.outputs.slicedBuffer()) |expected_output, output| {
+        for (cloned_expected_outputs.items, cloned_outputs.items) |expected_output, output| {
             if (expected_output.fields.used != output.fields.used) {
                 same = false;
             } else {
@@ -253,8 +252,8 @@ pub fn compareExpectedOutputs(self: *QueryEngine, alloc: std.mem.Allocator, name
     }
 
     if (!same) {
-        const actual = try outputsToString(alloc, rule_head_name, self.outputs);
-        const expected = try outputsToString(alloc, rule_head_name, self.expected_outputs);
+        const actual = try outputsToString(alloc, rule_head_name, cloned_outputs);
+        const expected = try outputsToString(alloc, rule_head_name, cloned_expected_outputs);
         try self.reporter.queryTestWrongResult(namespace, actual, expected, location);
     }
 

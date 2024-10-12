@@ -60,7 +60,7 @@ fn importSource(self: *Importer, src: []const u8, rel_path: []const u8, abs_path
         }
     }
 
-    std.mem.reverse(Importer.ImportedItem, self.imported_items.items[0..]);
+    // std.mem.reverse(Importer.ImportedItem, self.imported_items.items[0..]);
 
     return namespace;
 }
