@@ -20,7 +20,7 @@ PostCommentCount(session, post_id, count: reduce(redCount, id), count2: count / 
 
 Sum(session, id, sum: reduce(redSum, value), asdf: sum) :- SumInput(session: Session, @id: Id, value: Int).
 
-Average(session, id, avg: 1 + 1) :- SumInput3(@session: Session, @id: Id, value: Int, alwaysOne()).
+Fixed(session, id, avg: 1 + 1) :- SumInput3(@session: Session, @id: Id, value: Int, alwaysOne()).
 
 DeletedMessage(session, id, msg: deletedMessage(deleted)) :-
     PostId(@session: Session, @id: Id),
@@ -80,31 +80,23 @@ fn_test "basic" {
     // bi.stringExpect(a, "a" + "asdf");
 }
 
+Average(session, count: reduce(redCount, id), sum: reduce(redSum, value), avg: sum / count) :- AverageInput(@session: Session, @id: Id, value: Int).
+
 query_test "query" {
 
     sort("id")
     page(0,10)
 
     inputs {
-        Post.Id(100, 0),
-        PostDeleted(100, false),
-        PostCommentPage(100, 33),
+        AverageInput(0, 1, 10),
+        AverageInput(0, 1, 20),
+        AverageInput(0, 1, 0),
+        AverageInput(0, 2, 20),
     }
 
     expected_outputs {
-        PostForm(100, 0, false, 0),
-    }
-}
-
-query_test "average" {
-    inputs {
-        CommentId(1, 10, 100),
-        CommentId(2, 10, 100),
-        CommentId(3, 10, 100),
-    }
-
-    expected_outputs {
-        PostCommentCount(1, 10, 100, 2),
+        Average(0, 3, 30, 10),
+        Average(0, 1, 20, 20),
     }
 }
 
@@ -173,9 +165,9 @@ fn deletedMessage(deleted: Bool) String {
 <div>
     // <form class="p-8" .save=[PostForm{ session, other: "asdf", wrong: 1 } as PostId]>
     <div class="p-8">
-        <div .for=[average in Average{}]>
-            [addOne(average.avg)]
-        </div>
+        // <div .for=[average in Average{}]>
+        //     [addOne(average.avg)]
+        // </div>
         // <input type="hidden" .save=[PostId(session,  &post_id)] />
         <input class=[concat("p-4 border border-zinc-400 mr-2", keep(false, ""))] placeholder="Id" .save=[PostId(session, &post_id)] />
         <input class="p-4 border border-zinc-400 mr-2" placeholder="SetDeletedFalse" .save=[PostDeleted(session, false)] />
