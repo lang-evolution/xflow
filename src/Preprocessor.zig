@@ -260,16 +260,16 @@ pub const BuiltinValue = union(BuiltinValueType) {
 
     pub fn hash(self: @This()) u64 {
         var hasher = std.hash.XxHash3.init(@intFromEnum(self));
-            
+
         switch (self) {
             .boolean => |value| hasher.update(&std.mem.toBytes(value)),
-            .session => |value|  hasher.update(&std.mem.toBytes(value)),
+            .session => |value| hasher.update(&std.mem.toBytes(value)),
             .id => |value| hasher.update(&std.mem.toBytes(value)),
             .string => |value| hasher.update(&std.mem.toBytes(value)),
             .int => |value| hasher.update(&std.mem.toBytes(value)),
             .float => |value| hasher.update(&std.mem.toBytes(value)),
             .void => {},
-            .html => |value|  hasher.update(&std.mem.toBytes(value)),
+            .html => |value| hasher.update(&std.mem.toBytes(value)),
         }
 
         return hasher.final();
@@ -560,6 +560,15 @@ const CheckBodyField = struct {
             .value => return null,
             .variable => |variable| return variable,
         }
+    }
+
+    fn sameVariableName(self: @This(), other: @This()) bool {
+        if (self.getVariable()) |variable| {
+            if (other.getVariable()) |inner_variable| {
+                return  std.mem.eql(u8, variable.name.term_value.?, inner_variable.name.term_value.?);
+            }
+        }
+        return false;
     }
 };
 
@@ -2139,8 +2148,8 @@ fn validateRules(self: *Preprocessor) !std.ArrayList(HeadRuleField) {
                 // for a rule, all the field names of clauses need to have same type
 
                 if (std.mem.eql(u8, field.rule.term_value.?, inner_field.rule.term_value.?) and
-                    try self.compareNamespacedIdentifiers(field.namespace, field.clause_name, inner_field.namespace, inner_field.clause_name) and
-                    field.attribute_index == inner_field.attribute_index)
+                    field.namespace.hash == inner_field.namespace.hash and
+                    field.sameVariableName(inner_field))
                 {
                     if (!compareTypes(field_ty, inner_field_ty)) {
                         if (self.reporter) |reporter| {
@@ -2152,14 +2161,14 @@ fn validateRules(self: *Preprocessor) !std.ArrayList(HeadRuleField) {
                     if (field.getPrimaryKey()) |primary_key| {
                         if (inner_field.getPrimaryKey()) |_| {} else {
                             if (self.reporter) |reporter| {
-                                try reporter.preprocessorNamedFieldPrimarinessMismatch(field.namespace, field.attribute_index, inner_field.location(), primary_key);
+                                try reporter.preprocessorNamedFieldPrimarinessMismatch(inner_field.namespace, inner_field.attribute_index, inner_field.location(), primary_key);
                             }
                             return error.PreprocessorFieldPrimarinessMismatch;
                         }
                     } else {
                         if (inner_field.getPrimaryKey()) |inner_primary_key| {
                             if (self.reporter) |reporter| {
-                                try reporter.preprocessorNamedFieldPrimarinessMismatch(field.namespace, field.attribute_index, inner_field.location(), inner_primary_key);
+                                try reporter.preprocessorNamedFieldPrimarinessMismatch(field.namespace, field.attribute_index, field.location(), inner_primary_key);
                             }
                             return error.PreprocessorFieldPrimarinessMismatch;
                         }
@@ -2186,23 +2195,21 @@ fn validateRules(self: *Preprocessor) !std.ArrayList(HeadRuleField) {
                             return error.PreprocessorFieldTypeMismatch;
                         }
 
-                        // [CHECK DISABLED] Allow body fields to have different primariness in different rules
-
-                        // if (field.getPrimaryKey()) |primary_key| {
-                        //     if (inner_field.getPrimaryKey()) |_| {} else {
-                        //         if (self.reporter) |reporter| {
-                        //             try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.namespace, field.attribute_index, inner_field.location(), primary_key);
-                        //         }
-                        //         return error.PreprocessorFieldPrimarinessMismatch;
-                        //     }
-                        // } else {
-                        //     if (inner_field.getPrimaryKey()) |inner_primary_key| {
-                        //         if (self.reporter) |reporter| {
-                        //             try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.namespace, field.attribute_index, field.location(), inner_primary_key);
-                        //         }
-                        //         return error.PreprocessorFieldPrimarinessMismatch;
-                        //     }
-                        // }
+                        if (field.getPrimaryKey()) |primary_key| {
+                            if (inner_field.getPrimaryKey()) |_| {} else {
+                                if (self.reporter) |reporter| {
+                                    try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.namespace, field.attribute_index, inner_field.location(), primary_key);
+                                }
+                                return error.PreprocessorFieldPrimarinessMismatch;
+                            }
+                        } else {
+                            if (inner_field.getPrimaryKey()) |inner_primary_key| {
+                                if (self.reporter) |reporter| {
+                                    try reporter.preprocessorIndexedFieldPrimarinessMismatch(field.namespace, field.attribute_index, field.location(), inner_primary_key);
+                                }
+                                return error.PreprocessorFieldPrimarinessMismatch;
+                            }
+                        }
                     }
                 }
             }

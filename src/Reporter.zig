@@ -94,8 +94,8 @@ pub fn preprocessorIndexedFieldPrimarinessMismatch(self: *Reporter, file: Namesp
 }
 
 pub fn preprocessorNamedFieldPrimarinessMismatch(self: *Reporter, file: Namespace, field_index: usize, other_field_location: Location, at_sign: Terminal(V.AT)) !void {
-    try self.reportAtLocation(file, try allocPrint(self.allocator, "field {} is declared primary here", .{field_index + 1}), at_sign.location);
-    try self.reportAtLocation(file, try allocPrint(self.allocator, "but is not primary here", .{}), other_field_location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "field {} is declared primary here", .{field_index + 1}), other_field_location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "but is not primary here", .{}), at_sign.location);
 }
 
 pub fn preprocessorUndeclaredAttribute(self: *Reporter, file: Namespace, attribute: Terminal(V.IDENTIFIER)) !void {
