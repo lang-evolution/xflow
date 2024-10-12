@@ -80,7 +80,7 @@ fn_test "basic" {
     // bi.stringExpect(a, "a" + "asdf");
 }
 
-Average(session, count: reduce(redCount, user_id), sum: reduce(redSum, value), avg: sum / count) :- AverageInput(@session: Session, @user_id: Id, value: Int).
+Average(session, sum: reduce(redSum, value), count: reduce(redCount, user_id), avg: sum / count) :- AverageInput(@session: Session, user_id: Id, value: Int).
 
 query_test "query" {
 
@@ -92,10 +92,12 @@ query_test "query" {
         AverageInput(0, 1, 20),
         AverageInput(0, 1, 0),
         AverageInput(0, 2, 30),
+        AverageInput(1, 3, 2),
     }
 
     expected_outputs {
-        Average(0, 2, 60, 30),
+        Average(0, 60, 2, 30),
+        Average(1, 2, 1, 2),
     }
 }
 
@@ -164,9 +166,9 @@ fn deletedMessage(deleted: Bool) String {
 <div>
     // <form class="p-8" .save=[PostForm{ session, other: "asdf", wrong: 1 } as PostId]>
     <div class="p-8">
-        // <div .for=[average in Average{}]>
-        //     [addOne(average.avg)]
-        // </div>
+        <div .for=[average in Average{}]>
+            [addOne(average.avg)]
+        </div>
         // <input type="hidden" .save=[PostId(session,  &post_id)] />
         <input class=[concat("p-4 border border-zinc-400 mr-2", keep(false, ""))] placeholder="Id" .save=[PostId(session, &post_id)] />
         <input class="p-4 border border-zinc-400 mr-2" placeholder="SetDeletedFalse" .save=[PostDeleted(session, false)] />
