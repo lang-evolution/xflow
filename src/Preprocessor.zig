@@ -35,6 +35,7 @@ inside_save: ?*const expr.SaveExprPtr,
 for_loop_scans: std.ArrayList(ForLoopScan),
 action_scans: std.ArrayList(ActionScan),
 declarations: std.ArrayList(Declaration),
+head_rule_fields: std.ArrayList(HeadRuleField),
 
 reporter: ?*Reporter,
 migrator: *Migrator,
@@ -44,6 +45,11 @@ templates: std.ArrayList(Namespaced(template.Template)),
 functions: std.ArrayList(Namespaced(function.Function)),
 imports: std.ArrayList(NamespacedImport),
 tests: std.ArrayList(Namespaced(Test)),
+
+pub const HeadRuleField = struct {
+    head_rule: Namespaced(rule.Rule),
+    variable: Variable,
+};
 
 pub const ValidationContext = enum {
     rule,
@@ -964,14 +970,22 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
                                     var valid_ty_exists = false;
                                     var valid_attribute_names = std.StringHashMap(void).init(self.allocator);
 
-                                    // head value attributes
+                                    var inner_variables = std.ArrayList(Variable).init(self.allocator);
+
+                                    for (self.head_rule_fields.items) |*head_rule_field| {
+                                        if (namespaced_rule.namespace.hash == namespaced_rule.namespace.hash and
+                                            std.mem.eql(u8, head_rule_field.head_rule.value.head.name.term_value.?, namespaced_rule.value.head.name.term_value.?))
+                                        {
+                                            try inner_variables.append(head_rule_field.variable);
+                                        }
+                                    }
 
                                     for (namespaced_rule.value.head.attributes.sep_items) |head_attribute| {
                                         switch (head_attribute) {
                                             .value => |head_attribute_value| {
                                                 try valid_attribute_names.put(head_attribute_value.name.term_value.?, {});
                                                 if (std.mem.eql(u8, head_attribute_value.name.term_value.?, property.term_value.?)) {
-                                                    return try self.validateValue(inner_item.namespace, head_attribute_value.value, &.{}, .rule);
+                                                    return try self.validateValue(inner_item.namespace, head_attribute_value.value, inner_variables.items, .rule);
                                                 }
                                             },
                                             else => {},
@@ -1909,7 +1923,9 @@ pub fn namespacedIdLocation(id: expr.NamespacedIdentifier) Location {
     }
 }
 
-fn validateRules(self: *Preprocessor) !void {
+fn validateRules(self: *Preprocessor) !std.ArrayList(HeadRuleField) {
+    var head_rule_fields = std.ArrayList(HeadRuleField).init(self.allocator);
+
     for (self.rules.items) |inner_rule| {
         var reduced_variables = std.ArrayList(Variable).init(self.allocator);
 
@@ -1929,87 +1945,89 @@ fn validateRules(self: *Preprocessor) !void {
 
             switch (head_attribute) {
                 .reduce => |reduce| {
+                    const reduced_name_and_location = try namespacedIdentifierToNameAndLocation(self.allocator, reduce.reduce_function);
+                    const body_property_name_and_location = termToNameAndLocation(reduce.body_property);
 
-                        const reduced_name_and_location = try namespacedIdentifierToNameAndLocation(self.allocator, reduce.reduce_function);
-                        const body_property_name_and_location = termToNameAndLocation(reduce.body_property);
+                    // find function
 
-                        // find function
+                    const namespaced_inner_function = try self.namespacedIdentifierMatchesDeclaration(function.Function, inner_rule.namespace, reduce.reduce_function);
+                    const inner_function = namespaced_inner_function.value;
 
-                        const namespaced_inner_function = try self.namespacedIdentifierMatchesDeclaration(function.Function, inner_rule.namespace, reduce.reduce_function);
-                        const inner_function = namespaced_inner_function.value;
+                    // add function return type to reduced_variables
 
-                        // add function return type to reduced_variables
+                    const return_ty = try self.validateTypeIdentifier(namespaced_inner_function.namespace, inner_function.return_type);
+                    try reduced_variables.append(.{ .name = reduce.name, .mutable = false, .ty = return_ty });
 
-                        const return_ty = try self.validateTypeIdentifier(namespaced_inner_function.namespace, inner_function.return_type);
-                        try reduced_variables.append(.{ .name = reduce.name, .mutable = false, .ty = return_ty });
+                    // ensure function has the right amount of arguments
 
-                        // ensure function has the right amount of arguments
+                    var arg_count: usize = 0;
 
-                        var arg_count: usize = 0;
+                    if (optToOpt(inner_function.args)) |args| {
+                        arg_count = args.sep_items.len;
 
-                        if (optToOpt(inner_function.args)) |args| {
-                            arg_count = args.sep_items.len;
+                        if (arg_count == 3) {
+                            // ensure the first arg type is always bool
 
-                            if (arg_count == 3) {
-                                // ensure the first arg type is always bool
+                            const first_arg_ty = try self.validateTypeIdentifier(namespaced_inner_function.namespace, args.sep_items[0].ty);
 
-                                const first_arg_ty = try self.validateTypeIdentifier(namespaced_inner_function.namespace, args.sep_items[0].ty);
-
-                                if (!compareTypes(.{ .builtin = .boolean }, first_arg_ty)) {
-                                    if (self.reporter) |reporter| {
-                                        try reporter.preprocessorReducerFirstTypeMismatch(inner_rule.namespace, namespaced_inner_function.namespace, reduced_name_and_location, args.sep_items[0].ty);
-                                    }
-                                    return error.PreprocessorReducerFirstTypeMismatch;
+                            if (!compareTypes(.{ .builtin = .boolean }, first_arg_ty)) {
+                                if (self.reporter) |reporter| {
+                                    try reporter.preprocessorReducerFirstTypeMismatch(inner_rule.namespace, namespaced_inner_function.namespace, reduced_name_and_location, args.sep_items[0].ty);
                                 }
-                                
-
-                                // ensure the function return type is the same as the second arg type
-
-                                const second_arg_ty = try self.validateTypeIdentifier(namespaced_inner_function.namespace, args.sep_items[1].ty);
-
-                                if (!compareTypes(return_ty, second_arg_ty)) {
-                                    if (self.reporter) |reporter| {
-                                        try reporter.preprocessorReducerSecondTypeMismatch(inner_rule.namespace, namespaced_inner_function.namespace, reduced_name_and_location, args.sep_items[1].ty, inner_function.return_type);
-                                    }
-                                    return error.PreprocessorReducerSecondTypeMismatch;
-                                }
-
-                                // ensure the second argument to 'reduce' has a type equal to the third argument of the function
-
-                                const def_third_arg_ty = try self.validateTypeIdentifier(namespaced_inner_function.namespace, args.sep_items[2].ty);
-                                const def_third_arg_ty_name = try typeToString(self.allocator, def_third_arg_ty);
-
-                                const ref_third_arg_value = try terminalToValue(self.allocator, reduce.body_property);
-                                const ref_third_arg_ty = try self.validateValue(inner_rule.namespace, ref_third_arg_value, variables.items, .rule);
-                                const ref_third_arg_ty_name = try typeToString(self.allocator, ref_third_arg_ty);
-
-                                if (!compareTypes(def_third_arg_ty, ref_third_arg_ty)) {
-                                    if (self.reporter) |reporter| {
-                                        try reporter.preprocessorReducerThirdTypeMismatch(inner_rule.namespace, namespaced_inner_function.namespace, body_property_name_and_location, args.sep_items[2].ty, ref_third_arg_ty_name, def_third_arg_ty_name);
-                                    }
-                                    return error.PreprocessorReducerThirdTypeMismatch;
-                                }
-
-                                // todo - additional validation around missing primary values and non-primaries
+                                return error.PreprocessorReducerFirstTypeMismatch;
                             }
-                        }
 
-                        if (arg_count != 3) {
-                            if (self.reporter) |reporter| {
-                                try reporter.preprocessorWrongReducerArgCount(inner_rule.namespace, namespaced_inner_function.namespace, reduced_name_and_location, arg_count, inner_function.name.location);
+                            // ensure the function return type is the same as the second arg type
+
+                            const second_arg_ty = try self.validateTypeIdentifier(namespaced_inner_function.namespace, args.sep_items[1].ty);
+
+                            if (!compareTypes(return_ty, second_arg_ty)) {
+                                if (self.reporter) |reporter| {
+                                    try reporter.preprocessorReducerSecondTypeMismatch(inner_rule.namespace, namespaced_inner_function.namespace, reduced_name_and_location, args.sep_items[1].ty, inner_function.return_type);
+                                }
+                                return error.PreprocessorReducerSecondTypeMismatch;
                             }
-                            return error.PreprocessorWrongReducerArgCount;
+
+                            // ensure the second argument to 'reduce' has a type equal to the third argument of the function
+
+                            const def_third_arg_ty = try self.validateTypeIdentifier(namespaced_inner_function.namespace, args.sep_items[2].ty);
+                            const def_third_arg_ty_name = try typeToString(self.allocator, def_third_arg_ty);
+
+                            const ref_third_arg_value = try terminalToValue(self.allocator, reduce.body_property);
+                            const ref_third_arg_ty = try self.validateValue(inner_rule.namespace, ref_third_arg_value, variables.items, .rule);
+                            const ref_third_arg_ty_name = try typeToString(self.allocator, ref_third_arg_ty);
+
+                            if (!compareTypes(def_third_arg_ty, ref_third_arg_ty)) {
+                                if (self.reporter) |reporter| {
+                                    try reporter.preprocessorReducerThirdTypeMismatch(inner_rule.namespace, namespaced_inner_function.namespace, body_property_name_and_location, args.sep_items[2].ty, ref_third_arg_ty_name, def_third_arg_ty_name);
+                                }
+                                return error.PreprocessorReducerThirdTypeMismatch;
+                            }
+
+                            // todo - additional validation around missing primary values and non-primaries
                         }
+                    }
+
+                    if (arg_count != 3) {
+                        if (self.reporter) |reporter| {
+                            try reporter.preprocessorWrongReducerArgCount(inner_rule.namespace, namespaced_inner_function.namespace, reduced_name_and_location, arg_count, inner_function.name.location);
+                        }
+                        return error.PreprocessorWrongReducerArgCount;
+                    }
+
+                    try head_rule_fields.append(.{ .head_rule = inner_rule, .variable = .{ .name = reduce.name, .ty = return_ty }  });
                 },
                 .value => |inner_value| {
                     var combined_variables = std.ArrayList(Variable).init(self.allocator);
                     try combined_variables.appendSlice(reduced_variables.items);
                     try combined_variables.appendSlice(variables.items);
-                    _ = try self.validateValue(inner_rule.namespace, inner_value.value, combined_variables.items, .rule);
+                    const ty = try self.validateValue(inner_rule.namespace, inner_value.value, combined_variables.items, .rule);
+                    try head_rule_fields.append(.{ .head_rule = inner_rule, .variable = .{ .name = inner_value.name, .ty = ty } });
                 },
                 .body_property => |body_property| {
                     const inner_value = try terminalToValue(self.allocator, body_property);
-                    _ = try self.validateValue(inner_rule.namespace, inner_value, variables.items, .rule);
+                    const ty = try self.validateValue(inner_rule.namespace, inner_value, variables.items, .rule);
+                    try head_rule_fields.append(.{ .head_rule = inner_rule, .variable = .{ .name = body_property, .ty = ty } });
                 },
             }
         }
@@ -2156,6 +2174,8 @@ fn validateRules(self: *Preprocessor) !void {
             }
         }
     }
+
+    return head_rule_fields;
 }
 
 fn checkBodyFieldTyNameAndLocation(self: *Preprocessor, namespace: Namespace, check_body_field: CheckBodyField) !NameAndLocation {
@@ -2662,6 +2682,7 @@ pub fn init(allocator: std.mem.Allocator, items: std.ArrayList(Importer.Imported
         .action_scans = std.ArrayList(ActionScan).init(allocator),
         .inside_save = null,
         .declarations = undefined,
+        .head_rule_fields = undefined,
     };
 
     preprocessor.declarations = try preprocessor.initDeclarations();
@@ -2669,7 +2690,7 @@ pub fn init(allocator: std.mem.Allocator, items: std.ArrayList(Importer.Imported
 
     try preprocessor.validateDeclarations();
     try preprocessor.validateFunctions();
-    try preprocessor.validateRules();
+    preprocessor.head_rule_fields = try preprocessor.validateRules();
     try preprocessor.validateTests();
     try preprocessor.validateTemplates();
 
