@@ -2,11 +2,6 @@ import "std" as std
 import "./other.xfl" as other
 import "./Post.xfl" as Post
 
-PostForm(session, id, deleted, comment_page) :-
-    Post.Id(@session: Session, @id: Id),
-    PostDeleted(@session: Session, deleted: Bool),
-    PostCommentPage(@session: Session, comment_page: Int). 
-
 AllPosts(id, name, body) :- Post3(@id: Id, name: String, body: String).
 
 CommentForm(session, post_id, id, body, deleted) :-
@@ -80,12 +75,37 @@ fn_test "basic" {
     // bi.stringExpect(a, "a" + "asdf");
 }
 
+PostForm(session, id, deleted, comment_page) :-
+    Post.Id(@session: Session, @id: Id),
+    PostDeleted(@session: Session, deleted: Bool),
+    PostCommentPage(@session: Session, comment_page: Int). 
+
+query_test "Simple Joins" {
+
+    inputs {
+       Post.Id(0, 1),
+       PostDeleted(0, false),
+       PostCommentPage(0, 2),
+       
+       Post.Id(1, 3),
+       PostDeleted(1, true),
+       PostCommentPage(1, 4),
+       
+       Post.Id(2, 5),
+    }
+
+    expected_outputs {
+        PostForm(0, 1, false, 3),
+        PostForm(1, 3, true, 4),
+    }
+}
+
 Average(session, sum: reduce(redSum, value), count: reduce(redCount, user_id), avg: sum / count) :- AverageInput(@session: Session, user_id: Id, value: Int).
 
-query_test "query" {
+query_test "Aggregations" {
 
-    sort("id")
-    page(0,10)
+    // sort("id")
+    // page(0,10)
 
     inputs {
         AverageInput(0, 1, 10),
