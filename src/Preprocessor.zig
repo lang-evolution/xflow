@@ -2003,7 +2003,21 @@ fn validateRules(self: *Preprocessor) !std.ArrayList(HeadRuleField) {
                     // add function return type to reduced_variables
 
                     const return_ty = try self.validateTypeIdentifier(namespaced_inner_function.namespace, inner_function.return_type);
+                    const return_ty_name = try typeToString(self.allocator, return_ty);
                     try reduced_variables.append(.{ .name = reduce.name, .mutable = false, .ty = return_ty });
+
+                    // init value
+
+                    const init_ty = try self.validateValue(inner_rule.namespace, reduce.init_value, &.{}, .rule);
+                    const init_ty_location = calcValueLocation(reduce.init_value);
+                    const init_ty_name = try typeToString(self.allocator, init_ty);
+                    
+                    if (!compareTypes(init_ty, return_ty)) {
+                        if (self.reporter) |reporter| {
+                            try reporter.preprocessorReducerInitTypeMismatch(inner_rule.namespace, body_property_name_and_location, return_ty_name, init_ty_location, init_ty_name);
+                        }
+                        return error.PreprocessorReducerInitTypeMismatch;
+                    }
 
                     // ensure function has the right amount of arguments
 

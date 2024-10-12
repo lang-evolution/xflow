@@ -21,7 +21,9 @@ pub const HeadAttributeReduce = struct {
     reduce_function: expr.NamespacedIdentifier,
     _3: Terminal(V.COMMA),
     body_property: Terminal(V.IDENTIFIER),
-    _4: Terminal(V.RIGHT_BRACE),
+    _4: Terminal(V.COMMA),
+    init_value: expr.Value,
+    _5: Terminal(V.RIGHT_BRACE),
 };
 
 pub const HeadAttributeValue = struct {

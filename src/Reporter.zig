@@ -383,6 +383,11 @@ pub fn preprocessorReducerThirdTypeMismatch(self: *Reporter, ref_file: Namespace
     try self.reportAtLocation(decl_file, try allocPrint(self.allocator, "however third argument type of the 'reduce'd function has type '{s}'", .{def_third_arg_ty_name}), def_third_arg_ty.location);
 }
 
+pub fn preprocessorReducerInitTypeMismatch(self: *Reporter, namespace: Namespace, body_property_name_and_location: NameAndLocation, body_property_type: []const u8, init_value_location: Location, init_value_type: []const u8) !void {
+    try self.reportAtLocation(namespace, try allocPrint(self.allocator, "body property '{s}' was referenced in 'reduce' here and has type '{s}'", .{body_property_name_and_location.name, body_property_type}), body_property_name_and_location.location);
+    try self.reportAtLocation(namespace, try allocPrint(self.allocator, "however third argument type of 'reduce' has type '{s}'", .{init_value_type}),  init_value_location);
+}
+
 pub fn testFailedName(self: *Reporter, file: Namespace, name: Terminal(V.QUOTED_TEXT)) !void {
     try self.reportAtLocation(file, try allocPrint(self.allocator, "test '{s}' failed", .{name.term_value.?}), name.location);
 }
