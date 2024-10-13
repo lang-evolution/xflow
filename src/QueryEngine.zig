@@ -58,6 +58,7 @@ pub const Input = struct {
     rule_hash: u64,
     clause_hash: u64,
     primary_keys_hash: u64,
+    non_reduce_primary_keys_hash: u64,
     active: bool,
     part_of_last_scan: bool,
     fields: InputFields,
@@ -257,7 +258,7 @@ pub fn compareExpectedOutputs(self: *QueryEngine, alloc: std.mem.Allocator, name
     return same;
 }
 
-fn calcPrimaryKeysHash(self: *QueryEngine, input_clause: QueryTestClause, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !u64 {
+fn calcPrimaryKeysHash(self: *QueryEngine, input_clause: QueryTestClause, namespaced_rule: Preprocessor.Namespaced(rule.Rule), non_reduce: bool) !u64 {
     for (namespaced_rule.value.body.sep_items) |body_clause| {
         if (try self.preprocessor.compareNamespacedIdentifiers(namespaced_rule.namespace, body_clause.namespaced_ident, namespaced_rule.namespace, input_clause.namespaced_ident)) {
             var hasher = std.hash.XxHash3.init(0);
@@ -266,8 +267,24 @@ fn calcPrimaryKeysHash(self: *QueryEngine, input_clause: QueryTestClause, namesp
                 switch (attribute) {
                     .variable => |variable| {
                         if (optToOpt(variable.primary_key)) |_| {
-                            const value = try Preprocessor.literalExprToBuiltin(literal_value);
-                            hasher.update(&std.mem.toBytes(value.hash()));
+                            if (non_reduce) {
+                                const var_name = variable.name.term_value.?;
+
+                                for (namespaced_rule.value.head.attributes.sep_items) |head_attribute| {
+                                    switch (head_attribute) {
+                                        .body_property => |body_property| {
+                                            if (std.mem.eql(u8, var_name, body_property.term_value.?)) {
+                                                const value = try Preprocessor.literalExprToBuiltin(literal_value);
+                                                hasher.update(&std.mem.toBytes(value.hash()));
+                                            }
+                                        },
+                                        else => {},
+                                    }
+                                }
+                            } else {
+                                const value = try Preprocessor.literalExprToBuiltin(literal_value);
+                                hasher.update(&std.mem.toBytes(value.hash()));
+                            }
                         }
                     },
                     .value => {},
@@ -328,7 +345,8 @@ pub fn runQueryTest(self: *QueryEngine, alloc: std.mem.Allocator, namespace: Nam
 
     for (query_test.input_clauses.sep_items) |input_clause| {
         const clause_hash = Preprocessor.calcNamespacedIdentHash(input_clause.namespaced_ident);
-        const primary_keys_hash = try self.calcPrimaryKeysHash(input_clause, namespaced_rule);
+        const primary_keys_hash = try self.calcPrimaryKeysHash(input_clause, namespaced_rule, false);
+        const non_reduce_primary_keys_hash = try self.calcPrimaryKeysHash(input_clause, namespaced_rule, true);
 
         const input = try self.inputs.create();
         input.active = true;
@@ -336,6 +354,7 @@ pub fn runQueryTest(self: *QueryEngine, alloc: std.mem.Allocator, namespace: Nam
         input.clause_hash = clause_hash;
         input.fields.reset();
         input.primary_keys_hash = primary_keys_hash;
+        input.non_reduce_primary_keys_hash = non_reduce_primary_keys_hash;
         input.part_of_last_scan = false;
 
         for (input_clause.literal_values.sep_items) |literal_value| {
