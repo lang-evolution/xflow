@@ -68,6 +68,7 @@ pub const Output = struct {
     rule_hash: u64,
     clause_hash: u64,
     primary_keys_hash: u64,
+    non_reduce_primary_keys_hash: u64,
     fields: OutputFields,
     complete: bool,
 };
@@ -114,6 +115,7 @@ fn potentialOutputs(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced
 
         var inner_output = try self.outputs.create();
         inner_output.primary_keys_hash = input.primary_keys_hash;
+        inner_output.non_reduce_primary_keys_hash = input.non_reduce_primary_keys_hash;
         inner_output.rule_hash = input.rule_hash;
         inner_output.complete = false;
         for (inner_output.fields.buffer) |*field| {
@@ -142,22 +144,36 @@ fn performJoins(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rul
 
         if (body_clause) |inner_body_clause| {
             for (self.outputs.slicedBuffer()) |*output| {
-                if (input.primary_keys_hash == output.primary_keys_hash and input.rule_hash == output.rule_hash) {
+                if (input.non_reduce_primary_keys_hash == output.non_reduce_primary_keys_hash and input.rule_hash == output.rule_hash) {
                     for (input.fields.slicedBuffer(), 0..) |input_field, input_field_index| {
                         const body_clause_attribute = inner_body_clause.attributes.sep_items[input_field_index];
                         const head_attributes = namespaced_rule.value.head.attributes;
 
                         for (head_attributes.sep_items, 0..) |head_attribute, head_attribute_index| {
                             switch (head_attribute) {
-                                .body_property => |body_property| {
+                                .body_property => |*body_property| {
                                     if (std.mem.eql(u8, body_property.term_value.?, body_clause_attribute.variable.name.term_value.?)) {
                                         output.fields.buffer[head_attribute_index] = input_field;
 
                                         output.complete = true;
                                         output.fields.used = @intCast(head_attributes.sep_items.len);
+
                                         for (0..head_attributes.sep_items.len) |inner_head_attribute_index| {
-                                            if (output.fields.buffer[inner_head_attribute_index]) |_| {} else {
-                                                output.complete = false;
+                                            for (namespaced_rule.value.head.attributes.sep_items) |inner_head_attribute| {
+                                                switch (inner_head_attribute) {
+                                                    .body_property => |*inner_body_property| {
+                                                        if (body_property == inner_body_property) {
+                                                            if (output.fields.buffer[inner_head_attribute_index]) |_| {} else {
+                                                                output.complete = false;
+                                                            }
+                                                        }
+                                                    },
+                                                    else => {
+                                                        if (output.fields.buffer[inner_head_attribute_index]) |_| {} else {
+                                                            output.fields.buffer[inner_head_attribute_index] = .void;
+                                                        }
+                                                    },
+                                                }
                                             }
                                         }
                                     }
