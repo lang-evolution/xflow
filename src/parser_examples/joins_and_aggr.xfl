@@ -60,3 +60,20 @@ fn redCount(add: Bool, prev: Int, next: Id) Int {
         return prev - 1;
     }
 }
+
+DoubleCount(session, count: reduce(redSum, a, 0), b) :-
+    DoubleCountA(@session: Session, a: Int),
+    DoubleCountB(@session: Session, b: Int).
+
+query_test "DoubleCount" {
+
+    inputs {
+        DoubleCountA(0, 1),
+        DoubleCountA(0, 1),
+        DoubleCountB(0, 1),
+    }
+
+    expected_outputs {
+        DoubleCount(0, 2, 1),
+    }
+}
