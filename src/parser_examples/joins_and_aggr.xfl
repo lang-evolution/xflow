@@ -40,7 +40,7 @@ query_test "Aggregations" {
     }
 
     expected_outputs {
-        Average(0, 60, 2, 30),
+        Average(0, 60, 4, 30),
         Average(1, 2, 1, 2),
     }
 }

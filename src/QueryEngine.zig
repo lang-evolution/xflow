@@ -109,7 +109,8 @@ fn potentialOutputs(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced
         }
 
         for (self.outputs.slicedBuffer()) |*output| {
-            if (output.primary_keys_hash == input.primary_keys_hash and output.rule_hash == input.rule_hash) {
+            if (output.non_reduce_primary_keys_hash == input.non_reduce_primary_keys_hash and output.rule_hash == input.rule_hash) {
+                // if (output.non_reduce_primary_keys_hash == input.non_reduce_primary_keys_hash and output.rule_hash == input.rule_hash) {
                 continue :outer;
             }
         }
@@ -161,45 +162,59 @@ fn performJoins(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rul
                                     }
                                 },
                                 .reduce => |reduce| {
-                                    const var_context = try self.evaluator.var_contexts.create();
-                                    var_context.variables.reset();
+                                    if (std.mem.eql(u8, reduce.body_property.term_value.?, body_clause_attribute.variable.name.term_value.?)) {
+                                        const var_context = try self.evaluator.var_contexts.create();
+                                        var_context.variables.reset();
 
-                                    if (output.fields.buffer[head_attribute_index]) |_| {} else {
-                                        const starting_value = try self.evaluator.evalValue(namespaced_rule.namespace, reduce.init_value, &var_context.variables);
-                                        output.fields.buffer[head_attribute_index] = starting_value;
-                                    }
+                                        if (output.fields.buffer[head_attribute_index]) |_| {} else {
+                                            const starting_value = try self.evaluator.evalValue(namespaced_rule.namespace, reduce.init_value, &var_context.variables);
+                                            output.fields.buffer[head_attribute_index] = starting_value;
+                                        }
 
-                                    const namespaced_inner_function = try self.preprocessor.namespacedIdentifierMatchesDeclaration(function.Function, namespaced_rule.namespace, reduce.reduce_function);
-                                    const inner_function = namespaced_inner_function.value;
-                                    const prev_value = output.fields.buffer[head_attribute_index].?;
+                                        const namespaced_inner_function = try self.preprocessor.namespacedIdentifierMatchesDeclaration(function.Function, namespaced_rule.namespace, reduce.reduce_function);
+                                        const inner_function = namespaced_inner_function.value;
+                                        const prev_value = output.fields.buffer[head_attribute_index].?;
 
-                                    switch (inner_function.args) {
-                                        .some => |some_args| {
-                                            for (some_args.sep_items, 0..) |arg, arg_index| {
-                                                const name = arg.name.term_value.?;
-                                                switch (arg_index) {
-                                                    0 => {
-                                                        // TODO - handle case where reduce removes items
-                                                        try var_context.variables.append(.{ .name = name, .value = .{ .boolean = true } });
-                                                    },
-                                                    1 => {
-                                                        try var_context.variables.append(.{ .name = name, .value = prev_value });
-                                                    },
-                                                    2 => {
-                                                        try var_context.variables.append(.{ .name = name, .value = input_field });
-                                                    },
-                                                    else => {},
-                                                }
+                                        var next_value: ?BuiltinValue = undefined;
+
+                                        for (inner_body_clause.attributes.sep_items, 0..) |attribute, attribute_index| {
+                                            switch (attribute) {
+                                                .variable => |variable| {
+                                                    if (std.mem.eql(u8, variable.name.term_value.?, reduce.body_property.term_value.?)) {
+                                                        next_value = input.fields.buffer[attribute_index];
+                                                    }
+                                                },
+                                                else => {},
                                             }
-                                        },
-                                        .none => {},
+                                        }
+
+                                        switch (inner_function.args) {
+                                            .some => |some_args| {
+                                                for (some_args.sep_items, 0..) |arg, arg_index| {
+                                                    const name = arg.name.term_value.?;
+                                                    switch (arg_index) {
+                                                        0 => {
+                                                            // TODO - handle case where reduce removes items
+                                                            try var_context.variables.append(.{ .name = name, .value = .{ .boolean = true } });
+                                                        },
+                                                        1 => {
+                                                            try var_context.variables.append(.{ .name = name, .value = prev_value });
+                                                        },
+                                                        2 => {
+                                                            try var_context.variables.append(.{ .name = name, .value = next_value.? });
+                                                        },
+                                                        else => {},
+                                                    }
+                                                }
+                                            },
+                                            .none => {},
+                                        }
+
+                                        const eval_result = try self.evaluator.evalStatements(namespaced_inner_function.namespace, inner_function.statements, &var_context.variables);
+                                        output.fields.buffer[head_attribute_index] = eval_result;
+
+                                        self.evaluator.var_contexts.used -= 1;
                                     }
-
-                                    const eval_result = try self.evaluator.evalStatements(namespaced_inner_function.namespace, inner_function.statements, &var_context.variables);
-
-                                    output.fields.buffer[head_attribute_index] = eval_result;
-
-                                    self.evaluator.var_contexts.used -= 1;
                                 },
                                 .value => {
                                     output.fields.buffer[head_attribute_index] = .void;
