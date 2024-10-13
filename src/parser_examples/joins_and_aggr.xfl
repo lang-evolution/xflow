@@ -24,7 +24,7 @@
 //     }
 // }
 
-Average(session, sum: reduce(redSum, value, 55), count: reduce(redCount, user_id, 0), avg: sum / count) :- AverageInput(@session: Session, @user_id: Id, value: Int).
+Average(session, sum: reduce(redSum, value, 0), count: reduce(redCount, user_id, 0), avg: sum / count) :- AverageInput(@session: Session, @user_id: Id, value: Int).
 
 query_test "Aggregations" {
 

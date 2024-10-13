@@ -15,6 +15,7 @@ const Evaluator = @import("./Evaluator.zig");
 const Parser = @import("./Parser.zig");
 const rule = @import("./Syntax/rule.zig");
 const expr = @import("./Syntax/expr.zig");
+const function = @import("./Syntax/function.zig");
 const Token = @import("./Token.zig");
 const Location = @import("./Location.zig");
 const pretty = @import("pretty");
@@ -160,15 +161,45 @@ fn performJoins(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rul
                                     }
                                 },
                                 .reduce => |reduce| {
-                                    if (output.fields.buffer[head_attribute_index]) |_| {} else {
-                                        // TODO - potential memory leak
-                                        const var_context = try self.evaluator.var_contexts.create();
-                                        var_context.variables.reset();
+                                    const var_context = try self.evaluator.var_contexts.create();
+                                    var_context.variables.reset();
 
+                                    if (output.fields.buffer[head_attribute_index]) |_| {} else {
                                         const starting_value = try self.evaluator.evalValue(namespaced_rule.namespace, reduce.init_value, &var_context.variables);
                                         output.fields.buffer[head_attribute_index] = starting_value;
                                     }
-                                    // output.fields.buffer[head_attribute_index] = .{ .int = 1234 };
+
+                                    const namespaced_inner_function = try self.preprocessor.namespacedIdentifierMatchesDeclaration(function.Function, namespaced_rule.namespace, reduce.reduce_function);
+                                    const inner_function = namespaced_inner_function.value;
+                                    const prev_value = output.fields.buffer[head_attribute_index].?;
+
+                                    switch (inner_function.args) {
+                                        .some => |some_args| {
+                                            for (some_args.sep_items, 0..) |arg, arg_index| {
+                                                const name = arg.name.term_value.?;
+                                                switch (arg_index) {
+                                                    0 => {
+                                                        // TODO - handle case where reduce removes items
+                                                        try var_context.variables.append(.{ .name = name, .value = .{ .boolean = true } });
+                                                    },
+                                                    1 => {
+                                                        try var_context.variables.append(.{ .name = name, .value = prev_value });
+                                                    },
+                                                    2 => {
+                                                        try var_context.variables.append(.{ .name = name, .value = input_field });
+                                                    },
+                                                    else => {},
+                                                }
+                                            }
+                                        },
+                                        .none => {},
+                                    }
+
+                                    const eval_result = try self.evaluator.evalStatements(namespaced_inner_function.namespace, inner_function.statements, &var_context.variables);
+
+                                    output.fields.buffer[head_attribute_index] = eval_result;
+
+                                    self.evaluator.var_contexts.used -= 1;
                                 },
                                 .value => {
                                     output.fields.buffer[head_attribute_index] = .void;

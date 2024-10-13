@@ -150,7 +150,7 @@ pub fn evalValue(self: *Evaluator, namespace: Namespace, value: expr.Value, vari
                             }
                         }
 
-                        std.debug.print("Eval Failed - Undefined Variable: {s}", .{var_name});
+                        std.debug.print("Eval Failed - Undefined Variable: '{s}'\n", .{var_name});
                         return error.EvalInvalidVariable;
                     } else {
                         // validate dot property

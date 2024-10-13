@@ -223,6 +223,15 @@ pub fn builtinStringLen(input: anytype) usize {
     return input.len - 1;
 }
 
+pub fn sepItemsToString(alloc: std.mem.Allocator,  sep_items: []const Terminal(V.IDENTIFIER)) ![]const u8 {
+    var str_items = std.ArrayList([]const u8).init(alloc);
+    for (sep_items) |sep_item| {
+        try str_items.append(sep_item.term_value.?);
+    }
+
+    return try std.mem.concat(alloc, u8, str_items.items);
+}
+
 pub const BuiltinValue = union(BuiltinValueType) {
     boolean: bool,
     session: u64,
