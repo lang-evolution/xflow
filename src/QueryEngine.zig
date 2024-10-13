@@ -157,30 +157,29 @@ fn performJoins(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rul
 
                                         output.complete = true;
                                         output.fields.used = @intCast(head_attributes.sep_items.len);
-
-                                        for (0..head_attributes.sep_items.len) |inner_head_attribute_index| {
-                                            for (namespaced_rule.value.head.attributes.sep_items) |inner_head_attribute| {
-                                                switch (inner_head_attribute) {
-                                                    .body_property => |*inner_body_property| {
-                                                        if (body_property == inner_body_property) {
-                                                            if (output.fields.buffer[inner_head_attribute_index]) |_| {} else {
-                                                                output.complete = false;
-                                                            }
-                                                        }
-                                                    },
-                                                    else => {
-                                                        if (output.fields.buffer[inner_head_attribute_index]) |_| {} else {
-                                                            output.fields.buffer[inner_head_attribute_index] = .void;
-                                                        }
-                                                    },
-                                                }
-                                            }
-                                        }
                                     }
                                 },
-                                else => {
-                                    // TODO
+                                .reduce => |reduce| {
+                                    if (output.fields.buffer[head_attribute_index]) |_| {} else {
+                                        // TODO - potential memory leak
+                                        const var_context = try self.evaluator.var_contexts.create();
+                                        var_context.variables.reset();
+
+                                        const starting_value = try self.evaluator.evalValue(namespaced_rule.namespace, reduce.init_value, &var_context.variables);
+                                        output.fields.buffer[head_attribute_index] = starting_value;
+                                    }
+                                    // output.fields.buffer[head_attribute_index] = .{ .int = 1234 };
                                 },
+                                .value => {
+                                    output.fields.buffer[head_attribute_index] = .void;
+                                },
+                            }
+                        }
+
+                        output.complete = true;
+                        for (head_attributes.sep_items, 0..) |_, head_attribute_index| {
+                            if (output.fields.buffer[head_attribute_index]) |_| {} else {
+                                output.complete = false;
                             }
                         }
                     }
