@@ -228,6 +228,39 @@ fn performJoins(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rul
                                 output.complete = false;
                             }
                         }
+
+                        // We're almost done; just calculate the values dependant on reductions
+
+                        if (output.complete) {
+                            const var_context = try self.evaluator.var_contexts.create();
+                            var_context.variables.reset();
+
+                            for (head_attributes.sep_items, 0..) |head_attribute, head_attribute_index| {
+
+                                // _ = head_attribute_index;
+                                switch (head_attribute) {
+                                    .body_property => |body_property| {
+                                        try var_context.variables.append(
+                                            .{ .name = body_property.term_value.?, .value = output.fields.buffer[head_attribute_index].? },
+                                        );
+                                    },
+                                    .reduce => |reduce| {
+                                        try var_context.variables.append(
+                                            .{ .name = reduce.name.term_value.?, .value = output.fields.buffer[head_attribute_index].? },
+                                        );
+                                    },
+                                    .value => |value| {
+                                        const evaluated = try self.evaluator.evalValue(namespaced_rule.namespace, value.value, &var_context.variables);
+                                        output.fields.buffer[head_attribute_index] = evaluated;
+                                        try var_context.variables.append(
+                                            .{ .name = value.name.term_value.?, .value = evaluated },
+                                        );
+                                    },
+                                }
+                            }
+
+                            self.evaluator.var_contexts.used -= 1;
+                        }
                     }
                 }
             }

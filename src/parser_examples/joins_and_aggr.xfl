@@ -1,28 +1,28 @@
-// SimpleJoin(session, id, a, b, c) :-
-//     JoinA(@session: Session, @id: Id, a: Bool),
-//     JoinB(@session: Session, @id: Id, b: Int), 
-//     JoinC(@session: Session, @id: Id, c: String). 
+SimpleJoin(session, id, a, b, c) :-
+    JoinA(@session: Session, @id: Id, a: Bool),
+    JoinB(@session: Session, @id: Id, b: Int), 
+    JoinC(@session: Session, @id: Id, c: String). 
 
-// query_test "Simple Joins" {
+query_test "Simple Joins" {
 
-//     inputs {
-//        JoinA(0, 10, true),
-//        JoinA(0, 10, false),
-//        JoinB(0, 10, 214123),
-//        JoinC(0, 10, "asdf"),
+    inputs {
+       JoinA(0, 10, true),
+       JoinA(0, 10, false),
+       JoinB(0, 10, 214123),
+       JoinC(0, 10, "asdf"),
        
-//        JoinA(0, 11, true),
-//        JoinB(0, 11, 99),
-//        JoinC(0, 11, "other"),
+       JoinA(0, 11, true),
+       JoinB(0, 11, 99),
+       JoinC(0, 11, "other"),
        
-//        JoinA(0, 12, false),
-//     }
+       JoinA(0, 12, false),
+    }
 
-//     expected_outputs {
-//         SimpleJoin(0, 10, false, 214123, "asdf"),
-//         SimpleJoin(0, 11, true, 99, "other"),
-//     }
-// }
+    expected_outputs {
+        SimpleJoin(0, 10, false, 214123, "asdf"),
+        SimpleJoin(0, 11, true, 99, "other"),
+    }
+}
 
 Average(session, sum: reduce(redSum, value, 0), count: reduce(redCount, user_id, 0), avg: sum / count) :- AverageInput(@session: Session, @user_id: Id, value: Int).
 
@@ -40,7 +40,7 @@ query_test "Aggregations" {
     }
 
     expected_outputs {
-        Average(0, 60, 4, 30),
+        Average(0, 60, 4, 15),
         Average(1, 2, 1, 2),
     }
 }

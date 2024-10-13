@@ -222,7 +222,7 @@ pub fn evalValue(self: *Evaluator, namespace: Namespace, value: expr.Value, vari
                 },
                 .divide => switch (left) {
                     .float => |v| return .{ .float = v / right.float },
-                    .int => |v| return .{ .int = @divExact(v, right.int) },
+                    .int => |v| return .{ .int = @divFloor(v, right.int) },
                     else => return error.EvalInvalidMathOp,
                 },
                 .multiply => switch (left) {
