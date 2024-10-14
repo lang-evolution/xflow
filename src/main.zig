@@ -54,7 +54,7 @@ pub fn main() !void {
 
     const renderer = try Renderer.init(alloc, reporter, preprocessor, evaluator);
 
-    Server.serve(renderer, query_engine) catch |err| {
+    Server.serve(alloc, renderer, query_engine) catch |err| {
         std.log.warn("Server error: {}", .{err});
         std.posix.exit(1);
     };

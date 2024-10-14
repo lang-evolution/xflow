@@ -16,18 +16,24 @@ const port = 8000;
 const max_body_size = 100 * 1024 * 1024;
 const max_connections = 128;
 
-pub const Session = usize;
+pub const Sessions = DoubleSlice(Session, max_connections);
 
 const WebSocketHandler = WebSockets.Handler(Session);
+pub const Session = struct {
+    id: u64,
+    settings: WebSocketHandler.WebSocketSettings,
+};
 
 var renderer: ?*Renderer = null;
 var query_engine: ?*QueryEngine = null;
+var sessions: ?Sessions = null;
 
 fn renderSession(session: Session, handle: WebSockets.WsHandle) void {
     const render_result = renderer.?.render(session) catch |err| {
         std.log.warn("Render Error: {}", .{err});
         return;
     };
+
     WebSocketHandler.write(handle, &render_result, false) catch {};
 }
 
@@ -35,7 +41,10 @@ fn onOpenWebSocket(session: ?*Session, handle: WebSockets.WsHandle) void {
     renderSession(session.?.*, handle);
 }
 
-// fn onCloseWebSocket(connection_index: ?*ConnectionIndex, uuid: isize) void {}
+fn onCloseWebSocket(session: ?*Session, uuid: isize) void {
+    _ = uuid;
+    _ = sessions.?.deleteValue(session.?.*);
+}
 
 fn onWebSocketMessage(session: ?*Session, handle: WebSockets.WsHandle, message: []const u8, is_text: bool) void {
     _ = is_text;
@@ -51,16 +60,20 @@ fn onUpgrade(request: zap.Request, target_protocol: []const u8) void {
         request.sendBody("invalid upgrade protocol, expected 'websocket'") catch unreachable;
     }
 
-    var session = std.crypto.random.int(Session);
+    const session = sessions.?.create() catch |err| {
+        std.log.err("Too many connections: {}. Dropping the latest one", .{err});
+        return;
+    };
+    session.*.id = std.crypto.random.int(u64);
 
-    var settings = .{
-        // .on_close = onCloseWebSocket,
+    session.settings = .{
+        .on_close = onCloseWebSocket,
         .on_open = onOpenWebSocket,
         .on_message = onWebSocketMessage,
-        .context = &session,
     };
+    session.settings.context = session;
 
-    WebSocketHandler.upgrade(request.h, &settings) catch |err| {
+    WebSocketHandler.upgrade(request.h, &session.settings) catch |err| {
         std.log.err("Upgrade failed: {}", .{err});
         return;
     };
@@ -71,10 +84,11 @@ fn handleRequest(request: zap.Request) void {
     request.sendFile("./zig-out/bin/xflow-front.wasm") catch return;
 }
 
-pub fn serve(inner_renderer: *Renderer, inner_query_engine: *QueryEngine) !void {
-
+pub fn serve(alloc: std.mem.Allocator, inner_renderer: *Renderer, inner_query_engine: *QueryEngine) !void {
     renderer = inner_renderer;
     query_engine = inner_query_engine;
+
+    sessions = try Sessions.alloc(alloc);
 
     var listener = zap.HttpListener.init(.{
         .port = port,

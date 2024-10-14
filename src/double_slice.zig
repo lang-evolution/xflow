@@ -149,15 +149,17 @@ pub fn DoubleSlice(comptime T: type, inner_max_used: usize) type {
             return deletions;
         }
 
-        pub fn toBytes(self: @This()) [@sizeOf(u32) + size]u8 {
-            var result: [@sizeOf(u32) + size]u8 = undefined;
+        pub const as_bytes_size = @sizeOf(u32) + size;
+
+        pub fn toBytes(self: @This()) [as_bytes_size]u8 {
+            var result: [as_bytes_size]u8 = undefined;
             const buffer_bytes = std.mem.sliceAsBytes(self.buffer[0..]);
             @memcpy(result[@sizeOf(u32)..], buffer_bytes);
             @memcpy(result[0..@sizeOf(u32)], std.mem.asBytes(&self.used));
             return result;
         }
 
-        pub fn fromBytes(buffer: [@sizeOf(u32) + size]u8) @This() {
+        pub fn fromBytes(buffer: [as_bytes_size]u8) @This() {
             var double_slice: @This() = undefined;
             double_slice.used = std.mem.bytesAsValue(u32, buffer[0..@sizeOf(u32)]).*;
             double_slice.buffer = @constCast(@alignCast(std.mem.bytesAsSlice(T, buffer[@sizeOf(u32)..])));

@@ -42,7 +42,7 @@ pub const DOMItem = struct {
     item_variant: DOMItemVariant,
 };
 
-pub fn render(self: *Renderer, session: Server.Session) ![DOMItems.size]u8 {
+pub fn render(self: *Renderer, session: Server.Session) ![DOMItems.as_bytes_size]u8 {
     _ = session;
 
     self.dom_items.reset();
@@ -51,11 +51,10 @@ pub fn render(self: *Renderer, session: Server.Session) ![DOMItems.size]u8 {
         .parent = 0,
         .item_variant = .{ .text = .{ .value = copyIntoBuiltinString("hello") } },
     });
+    
+    // const result: [DOMItems.as_bytes_size]u8 = undefined;
 
-    const result: [DOMItems.size]u8 = undefined;
-    @memcpy(std.mem.sliceAsBytes(self.dom_items.buffer[0..]), &result);
-
-    return result;
+    return self.dom_items.toBytes();
 }
 
 pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Preprocessor, evaluator: *Evaluator) !*Renderer {
