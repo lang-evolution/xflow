@@ -16,9 +16,9 @@ CommentForm(session, post_id, id, body, deleted) :-
 
 AllComments(id, post_id, body) :- Comment(@id: Id, @post_id: Id, body: String).
 
-PostCommentCount(session, post_id, count: reduce(redCount, id), count2: count / 2) :- CommentId(@session: Session, @post_id: Id, @id: Id).
+PostCommentCount(session, post_id, count: reduce(redCount, id, 0), count2: count / 2) :- CommentId(@session: Session, @post_id: Id, @id: Id).
 
-Sum(session, id, sum: reduce(redSum, value), asdf: sum) :- SumInput(session: Session, @id: Id, value: Int).
+Sum(session, id, sum: reduce(redSum, value, 0), asdf: sum) :- SumInput(session: Session, @id: Id, value: Int).
 
 Fixed(session, id, avg: 1 + 1) :- SumInput3(@session: Session, @id: Id, value: Int, alwaysOne()).
 
@@ -108,7 +108,7 @@ query_test "Simple Joins" {
     }
 }
 
-Average(session, sum: reduce(redSum, value), count: reduce(redCount, user_id), avg: sum / count) :- AverageInput(@session: Session, user_id: Id, value: Int).
+Average(session, sum: reduce(redSum, value, 0), count: reduce(redCount, user_id, 0), avg: sum / count) :- AverageInput(@session: Session, user_id: Id, value: Int).
 
 query_test "Aggregations" {
 
