@@ -9,6 +9,7 @@ const Preprocessor = @import("./Preprocessor.zig");
 const Migrator = @import("./Migrator.zig");
 const Evaluator = @import("./Evaluator.zig");
 const QueryEngine = @import("./QueryEngine.zig");
+const Renderer = @import("./Renderer.zig");
 
 pub fn main() !void {
     std.log.info("Allocating everything statically...", .{});
@@ -44,20 +45,17 @@ pub fn main() !void {
         return;
     }
 
-    const query_engine = try QueryEngine.init(alloc, reporter, preprocessor, evaluator);
+    var query_engine = try QueryEngine.init(alloc, reporter, preprocessor, evaluator);
     if (try query_engine.runQueryTests(alloc, importer.imported_items.items)) {
         std.log.info("All query tests succeeded!", .{});
     } else {
         return;
     }
 
-    // const preprocessor = Preprocessor.init(alloc, importer.xflow_files, reporter) catch {
-    //     std.posix.exit(1);
-    // };
-    // _ = preprocessor;
+    const renderer = try Renderer.init(alloc, reporter, preprocessor, evaluator);
 
-    // Server.serve(alloc) catch |err| {
-    //     std.log.warn("Server error: {}", .{err});
-    //     std.posix.exit(1);
-    // };
+    Server.serve(renderer, query_engine) catch |err| {
+        std.log.warn("Server error: {}", .{err});
+        std.posix.exit(1);
+    };
 }

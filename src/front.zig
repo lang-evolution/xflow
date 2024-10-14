@@ -1,4 +1,4 @@
-// const std = @import("std");
+const std = @import("std");
 // // const Renderer = @import("./Renderer.zig");
 // const payload = @import("./payload.zig");
 // const Preprocessor = @import("./Preprocessor.zig");
@@ -10,7 +10,9 @@
 // // var fba = std.heap.FixedBufferAllocator.init(&alloc_buffer);
 // // const allocator = fba.allocator();
 
-pub fn main() !void {}
+pub fn main() !void {
+    std.debug.print("front says hi\n", .{});
+}
 
 // // the size of the render data is included in a header
 // var render_buffer: [Renderer.payload_buffer_size]u8 = undefined;

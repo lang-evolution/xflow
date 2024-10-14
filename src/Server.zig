@@ -4,6 +4,9 @@ const Syntax = @import("./Syntax.zig");
 const zap = @import("zap");
 const WebSockets = zap.WebSockets;
 const Preprocessor = @import("./Preprocessor.zig");
+const Renderer = @import("./Renderer.zig");
+const QueryEngine = @import("./QueryEngine.zig");
+const DoubleSlice = @import("./double_slice.zig").DoubleSlice;
 
 file: Syntax.XFlowFile,
 
@@ -13,117 +16,33 @@ const port = 8000;
 const max_body_size = 100 * 1024 * 1024;
 const max_connections = 128;
 
-var server: Server = undefined;
+pub const Session = usize;
 
-const WebSocketHandler = WebSockets.Handler(Context);
-var GlobalContextManager: ContextManager = undefined;
+const WebSocketHandler = WebSockets.Handler(Session);
 
-pub const Context = struct {
-    used: bool = false,
-    subscribeArgs: WebSocketHandler.SubscribeArgs = undefined,
-    settings: WebSocketHandler.WebSocketSettings = undefined,
-};
+var renderer: ?*Renderer = undefined;
+var query_engine: ?*QueryEngine = undefined;
 
-const ContextManager = struct {
-    allocator: std.mem.Allocator,
-    lock: std.Thread.Mutex = .{},
-    contexts: []Context,
-    // renderer: Renderer,
-
-    const ContextManger = @This();
-
-    pub fn init(allocator: std.mem.Allocator) !ContextManager {
-        const contexts = try allocator.alloc(Context, max_connections);
-
-        // for (contexts) |*context| {
-        //     context.* = .{
-        //         .render_context = try RenderContext.init(allocator, derive, preprocessor),
-        //     };
-        // }
-        return .{
-            .allocator = allocator,
-            .contexts = contexts,
-            // .renderer = try Renderer.init(allocator, xflow_file),
-        };
-    }
-
-    pub fn newContext(self: *ContextManager) !*Context {
-        self.lock.lock();
-        defer self.lock.unlock();
-
-        for (self.contexts, 0..) |inner_context, context_index| {
-            if (!inner_context.used) {
-                self.contexts[context_index].used = true;
-                self.contexts[context_index].subscribeArgs = .{
-                    .channel = "",
-                    .force_text = true,
-                    .context = null,
-                };
-                self.contexts[context_index].settings = .{
-                    .on_open = onOpenWebSocket,
-                    .on_close = onCloseWebSocket,
-                    .on_message = onWebSocketMessage,
-                    .context = null,
-                };
-
-                const context_pointer = &self.contexts[context_index];
-
-                context_pointer.subscribeArgs.context = context_pointer;
-                context_pointer.settings.context = context_pointer;
-
-                return context_pointer;
-            }
-        }
-
-        std.log.err("Reached more than {} connections, dropping connection", .{max_connections});
-        return error.TooManyConnections;
-    }
-
-    pub fn removeContext(self: *ContextManager, context: ?*Context) void {
-        _ = self;
-        if (context) |inner_context| {
-            inner_context.used = false;
-        }
-    }
-};
-
-fn onOpenWebSocket(context: ?*Context, handle: WebSockets.WsHandle) void {
-    if (context) |inner_context| {
-        _ = inner_context;
-        // inner_context.render_context.onUsed() catch |err| {
-        //     std.log.warn("Failed to use render context: {}", .{err});
-        //     return;
-        // };
-
-        _ = handle;
-        // const render_result = GlobalContextManager.renderer.render("Home", inner_context) catch |err| {
-        //     std.log.warn("Render Error: {}", .{err});
-        //     return;
-        // };
-        // WebSocketHandler.write(handle, render_result, false) catch {};
-    } else {
-        std.log.warn("Empty context onOpenWebSocket", .{});
-    }
+fn renderSession(session: Session, handle: WebSockets.WsHandle) void {
+    const render_result = renderer.?.render(session) catch |err| {
+        std.log.warn("Render Error: {}", .{err});
+        return;
+    };
+    WebSocketHandler.write(handle, render_result, false) catch {};
 }
 
-fn onCloseWebSocket(context: ?*Context, uuid: isize) void {
-    _ = uuid;
-    GlobalContextManager.removeContext(context);
+fn onOpenWebSocket(session: ?*Session, handle: WebSockets.WsHandle) void {
+    renderSession(session.?.*, handle);
 }
 
-fn onWebSocketMessage(context: ?*Context, handle: WebSockets.WsHandle, message: []const u8, is_text: bool) void {
+// fn onCloseWebSocket(connection_index: ?*ConnectionIndex, uuid: isize) void {}
+
+fn onWebSocketMessage(session: ?*Session, handle: WebSockets.WsHandle, message: []const u8, is_text: bool) void {
     _ = is_text;
-
-    if (context) |inner_context| {
-        _ = inner_context;
-        _ = handle;
-        _ = message;
-        // const render_result = GlobalContextManager.renderer.updateChangedForLoops(inner_context, message) catch |err| {
-        //     std.log.warn("Render Error: {}", .{err});
-        //     return;
-        // };
-        // WebSocketHandler.write(handle, render_result, false) catch {};
-    }
+    query_engine.?.addInputs(message) catch |err| {
+        std.log.err("Failed to load additional inputs into the DB: {}", .{err});
+    };
+    renderSession(session.?.*, handle);
 }
 
 fn onUpgrade(request: zap.Request, target_protocol: []const u8) void {
@@ -132,12 +51,16 @@ fn onUpgrade(request: zap.Request, target_protocol: []const u8) void {
         request.sendBody("invalid upgrade protocol, expected 'websocket'") catch unreachable;
     }
 
-    var context = GlobalContextManager.newContext() catch |err| {
-        std.log.err("Failed to initialize new context: {}", .{err});
-        return;
+    var session = std.crypto.random.int(Session);
+
+    var settings = .{
+        // .on_close = onCloseWebSocket,
+        .on_open = onOpenWebSocket,
+        .on_message = onWebSocketMessage,
+        .context = &session,
     };
 
-    WebSocketHandler.upgrade(request.h, &context.settings) catch |err| {
+    WebSocketHandler.upgrade(request.h, &settings) catch |err| {
         std.log.err("Upgrade failed: {}", .{err});
         return;
     };
@@ -148,8 +71,10 @@ fn handleRequest(request: zap.Request) void {
     request.sendFile("./zig-out/bin/xflow-front.wasm") catch return;
 }
 
-pub fn serve(allocator: std.mem.Allocator) !void {
-    GlobalContextManager = try ContextManager.init(allocator);
+pub fn serve(inner_renderer: *Renderer, inner_query_engine: *QueryEngine) !void {
+
+    renderer = inner_renderer;
+    query_engine = inner_query_engine;
 
     var listener = zap.HttpListener.init(.{
         .port = port,
@@ -161,7 +86,7 @@ pub fn serve(allocator: std.mem.Allocator) !void {
     });
     listener.listen() catch |err| {
         std.debug.print("Server error: {}", .{err});
-        // std.os.exit(1);
+        // std.posix.exit(1);
     };
     std.log.info("Listening on 0.0.0.0:{}", .{port});
 

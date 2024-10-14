@@ -494,6 +494,11 @@ pub fn runQueryTests(self: *QueryEngine, alloc: std.mem.Allocator, imported_item
     return all_tests_succeeded;
 }
 
+pub fn addInputs(self: *QueryEngine, raw_bytes: []const u8) !void {
+    _ = self;
+    _ = raw_bytes;
+}
+
 pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Preprocessor, evaluator: *Evaluator) !*QueryEngine {
     const matcher = try allocator.create(QueryEngine);
 
