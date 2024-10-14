@@ -149,6 +149,22 @@ pub fn DoubleSlice(comptime T: type, inner_max_used: usize) type {
             return deletions;
         }
 
+        pub fn toBytes(self: @This()) [@sizeOf(u32) + size]u8 {
+            var result: [@sizeOf(u32) + size]u8 = undefined;
+            const buffer_bytes = std.mem.sliceAsBytes(self.buffer[0..]);
+            @memcpy(result[@sizeOf(u32)..], buffer_bytes);
+            @memcpy(result[0..@sizeOf(u32)], std.mem.asBytes(&self.used));
+            return result;
+        }
+
+        pub fn fromBytes(buffer: [@sizeOf(u32) + size]u8) @This() {
+            var double_slice: @This() = undefined;
+            double_slice.used = std.mem.bytesAsValue(u32, buffer[0..@sizeOf(u32)]).*;
+            double_slice.buffer = @constCast(@alignCast(std.mem.bytesAsSlice(T, buffer[@sizeOf(u32)..])));
+
+            return double_slice;
+        }
+
         pub fn format(self: @This(), comptime fmt: []const u8, options: std.fmt.FormatOptions, writer: anytype) !void {
             _ = fmt;
             _ = options;
@@ -160,6 +176,24 @@ pub fn DoubleSlice(comptime T: type, inner_max_used: usize) type {
             try writer.print("\n", .{});
         }
     };
+}
+
+test "To and From Bytes" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    const alloc = arena.allocator();
+    defer arena.deinit();
+
+    const InitSlice = DoubleSlice(f64, 10);
+
+    var double_slice = try InitSlice.alloc(alloc);
+    try double_slice.append(33.0);
+    try double_slice.append(44.0);
+
+    const result = InitSlice.fromBytes(double_slice.toBytes());
+
+    try testing.expectEqual(double_slice.used, result.used);
+    try testing.expectEqual(33.0, double_slice.buffer[0]);
+    try testing.expectEqual(44.0, double_slice.buffer[1]);
 }
 
 test "Deletion" {

@@ -20,15 +20,15 @@ pub const Session = usize;
 
 const WebSocketHandler = WebSockets.Handler(Session);
 
-var renderer: ?*Renderer = undefined;
-var query_engine: ?*QueryEngine = undefined;
+var renderer: ?*Renderer = null;
+var query_engine: ?*QueryEngine = null;
 
 fn renderSession(session: Session, handle: WebSockets.WsHandle) void {
     const render_result = renderer.?.render(session) catch |err| {
         std.log.warn("Render Error: {}", .{err});
         return;
     };
-    WebSocketHandler.write(handle, render_result, false) catch {};
+    WebSocketHandler.write(handle, &render_result, false) catch {};
 }
 
 fn onOpenWebSocket(session: ?*Session, handle: WebSockets.WsHandle) void {

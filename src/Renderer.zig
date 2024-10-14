@@ -3,26 +3,71 @@ const Reporter = @import("./Reporter.zig");
 const Evaluator = @import("./Evaluator.zig");
 const Preprocessor = @import("./Preprocessor.zig");
 const Server = @import("./Server.zig");
+const DoubleSlice = @import("./double_slice.zig").DoubleSlice;
+const BuiltinString = Preprocessor.BuiltinString;
+const copyIntoBuiltinString = Preprocessor.copyIntoBuiltinString;
+
+const max_elements = 512;
 
 const Renderer = @This();
+const DOMItems = DoubleSlice(DOMItem, max_elements);
 
 reporter: *Reporter,
 preprocessor: *Preprocessor,
 evaluator: *Evaluator,
 
-pub fn render(renderer: *Renderer, session: Server.Session) ![]u8 {
-    _ = renderer;
+dom_items: DOMItems,
+
+pub const DOMElement = struct {
+    name: BuiltinString,
+};
+
+pub const DOMAttribute = struct {
+    key: BuiltinString,
+    value: BuiltinString,
+};
+
+pub const DOMText = struct {
+    value: BuiltinString,
+};
+
+pub const DOMItemVariant = union(enum) {
+    element: DOMElement,
+    attribute: DOMAttribute,
+    text: DOMText,
+};
+
+pub const DOMItem = struct {
+    parent: usize,
+    item_variant: DOMItemVariant,
+};
+
+pub fn render(self: *Renderer, session: Server.Session) ![DOMItems.size]u8 {
     _ = session;
-    return &.{};
+
+    self.dom_items.reset();
+
+    try self.dom_items.append(.{
+        .parent = 0,
+        .item_variant = .{ .text = .{ .value = copyIntoBuiltinString("hello") } },
+    });
+
+    const result: [DOMItems.size]u8 = undefined;
+    @memcpy(std.mem.sliceAsBytes(self.dom_items.buffer[0..]), &result);
+
+    return result;
 }
 
 pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Preprocessor, evaluator: *Evaluator) !*Renderer {
-    _ = allocator;
-    var renderer = .{
+    const dom_items = try DOMItems.alloc(allocator);
+    const renderer = try allocator.create(Renderer);
+    
+    renderer.* = .{
         .reporter = reporter,
         .preprocessor = preprocessor,
         .evaluator = evaluator,
+        .dom_items = dom_items,
     };
 
-    return &renderer;
+    return renderer;
 }
