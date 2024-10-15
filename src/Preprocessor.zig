@@ -21,7 +21,8 @@ const Optional = Parser.Optional;
 const optToOpt = Parser.optToOpt;
 
 const Preprocessor = @This();
-pub const builtin_string_len = 1024;
+// pub const builtin_string_len = 1024;
+pub const builtin_string_len = 512;
 pub const max_fields = 32;
 
 allocator: std.mem.Allocator,

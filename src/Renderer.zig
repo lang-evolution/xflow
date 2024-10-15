@@ -10,7 +10,7 @@ const copyIntoBuiltinString = Preprocessor.copyIntoBuiltinString;
 const max_elements = 512;
 
 const Renderer = @This();
-const DOMItems = DoubleSlice(DOMItem, max_elements);
+pub const DOMItems = DoubleSlice(DOMItem, max_elements);
 
 reporter: *Reporter,
 preprocessor: *Preprocessor,
@@ -46,6 +46,11 @@ pub fn render(self: *Renderer, session: Server.Session) ![DOMItems.as_bytes_size
     _ = session;
 
     self.dom_items.reset();
+
+    try self.dom_items.append(.{
+        .parent = 0,
+        .item_variant = .{ .text = .{ .value = copyIntoBuiltinString("hello") } },
+    });
 
     try self.dom_items.append(.{
         .parent = 0,
