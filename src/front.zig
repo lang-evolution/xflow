@@ -1,20 +1,12 @@
 const std = @import("std");
 const Renderer = @import("./Renderer.zig");
-// const payload = @import("./payload.zig");
-// const Preprocessor = @import("./Preprocessor.zig");
-
-// // 128 Megabytes
-// // const memory_size = 1024 * 1024 * 128;
-
-// // var alloc_buffer: [memory_size]u8 = undefined;
-// // var fba = std.heap.FixedBufferAllocator.init(&alloc_buffer);
-// // const allocator = fba.allocator();
+const Preprocessor = @import("./Preprocessor.zig");
 
 var render_buffer: [Renderer.DOMItems.as_bytes_size]u8 = undefined;
+var ancestors_buffer: Renderer.Ancestors = undefined;
+var free_text_buffer: Preprocessor.BuiltinString = undefined;
 
-pub fn main() !void {
-    std.debug.print("front says hi\n", .{});
-}
+pub fn main() !void {}
 
 // // var output_buffer: [memory_size]u8 = undefined;
 // // var output_size: usize = 0;
@@ -23,24 +15,51 @@ export fn renderBufferStart() usize {
     return @intFromPtr(&render_buffer[0]);
 }
 
-export fn render() void {
-    const dom_items = Renderer.DOMItems.fromBytes(render_buffer);
+extern "for_zig" fn loadAncestors(ancestors_buffer_start: usize, ancestors_buffer_size: usize) void;
+extern "for_zig" fn renderFreeText(buffer_start: usize, buffer_size: usize) void;
 
-    // for (dom_items.slicedBuffer()) |dom_item| {
-        
-    // }
+fn get(bytes: *[Renderer.DOMItems.as_bytes_size]u8) Renderer.DOMItems {
+    std.debug.print("1: {any}\n", .{render_buffer[0..56]});
+    var double_slice: Renderer.DOMItems = undefined;
+    double_slice.used = std.mem.bytesAsValue(u32, bytes[0..@sizeOf(u32)]).*;
+    double_slice.buffer = @constCast(@alignCast(std.mem.bytesAsSlice(Renderer.DOMItem, bytes[@sizeOf(u32)..])));
+    return double_slice;
+}
+
+export fn render() void {
+
+    const dom_items = Renderer.DOMItems.fromBytes(&render_buffer);
     
+    const ancestors_buffer_start = @intFromPtr(&ancestors_buffer[0]);
+    const ancestors_buffer_size = @sizeOf(Renderer.Ancestors);
+
+    for (dom_items.slicedBuffer()) |dom_item| {
+        ancestors_buffer = dom_item.ancestors;
+
+        std.debug.print("ac: {any}\n", .{dom_item.ancestors});
+
+        loadAncestors(ancestors_buffer_start, ancestors_buffer_size);
+
+        switch (dom_item.item_variant) {
+            .text => |text| {
+                free_text_buffer = text.value;
+                renderFreeText(@intFromPtr(&free_text_buffer[0]), str_len(free_text_buffer));
+            },
+            else => {},
+        }
+    }
+
     std.debug.print("used: {}\n", .{dom_items.used});
 }
 
-// pub fn str_len(input: anytype) usize {
-//     for (input, 0..) |val, index| {
-//         if (val == 0) {
-//             return index;
-//         }
-//     }
-//     return input.len - 1;
-// }
+pub fn str_len(input: anytype) usize {
+    for (input, 0..) |val, index| {
+        if (val == 0) {
+            return index;
+        }
+    }
+    return input.len - 1;
+}
 
 // extern "for_zig" fn createElement(parent_id: u32, id: u32, name_ptr: usize, name_len: usize, after: bool) void;
 // extern "for_zig" fn setAttribute(parent_id: u32, name_ptr: usize, name_len: usize, value_ptr: usize, value_len: usize) void;

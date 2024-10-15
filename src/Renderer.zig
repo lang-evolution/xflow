@@ -38,13 +38,15 @@ pub const DOMItemVariant = union(enum) {
     text: DOMText,
 };
 
+pub const Ancestors = [max_ancestor_depth]u32;
+
 pub const DOMItem = struct {
-    ancestors: [max_ancestor_depth]usize,
+    ancestors: Ancestors,
     item_variant: DOMItemVariant,
 };
 
-pub fn genAncestors(outer_ancestors: []const usize) [max_ancestor_depth] usize {
-    var ancestors: [max_ancestor_depth]usize = undefined;
+pub fn genAncestors(outer_ancestors: []const u32) [max_ancestor_depth]u32 {
+    var ancestors: [max_ancestor_depth]u32 = undefined;
     @memset(&ancestors, 0);
     for (0..@min(max_ancestor_depth, outer_ancestors.len)) |ancestor_index| {
         ancestors[ancestor_index] = outer_ancestors[ancestor_index];
@@ -58,16 +60,14 @@ pub fn render(self: *Renderer, session: Server.Session) ![DOMItems.as_bytes_size
     self.dom_items.reset();
 
     try self.dom_items.append(.{
-        .ancestors = genAncestors(&.{1}),
+        .ancestors = genAncestors(&.{ 1, 2, 3 }),
         .item_variant = .{ .text = .{ .value = copyIntoBuiltinString("hello") } },
     });
 
     try self.dom_items.append(.{
         .ancestors = genAncestors(&.{1}),
-        .item_variant = .{ .text = .{ .value = copyIntoBuiltinString("hello") } },
+        .item_variant = .{ .text = .{ .value = copyIntoBuiltinString("world") } },
     });
-    
-    // const result: [DOMItems.as_bytes_size]u8 = undefined;
 
     return self.dom_items.toBytes();
 }
@@ -75,7 +75,7 @@ pub fn render(self: *Renderer, session: Server.Session) ![DOMItems.as_bytes_size
 pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Preprocessor, evaluator: *Evaluator) !*Renderer {
     const dom_items = try DOMItems.alloc(allocator);
     const renderer = try allocator.create(Renderer);
-    
+
     renderer.* = .{
         .reporter = reporter,
         .preprocessor = preprocessor,

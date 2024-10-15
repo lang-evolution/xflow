@@ -4,7 +4,7 @@ const testing = std.testing;
 /// A double slice is a slice within a slice
 /// its purpose is to allow for static allocation
 /// at startup
-pub fn DoubleSlice(comptime T: type, inner_max_used: usize) type {
+pub fn DoubleSlice(comptime T: type, inner_max_used: u32) type {
     return struct {
         buffer: []T,
         used: u32 = 0,
@@ -159,7 +159,7 @@ pub fn DoubleSlice(comptime T: type, inner_max_used: usize) type {
             return result;
         }
 
-        pub fn fromBytes(buffer: [as_bytes_size]u8) @This() {
+        pub fn fromBytes(buffer: *[as_bytes_size]u8) @This() {
             var double_slice: @This() = undefined;
             double_slice.used = std.mem.bytesAsValue(u32, buffer[0..@sizeOf(u32)]).*;
             double_slice.buffer = @constCast(@alignCast(std.mem.bytesAsSlice(T, buffer[@sizeOf(u32)..])));
@@ -191,7 +191,7 @@ test "To and From Bytes" {
     try double_slice.append(33.0);
     try double_slice.append(44.0);
 
-    const result = InitSlice.fromBytes(double_slice.toBytes());
+    const result = InitSlice.fromBytes(@constCast(&double_slice.toBytes()));
 
     try testing.expectEqual(double_slice.used, result.used);
     try testing.expectEqual(33.0, double_slice.buffer[0]);
