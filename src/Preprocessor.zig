@@ -224,7 +224,7 @@ pub fn builtinStringLen(input: anytype) usize {
     return input.len - 1;
 }
 
-pub fn sepItemsToString(alloc: std.mem.Allocator,  sep_items: []const Terminal(V.IDENTIFIER)) ![]const u8 {
+pub fn sepItemsToString(alloc: std.mem.Allocator, sep_items: []const Terminal(V.IDENTIFIER)) ![]const u8 {
     var str_items = std.ArrayList([]const u8).init(alloc);
     for (sep_items) |sep_item| {
         try str_items.append(sep_item.term_value.?);
@@ -244,9 +244,20 @@ pub const BuiltinValue = union(BuiltinValueType) {
     html: u64,
 
     pub fn lessThan(a: @This(), b: @This()) bool {
-        _ = a;
-        _ = b;
-        return false;
+        if (@intFromEnum(a) != @intFromEnum(b)) {
+            return false;
+        } else {
+            return switch (a) {
+                .boolean => |boolean| boolean,
+                .session => |session| session < b.session,
+                .id => |id| id < b.id,
+                .string => |string| std.mem.order(u8, &string, &b.string) == .lt,
+                .int => |int| int < b.int,
+                .float => |float| float < b.float,
+                .void => false,
+                .html => |inner_html| inner_html < b.html,
+            };
+        }
     }
 
     pub fn valueToString(self: @This(), allocator: std.mem.Allocator) ![]const u8 {
@@ -937,7 +948,7 @@ fn validateValue(self: *Preprocessor, namespace: Namespace, value: expr.Value, v
         },
         .prop_or_call => |prop_or_call| {
             const items = prop_or_call.property.sep_items;
-            
+
             if (items.len == 1 and std.mem.eql(u8, items[0].term_value.?, "void")) {
                 return .{ .builtin = .void };
             }
@@ -2027,7 +2038,7 @@ fn validateRules(self: *Preprocessor) !std.ArrayList(HeadRuleField) {
                     const init_ty = try self.validateValue(inner_rule.namespace, reduce.init_value, &.{}, .rule);
                     const init_ty_location = calcValueLocation(reduce.init_value);
                     const init_ty_name = try typeToString(self.allocator, init_ty);
-                    
+
                     if (!compareTypes(init_ty, return_ty)) {
                         if (self.reporter) |reporter| {
                             try reporter.preprocessorReducerInitTypeMismatch(inner_rule.namespace, body_property_name_and_location, return_ty_name, init_ty_location, init_ty_name);

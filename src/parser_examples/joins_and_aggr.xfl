@@ -70,15 +70,15 @@ query_test "Page and Sort" {
 
     inputs {
         PageAndSortInput(0),
-        PageAndSortInput(3),
         PageAndSortInput(2),
+        PageAndSortInput(1),
+        PageAndSortInput(3),
         PageAndSortInput(4),
-        PageAndSortInput(5),
     }
 
     expected_outputs {
         PageAndSort(0),
+        PageAndSort(1),
         PageAndSort(2),
-        PageAndSort(3),
     }
 }
