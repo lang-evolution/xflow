@@ -248,7 +248,7 @@ pub const BuiltinValue = union(BuiltinValueType) {
             return false;
         } else {
             return switch (a) {
-                .boolean => |boolean| boolean,
+                .boolean => |boolean| boolean == false and b.boolean == true,
                 .session => |session| session < b.session,
                 .id => |id| id < b.id,
                 .string => |string| std.mem.order(u8, &string, &b.string) == .lt,

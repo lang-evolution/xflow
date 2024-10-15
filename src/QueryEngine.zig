@@ -69,13 +69,13 @@ pub const Output = struct {
     primary_keys_hash: u64,
     non_reduce_primary_keys_hash: u64,
     fields: OutputFields,
-    complete: bool,
+    active: bool,
 };
 
 pub const ExpectedOutput = struct {
     location: Location,
     fields: OutputFields,
-    complete: bool,
+    active: bool,
 };
 
 pub const InvertableSortField = struct {
@@ -112,7 +112,7 @@ fn potentialOutputs(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced
         inner_output.primary_keys_hash = input.primary_keys_hash;
         inner_output.non_reduce_primary_keys_hash = input.non_reduce_primary_keys_hash;
         inner_output.rule_hash = input.rule_hash;
-        inner_output.complete = false;
+        inner_output.active = false;
         for (inner_output.fields.buffer) |*field| {
             field.* = null;
         }
@@ -150,7 +150,7 @@ fn performJoinsAndAggregations(self: *QueryEngine, namespaced_rule: Preprocessor
                                     if (std.mem.eql(u8, body_property.term_value.?, body_clause_attribute.variable.name.term_value.?)) {
                                         output.fields.buffer[head_attribute_index] = input_field;
 
-                                        output.complete = true;
+                                        output.active = true;
                                         output.fields.used = @intCast(head_attributes.sep_items.len);
                                     }
                                 },
@@ -215,16 +215,16 @@ fn performJoinsAndAggregations(self: *QueryEngine, namespaced_rule: Preprocessor
                             }
                         }
 
-                        output.complete = true;
+                        output.active = true;
                         for (head_attributes.sep_items, 0..) |_, head_attribute_index| {
                             if (output.fields.buffer[head_attribute_index]) |_| {} else {
-                                output.complete = false;
+                                output.active = false;
                             }
                         }
 
                         // We're almost done; just calculate the values dependant on reductions
 
-                        if (output.complete) {
+                        if (output.active) {
                             const var_context = try self.evaluator.var_contexts.create();
                             var_context.variables.reset();
 
@@ -276,14 +276,20 @@ fn sortFields(invertable_sort_field: InvertableSortField, left: Output, right: O
     }
 }
 
-fn sortAndPaginate(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
+fn sortAndPaginate(self: *QueryEngine) !void {
 
     for (self.sort_fields.slicedBuffer()) |invertable_sort_field| {
         std.mem.sort(Output, self.outputs.slicedBuffer(), invertable_sort_field, sortFields);
     }
 
-    
-    _ = namespaced_rule;
+    const page_start = self.page.page * self.page.size;
+    const page_end = page_start + self.page.size;
+
+    for (self.outputs.slicedBuffer(), 0..) |*output, output_index| {
+        if (output_index < page_start or output_index >= page_end) {
+            output.active = false;
+        }        
+    }
 }
 
 fn match(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
@@ -291,7 +297,7 @@ fn match(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)
 
     try self.performJoinsAndAggregations(namespaced_rule);
 
-    try self.sortAndPaginate(namespaced_rule);
+    try self.sortAndPaginate();
 }
 
 pub fn outputsToString(comptime T: type, alloc: std.mem.Allocator, rule_head_name: []const u8, outputs: std.ArrayList(T)) ![]const u8 {
@@ -300,7 +306,7 @@ pub fn outputsToString(comptime T: type, alloc: std.mem.Allocator, rule_head_nam
     var found = false;
 
     for (outputs.items) |output| {
-        if (output.complete) {
+        if (output.active) {
             try buf.appendSlice(rule_head_name);
             try buf.appendSlice("(");
 
@@ -329,7 +335,7 @@ pub fn compareExpectedOutputs(self: *QueryEngine, alloc: std.mem.Allocator, name
 
     var cloned_outputs = std.ArrayList(Output).init(alloc);
     for (self.outputs.slicedBuffer()) |*output| {
-        if (output.complete) {
+        if (output.active) {
             try cloned_outputs.append(output.*);
         }
     }
@@ -466,7 +472,7 @@ pub fn runQueryTest(self: *QueryEngine, alloc: std.mem.Allocator, namespace: Nam
         const expected_output = try self.expected_outputs.create();
         expected_output.location = Preprocessor.namespacedIdLocation(rule_head.namespaced_ident);
         expected_output.fields.reset();
-        expected_output.complete = true;
+        expected_output.active = true;
 
         for (rule_head.literal_values.sep_items) |literal_value| {
             try expected_output.fields.append(try Preprocessor.literalExprToBuiltin(literal_value));
