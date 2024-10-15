@@ -2,7 +2,7 @@
 partof: REQ-purpose
 ###
 
-## Giga Query
+## Giga Query / Roots
 
 Convert the entire app into a single query
 
