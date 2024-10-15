@@ -24,8 +24,6 @@ const Terminal = Parser.Terminal;
 const optToOpt = Parser.optToOpt;
 const copyIntoBuiltinString = Preprocessor.copyIntoBuiltinString;
 
-const max_body_clauses = 256;
-const max_reducers = 32;
 // const max_inputs = 1024 * 32;
 // const max_outputs = 1024 * 32;
 const max_inputs = 1024 * 2;
@@ -81,13 +79,8 @@ pub const ExpectedOutput = struct {
 };
 
 pub const InvertableSortField = struct {
-    sort_field: SortField,
+    index: usize,
     invert: bool,
-};
-
-pub const SortField = union {
-    field_name: BuiltinString,
-    field_index: usize,
 };
 
 pub const Page = struct {
@@ -134,7 +127,7 @@ fn potentialOutputs(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced
 // loop over the fields of the input
 // if a field exists in the rule head, set it at that index of the output
 
-fn performJoins(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
+fn performJoinsAndAggregations(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
     for (self.inputs.slicedBuffer()) |*input| {
         var body_clause: ?rule.BodyClause = undefined;
 
@@ -270,18 +263,35 @@ fn performJoins(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rul
     }
 }
 
-fn performAggregations(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
-    _ = self;
+fn sortFields(invertable_sort_field: InvertableSortField, left: Output, right: Output) bool {
+    if (left.fields.used > invertable_sort_field.index and right.fields.used > invertable_sort_field.index) {
+        const result = left.fields.buffer[invertable_sort_field.index].?.lessThan(right.fields.buffer[invertable_sort_field.index].?);
+        if (invertable_sort_field.invert) {
+            return !result;
+        } else {
+            return result;
+        }
+    } else {
+        return false;
+    }
+}
+
+fn sortAndPaginate(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
+
+    for (self.sort_fields.slicedBuffer()) |invertable_sort_field| {
+        std.mem.sort(Output, self.outputs.slicedBuffer(), invertable_sort_field, sortFields);
+    }
+
+    
     _ = namespaced_rule;
 }
 
 fn match(self: *QueryEngine, namespaced_rule: Preprocessor.Namespaced(rule.Rule)) !void {
     try self.potentialOutputs(namespaced_rule);
 
-    // try pretty.print(std.heap.page_allocator, self.outputs, .{ .array_max_len = 5 });
+    try self.performJoinsAndAggregations(namespaced_rule);
 
-    try self.performJoins(namespaced_rule);
-    try self.performAggregations(namespaced_rule);
+    try self.sortAndPaginate(namespaced_rule);
 }
 
 pub fn outputsToString(comptime T: type, alloc: std.mem.Allocator, rule_head_name: []const u8, outputs: std.ArrayList(T)) ![]const u8 {
@@ -411,16 +421,12 @@ pub fn runQueryTest(self: *QueryEngine, alloc: std.mem.Allocator, namespace: Nam
                 }
             }
 
-            switch (sort_by_field.sort_by_field) {
-                .field_name => |field_name| try self.sort_fields.append(.{
-                    .sort_field = .{ .field_name = copyIntoBuiltinString(field_name.term_value.?) },
-                    .invert = invert,
-                }),
-                .field_index => |field_index| try self.sort_fields.append(.{
-                    .sort_field = .{ .field_index = try std.fmt.parseInt(usize, field_index.term_value.?, 10) },
-                    .invert = invert,
-                }),
-            }
+            const field_index = sort_by_field.sort_by_field;
+
+            try self.sort_fields.append(.{
+                .index = try std.fmt.parseInt(usize, field_index.term_value.?, 10),
+                .invert = invert,
+            });
         }
     }
 

@@ -243,6 +243,12 @@ pub const BuiltinValue = union(BuiltinValueType) {
     void: void,
     html: u64,
 
+    pub fn lessThan(a: @This(), b: @This()) bool {
+        _ = a;
+        _ = b;
+        return false;
+    }
+
     pub fn valueToString(self: @This(), allocator: std.mem.Allocator) ![]const u8 {
         switch (self) {
             .boolean => |value| return try std.fmt.allocPrint(allocator, "{}", .{value}),

@@ -32,13 +32,8 @@ pub const QueryTestClause = struct {
 
 pub const QueryTestClauses = Separated(V.COMMA, QueryTestClause);
 
-pub const SortByField = union(enum) {
-    field_name: Terminal(V.QUOTED_TEXT),
-    field_index: Terminal(V.INTEGER),
-};
-
 pub const InvertableSortByField = struct {
-    sort_by_field: SortByField,
+    sort_by_field: Terminal(V.INTEGER),
     invert: Optional(expr.Boolean),
 };
 

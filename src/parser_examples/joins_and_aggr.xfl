@@ -28,9 +28,6 @@ Average(session, sum: reduce(redSum, value, 0), count: reduce(redCount, user_id,
 
 query_test "Aggregations" {
 
-    // sort("id")
-    // page(0,10)
-
     inputs {
         AverageInput(0, 1, 10),
         AverageInput(0, 2, 20),
@@ -61,19 +58,27 @@ fn redCount(add: Bool, prev: Int, next: Id) Int {
     }
 }
 
-DoubleCount(session, count: reduce(redSum, a, 0), b) :-
-    DoubleCountA(@session: Session, a: Int),
-    DoubleCountB(@session: Session, b: Int).
+PageAndSort(session) :- PageAndSortInput(@session: Session).
 
-query_test "DoubleCount" {
+query_test "Page and Sort" {
+
+    // field with index 0
+    sort(0 false)
+
+    // page 0 with page size 3
+    page(0, 3)
 
     inputs {
-        DoubleCountA(0, 1),
-        DoubleCountA(0, 1),
-        DoubleCountB(0, 1),
+        PageAndSortInput(0),
+        PageAndSortInput(3),
+        PageAndSortInput(2),
+        PageAndSortInput(4),
+        PageAndSortInput(5),
     }
 
     expected_outputs {
-        DoubleCount(0, 2, 1),
+        PageAndSort(0),
+        PageAndSort(2),
+        PageAndSort(3),
     }
 }
