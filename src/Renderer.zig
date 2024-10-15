@@ -8,6 +8,7 @@ const BuiltinString = Preprocessor.BuiltinString;
 const copyIntoBuiltinString = Preprocessor.copyIntoBuiltinString;
 
 const max_elements = 512;
+const max_ancestor_depth = 16;
 
 const Renderer = @This();
 pub const DOMItems = DoubleSlice(DOMItem, max_elements);
@@ -38,9 +39,18 @@ pub const DOMItemVariant = union(enum) {
 };
 
 pub const DOMItem = struct {
-    parent: usize,
+    ancestors: [max_ancestor_depth]usize,
     item_variant: DOMItemVariant,
 };
+
+pub fn genAncestors(outer_ancestors: []const usize) [max_ancestor_depth] usize {
+    var ancestors: [max_ancestor_depth]usize = undefined;
+    @memset(&ancestors, 0);
+    for (0..@min(max_ancestor_depth, outer_ancestors.len)) |ancestor_index| {
+        ancestors[ancestor_index] = outer_ancestors[ancestor_index];
+    }
+    return ancestors;
+}
 
 pub fn render(self: *Renderer, session: Server.Session) ![DOMItems.as_bytes_size]u8 {
     _ = session;
@@ -48,12 +58,12 @@ pub fn render(self: *Renderer, session: Server.Session) ![DOMItems.as_bytes_size
     self.dom_items.reset();
 
     try self.dom_items.append(.{
-        .parent = 0,
+        .ancestors = genAncestors(&.{1}),
         .item_variant = .{ .text = .{ .value = copyIntoBuiltinString("hello") } },
     });
 
     try self.dom_items.append(.{
-        .parent = 0,
+        .ancestors = genAncestors(&.{1}),
         .item_variant = .{ .text = .{ .value = copyIntoBuiltinString("hello") } },
     });
     

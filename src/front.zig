@@ -25,6 +25,11 @@ export fn renderBufferStart() usize {
 
 export fn render() void {
     const dom_items = Renderer.DOMItems.fromBytes(render_buffer);
+
+    // for (dom_items.slicedBuffer()) |dom_item| {
+        
+    // }
+    
     std.debug.print("used: {}\n", .{dom_items.used});
 }
 
