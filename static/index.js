@@ -31,6 +31,9 @@ async function init() {
             renderFreeText(bufferStart, bufferEnd) {
                 let text = getStr(bufferStart, bufferEnd);
                 console.log(text, ancestorId);
+
+                let textNode = document.createTextNode(text);
+                document.getElementById(ancestorId).appendChild(textNode);
             }
 
             // sendActionPayload(payloadPtr, payloadLen) {

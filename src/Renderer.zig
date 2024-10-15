@@ -60,8 +60,8 @@ pub fn render(self: *Renderer, session: Server.Session) ![DOMItems.as_bytes_size
     self.dom_items.reset();
 
     try self.dom_items.append(.{
-        .ancestors = genAncestors(&.{ 1, 2, 3 }),
-        .item_variant = .{ .text = .{ .value = copyIntoBuiltinString("hello") } },
+        .ancestors = genAncestors(&.{ 1 }),
+        .item_variant = .{ .text = .{ .value = copyIntoBuiltinString("hello ") } },
     });
 
     try self.dom_items.append(.{
