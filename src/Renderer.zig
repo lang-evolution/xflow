@@ -3,6 +3,7 @@ const Reporter = @import("./Reporter.zig");
 const Evaluator = @import("./Evaluator.zig");
 const Preprocessor = @import("./Preprocessor.zig");
 const Server = @import("./Server.zig");
+const Parser = @import("./Parser.zig");
 const Importer = @import("./Importer.zig");
 const DoubleSlice = @import("./double_slice.zig").DoubleSlice;
 const html = @import("./Syntax/html.zig");
@@ -70,50 +71,6 @@ pub fn genAncestors(outer_ancestors: []const u32) [max_ancestor_depth]u32 {
     return ancestors;
 }
 
-pub fn render1(self: *Renderer, session: Server.Session) ![DOMItems.as_bytes_size]u8 {
-    _ = session;
-
-    self.dom_items.reset();
-
-    try self.dom_items.append(.{
-        .ancestors = genAncestors(&.{1}),
-        .id = 2,
-        .item_variant = .{ .text = .{ .value = copyIntoBuiltinString("hello ") } },
-    });
-
-    try self.dom_items.append(.{
-        .ancestors = genAncestors(&.{1}),
-        .id = 3,
-        .item_variant = .{ .text = .{ .value = copyIntoBuiltinString("world333") } },
-    });
-
-    try self.dom_items.append(.{
-        .ancestors = genAncestors(&.{1}),
-        .id = 4,
-        .item_variant = .{ .element = .{ .name = copyIntoBuiltinString("div") } },
-    });
-
-    try self.dom_items.append(.{
-        .ancestors = genAncestors(&.{ 1, 4 }),
-        .id = 5,
-        .item_variant = .{ .text = .{ .value = copyIntoBuiltinString("descendant") } },
-    });
-
-    try self.dom_items.append(.{
-        .ancestors = genAncestors(&.{ 1, 4 }),
-        .id = 6,
-        .item_variant = .{
-            .prop_or_attribute = .{
-                .key = copyIntoBuiltinString("style"),
-                .value = copyIntoBuiltinString("background: pink"),
-                .prop_or_attribute = .Attribute,
-            },
-        },
-    });
-
-    return self.dom_items.toBytes();
-}
-
 pub fn incrementAncestors(new: u32, existing: Ancestors) !Ancestors {
     var result = existing;
     var found_zero = false;
@@ -136,6 +93,40 @@ pub fn renderTemplate(self: *Renderer, session: Server.Session, inner_template: 
     try self.renderHtml(session, inner_template.html, ancestors, 2);
 }
 
+pub fn renderAttribute(self: *Renderer, attribute: html.Attribute, ancestors: Ancestors, descendant: u32) !void {
+    switch (attribute) {
+        .basic => |basic| {
+            var value: []const u8 = "";
+            if (Parser.optToOpt(basic.eq_value)) |eq_value| {
+                switch(eq_value.value) {
+                    .text => |text| {
+                        value = text.term_value.?;
+                    },
+                    .value => |embedded_value| {
+                        _ = embedded_value;
+                    },
+                }
+            }
+            
+            try self.dom_items.append(.{
+                .ancestors = ancestors,
+                .id = descendant,
+                .item_variant = .{
+                    .prop_or_attribute = .{
+                        .key = copyIntoBuiltinString(basic.name.term_value.?),
+                        .value = copyIntoBuiltinString(value),
+                        .prop_or_attribute = .Attribute,
+                    },
+                },
+            });
+        },
+        .keyword => |keyword| {
+            _ = keyword;
+            std.debug.print("keyword attr not implemented",.{});
+        },
+    }
+}
+
 pub fn renderHtml(self: *Renderer, session: Server.Session, inner_html: html.HTML, ancestors: Ancestors, descendant: u32) !void {
 
     // for (inner_template.args) |arg| {
@@ -149,11 +140,21 @@ pub fn renderHtml(self: *Renderer, session: Server.Session, inner_html: html.HTM
                 .id = descendant,
                 .item_variant = .{ .element = .{ .name = copyIntoBuiltinString(delayed_el.B_match_open.term_value.?) } },
             });
-            
+
+            var descendant_index: u32 = 1;
+
             const inner_ancestors = try incrementAncestors(descendant, ancestors);
 
-            for (delayed_el.children, 0..) |child, index| {
-                try self.renderHtml(session, child, inner_ancestors, @truncate(index));
+            if (Parser.optToOpt(delayed_el.attributes)) |attributes| {
+                for (attributes) |attribute| {
+                    try self.renderAttribute(attribute, inner_ancestors, descendant_index);
+                    descendant_index += 1;
+                }
+            }
+
+            for (delayed_el.children) |child| {
+                try self.renderHtml(session, child, inner_ancestors, descendant_index);
+                descendant_index += 1;
             }
         },
         .quoted_text => |quoted_text| {

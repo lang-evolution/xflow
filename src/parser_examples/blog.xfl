@@ -1,5 +1,8 @@
 ```Root()
 <div style="background: pink">
     "Welcome to my blog!"
+    <div class="p-10">
+        "Other"
+    </div>
 </div>
 ```
