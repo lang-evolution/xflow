@@ -52,7 +52,7 @@ pub fn main() !void {
         return;
     }
 
-    const renderer = try Renderer.init(alloc, reporter, preprocessor, evaluator);
+    const renderer = try Renderer.init(alloc, reporter, preprocessor, evaluator, importer.imported_items.items);
 
     Server.serve(alloc, renderer, query_engine) catch |err| {
         std.log.warn("Server error: {}", .{err});
