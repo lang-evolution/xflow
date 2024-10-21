@@ -1,8 +1,17 @@
+```Post(name: String)
+<div>
+    "Post Name: " [name]
+</div>
+```
+
 ```Root()
-<div style="background: pink">
-    "Welcome to my blog!"
-    <div class="p-10">
-        "Other"
+<div style="padding: 30px">
+    <div style="background: pink; padding: 10px">
+        "Welcome to my blog!"
+    </div>
+
+    <div style="background: orange; padding: 10px">
+        <.Post("asdf")/>
     </div>
 </div>
 ```

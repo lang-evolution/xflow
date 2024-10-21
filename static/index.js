@@ -28,17 +28,19 @@ async function init() {
             },
             renderFreeText(id, bufferStart, bufferEnd) {
                 let text = getStr(bufferStart, bufferEnd);
-                console.log(text, ancestorId);
+                let newAncestor = ancestorId + '-' + id;
 
                 let textNode = document.createTextNode(text);
-                idMap[ancestorId + '-' + id] = textNode;
+                idMap[newAncestor] = textNode;
                 idMap[ancestorId].appendChild(textNode);
             },
             renderElement(id, bufferStart, bufferEnd) {
                 let name = getStr(bufferStart, bufferEnd);
+                let newAncestor = ancestorId + '-' + id;
 
                 let elementNode = document.createElement(name);
-                idMap[ancestorId + '-' + id] = elementNode;
+                elementNode.setAttribute('_xflow-ancestors', newAncestor);
+                idMap[newAncestor] = elementNode;
                 idMap[ancestorId].appendChild(elementNode);
             },
             renderPropOrAttribute(keyBufferStart, keyBufferEnd, valueBufferStart, valueBufferEnd, propOrAttr) {
