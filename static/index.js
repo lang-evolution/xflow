@@ -11,30 +11,36 @@ async function init() {
     let wasi = new WASI([], [], fileDescriptors);
 
     let ancestorId = "<<missing id>>";
+    let idMap = { '1': document.getElementById('xflow-root') };
 
     var importObject = {
         wasi_snapshot_preview1: wasi.wasiImport,
         for_zig: {
             loadAncestors(ancestorsBufferStart, ancestorsBufferSize) {
                 let ancestors = new Uint32Array(memory.buffer, ancestorsBufferStart, ancestorsBufferSize);
+                let lastAncestor = ancestors.indexOf(0);
 
-                ancestorId = 'xfl';
-
-                for (let ancestor of ancestors) {
-                    if (ancestor === 0) {
-                        break;
-                    }
-
-                    ancestorId += '-' + ancestor;
+                if (lastAncestor === -1) {
+                    console.error(`Ancestor Overflow - reached ${ancestorsBufferSize} items`);
+                } else {
+                    ancestorId = ancestors.slice(0, lastAncestor).map(String).join('-');
                 }
             },
-            renderFreeText(bufferStart, bufferEnd) {
+            renderFreeText(id, bufferStart, bufferEnd) {
                 let text = getStr(bufferStart, bufferEnd);
                 console.log(text, ancestorId);
 
                 let textNode = document.createTextNode(text);
-                document.getElementById(ancestorId).appendChild(textNode);
-            }
+                idMap[ancestorId + '-' + id] = textNode;
+                idMap[ancestorId].appendChild(textNode);
+            },
+            renderElement(id, bufferStart, bufferEnd) {
+                let name = getStr(bufferStart, bufferEnd);
+
+                let elementNode = document.createElement(name);
+                idMap[ancestorId + '-' + id] = elementNode;
+                idMap[ancestorId].appendChild(textNode);
+            },
 
             // sendActionPayload(payloadPtr, payloadLen) {
             //     const payload = new Uint8Array(memory.buffer, payloadPtr, payloadLen);

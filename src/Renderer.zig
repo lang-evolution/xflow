@@ -42,6 +42,7 @@ pub const Ancestors = [max_ancestor_depth]u32;
 
 pub const DOMItem = struct {
     ancestors: Ancestors,
+    id: u32,
     item_variant: DOMItemVariant,
 };
 
@@ -60,13 +61,15 @@ pub fn render(self: *Renderer, session: Server.Session) ![DOMItems.as_bytes_size
     self.dom_items.reset();
 
     try self.dom_items.append(.{
-        .ancestors = genAncestors(&.{ 1 }),
+        .ancestors = genAncestors(&.{1}),
+        .id = 2,
         .item_variant = .{ .text = .{ .value = copyIntoBuiltinString("hello ") } },
     });
 
     try self.dom_items.append(.{
         .ancestors = genAncestors(&.{1}),
-        .item_variant = .{ .text = .{ .value = copyIntoBuiltinString("world") } },
+        .id = 3,
+        .item_variant = .{ .text = .{ .value = copyIntoBuiltinString("world333") } },
     });
 
     return self.dom_items.toBytes();

@@ -5,6 +5,7 @@ const Preprocessor = @import("./Preprocessor.zig");
 var render_buffer: [Renderer.DOMItems.as_bytes_size]u8 = undefined;
 var ancestors_buffer: Renderer.Ancestors = undefined;
 var free_text_buffer: Preprocessor.BuiltinString = undefined;
+var element_name_buffer: Preprocessor.BuiltinString = undefined;
 
 pub fn main() !void {}
 
@@ -16,10 +17,10 @@ export fn renderBufferStart() usize {
 }
 
 extern "for_zig" fn loadAncestors(ancestors_buffer_start: usize, ancestors_buffer_size: usize) void;
-extern "for_zig" fn renderFreeText(buffer_start: usize, buffer_size: usize) void;
+extern "for_zig" fn renderFreeText(id: u32, buffer_start: usize, buffer_size: usize) void;
+extern "for_zig" fn renderElement(id: u32, buffer_start: usize, buffer_size: usize) void;
 
 fn get(bytes: *[Renderer.DOMItems.as_bytes_size]u8) Renderer.DOMItems {
-    std.debug.print("1: {any}\n", .{render_buffer[0..56]});
     var double_slice: Renderer.DOMItems = undefined;
     double_slice.used = std.mem.bytesAsValue(u32, bytes[0..@sizeOf(u32)]).*;
     double_slice.buffer = @constCast(@alignCast(std.mem.bytesAsSlice(Renderer.DOMItem, bytes[@sizeOf(u32)..])));
@@ -36,14 +37,16 @@ export fn render() void {
     for (dom_items.slicedBuffer()) |dom_item| {
         ancestors_buffer = dom_item.ancestors;
 
-        std.debug.print("ac: {any}\n", .{dom_item.ancestors});
-
         loadAncestors(ancestors_buffer_start, ancestors_buffer_size);
 
         switch (dom_item.item_variant) {
             .text => |text| {
                 free_text_buffer = text.value;
-                renderFreeText(@intFromPtr(&free_text_buffer[0]), str_len(free_text_buffer));
+                renderFreeText(dom_item.id, @intFromPtr(&free_text_buffer[0]), str_len(free_text_buffer));
+            },
+            .element => |element| {
+                element_name_buffer = element.name;
+                renderElement(dom_item.id, @intFromPtr(&element_name_buffer[0]), str_len(element_name_buffer));
             },
             else => {},
         }
