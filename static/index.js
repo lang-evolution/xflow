@@ -39,7 +39,7 @@ async function init() {
 
                 let elementNode = document.createElement(name);
                 idMap[ancestorId + '-' + id] = elementNode;
-                idMap[ancestorId].appendChild(textNode);
+                idMap[ancestorId].appendChild(elementNode);
             },
 
             // sendActionPayload(payloadPtr, payloadLen) {

@@ -72,6 +72,18 @@ pub fn render(self: *Renderer, session: Server.Session) ![DOMItems.as_bytes_size
         .item_variant = .{ .text = .{ .value = copyIntoBuiltinString("world333") } },
     });
 
+    try self.dom_items.append(.{
+        .ancestors = genAncestors(&.{1}),
+        .id = 4,
+        .item_variant = .{ .element = .{ .name = copyIntoBuiltinString("div") } },
+    });
+
+    try self.dom_items.append(.{
+        .ancestors = genAncestors(&.{1, 4}),
+        .id = 5,
+        .item_variant = .{ .text = .{ .value = copyIntoBuiltinString("descendant") } },
+    });
+
     return self.dom_items.toBytes();
 }
 
