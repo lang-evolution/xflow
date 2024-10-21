@@ -23,9 +23,13 @@ pub const DOMElement = struct {
     name: BuiltinString,
 };
 
-pub const DOMAttribute = struct {
+pub const DOMPropOrAttribute = struct {
     key: BuiltinString,
     value: BuiltinString,
+    prop_or_attribute: enum {
+        Prop,
+        Attribute,
+    },
 };
 
 pub const DOMText = struct {
@@ -34,7 +38,7 @@ pub const DOMText = struct {
 
 pub const DOMItemVariant = union(enum) {
     element: DOMElement,
-    attribute: DOMAttribute,
+    prop_or_attribute: DOMPropOrAttribute,
     text: DOMText,
 };
 
@@ -79,9 +83,21 @@ pub fn render(self: *Renderer, session: Server.Session) ![DOMItems.as_bytes_size
     });
 
     try self.dom_items.append(.{
-        .ancestors = genAncestors(&.{1, 4}),
+        .ancestors = genAncestors(&.{ 1, 4 }),
         .id = 5,
         .item_variant = .{ .text = .{ .value = copyIntoBuiltinString("descendant") } },
+    });
+
+    try self.dom_items.append(.{
+        .ancestors = genAncestors(&.{ 1, 4 }),
+        .id = 6,
+        .item_variant = .{
+            .prop_or_attribute = .{
+                .key = copyIntoBuiltinString("style"),
+                .value = copyIntoBuiltinString("background: pink"),
+                .prop_or_attribute = .Attribute,
+            },
+        },
     });
 
     return self.dom_items.toBytes();

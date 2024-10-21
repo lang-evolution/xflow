@@ -41,6 +41,18 @@ async function init() {
                 idMap[ancestorId + '-' + id] = elementNode;
                 idMap[ancestorId].appendChild(elementNode);
             },
+            renderPropOrAttribute(keyBufferStart, keyBufferEnd, valueBufferStart, valueBufferEnd, propOrAttr) {
+                let key = getStr(keyBufferStart, keyBufferEnd);
+                let value = getStr(valueBufferStart, valueBufferEnd);
+
+                let target = idMap[ancestorId];
+
+                if (propOrAttr) {
+                    target[key] = value;
+                } else {
+                    target.setAttribute(key, value);
+                }
+            },
 
             // sendActionPayload(payloadPtr, payloadLen) {
             //     const payload = new Uint8Array(memory.buffer, payloadPtr, payloadLen);
