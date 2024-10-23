@@ -1,17 +1,37 @@
+
 ```Post(name: String)
 <div>
     "Post Name: " [name]
 </div>
 ```
 
+```Comment(children: HTML, something: String)
+<div>
+    "Comment: " [something]
+
+    <div class="background: gray; padding: 5px">
+        [children]
+    </div>
+</div>
+```
+
 ```Root()
 <div style="padding: 30px">
+
+    <img src="/fail" />
+    
     <div style="background: pink; padding: 10px">
         "Welcome to my blog!"
     </div>
 
     <div style="background: orange; padding: 10px">
         <.Post("asdf")/>
+    </div>
+
+    <div style="background: purple; padding: 10px">
+        <.Comment("other")>
+            <a href="google.com">"Go to Google"</a>
+        </.Comment>
     </div>
 </div>
 ```

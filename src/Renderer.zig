@@ -125,11 +125,25 @@ pub fn renderAttribute(self: *Renderer, attribute: html.Attribute, ancestors: An
 
 pub fn renderHtml(self: *Renderer, namespace: Namespace, session: Server.Session, inner_html: html.HTML, ancestors: Ancestors, descendant: u32, var_context: *VarContext) !void {
 
-    // for (inner_template.args) |arg| {
-    //  TODO
-    // }
-
     switch (inner_html) {
+        .immediate_el => |immediate_el| {
+            try self.dom_items.append(.{
+                .ancestors = ancestors,
+                .id = descendant,
+                .item_variant = .{ .element = .{ .name = copyIntoBuiltinString(immediate_el.name.term_value.?) } },
+            });
+
+            var descendant_index: u32 = 1;
+
+            const inner_ancestors = try incrementAncestors(descendant, ancestors);
+
+            if (Parser.optToOpt(immediate_el.attributes)) |attributes| {
+                for (attributes) |attribute| {
+                    try self.renderAttribute(attribute, inner_ancestors, descendant_index);
+                    descendant_index += 1;
+                }
+            }
+        },
         .delayed_el => |delayed_el| {
             try self.dom_items.append(.{
                 .ancestors = ancestors,
@@ -169,8 +183,7 @@ pub fn renderHtml(self: *Renderer, namespace: Namespace, session: Server.Session
             if (Parser.optToOpt(immediate_ref.args)) |args| {
                 for (args.sep_items, Parser.optToOpt(namespaced_template.value.args).?.sep_items) |arg_value, template_arg| {
                     const evaluated = try self.evaluator.evalValue(namespace, arg_value, @constCast(&var_context.variables));
-                    try fresh_context.variables.append(.{ .name = template_arg.name.term_value.?, .value  = evaluated });
-                    
+                    try fresh_context.variables.append(.{ .name = template_arg.name.term_value.?, .value = evaluated });
                 }
             }
 
@@ -178,17 +191,34 @@ pub fn renderHtml(self: *Renderer, namespace: Namespace, session: Server.Session
 
             try self.renderHtml(namespaced_template.namespace, session, namespaced_template.value.html, ancestors, descendant_index, fresh_context);
         },
+        .delayed_ref => |delayed_ref| {
+            _ =delayed_ref;
+            // const namespaced_template = try self.preprocessor.namespacedIdentifierMatchesDeclaration(template.Template, namespace, immediate_ref.ref);
+
+            // var fresh_context = try self.evaluator.var_contexts.create();
+            // fresh_context.variables.reset();
+
+            // if (Parser.optToOpt(immediate_ref.args)) |args| {
+            //     for (args.sep_items, Parser.optToOpt(namespaced_template.value.args).?.sep_items) |arg_value, template_arg| {
+            //         const evaluated = try self.evaluator.evalValue(namespace, arg_value, @constCast(&var_context.variables));
+            //         try fresh_context.variables.append(.{ .name = template_arg.name.term_value.?, .value = evaluated });
+            //     }
+            // }
+
+            // const descendant_index: u32 = 1;
+
+            // try self.renderHtml(namespaced_template.namespace, session, namespaced_template.value.html, ancestors, descendant_index, fresh_context);
+        },
         .embedded_value => |embedded_value| {
             const evaluated = try self.evaluator.evalValue(namespace, embedded_value.value, @constCast(&var_context.variables));
             const evaluated_str = try evaluated.valueToBuiltinString();
-            
+
             try self.dom_items.append(.{
                 .ancestors = ancestors,
                 .id = 2,
                 .item_variant = .{ .text = .{ .value = evaluated_str } },
             });
         },
-        else => {},
     }
 }
 
