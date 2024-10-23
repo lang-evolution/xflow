@@ -1,12 +1,17 @@
 
-```Post(name: String)
+
+Posts(session, id, title, contents) :-
+    PostTitle(@session: Session, @id: Id, title: String),
+    PostContents(@session: Session, @id: Id, contents: String).
+
+```Post(name: Posts.Item)
 <div>
     "Post Name: " [name]
 </div>
 ```
 
 ```Tag(inner: HTML)
-<div style="background: orange; padding: 20px; border-radius: 4px">
+<div style="background: orange; padding: 20px; border-radius: 4px; margin: 10px">
     [inner]
 </div>
 ```
@@ -28,8 +33,8 @@
         "Welcome to my blog!"
     </div>
 
-    <div style="background: orange; padding: 10px">
-        <.Post("asdf")/>
+    <div style="background: orange; padding: 10px" .for=[post in Posts {}]>
+        <.Post(post)/>
     </div>
 
     <div style="background: red; padding: 10px">

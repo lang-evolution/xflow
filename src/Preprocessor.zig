@@ -772,23 +772,23 @@ fn validateType(self: *Preprocessor, namespace: Namespace, ty: expr.Property) !T
             }
             return error.PreprocessorInvalidType;
         }
-    } else if (ty.sep_items.len >= 2 and ty.sep_items.len <= 3 and std.mem.eql(u8, ty.sep_items[ty.sep_items.len - 1].term_value.?, "Item")) {
-        const sep_items: []const Terminal(V.IDENTIFIER) = ty.sep_items[0 .. ty.sep_items.len - 1];
-        const namespaced_rule = try self.namespacedIdentifierMatchesDeclaration(rule.Rule, namespace, .{ .sep_items = @constCast(sep_items) });
+    // } else if (ty.sep_items.len >= 2 and ty.sep_items.len <= 3 and std.mem.eql(u8, ty.sep_items[ty.sep_items.len - 1].term_value.?, "Item")) {
+    //     const sep_items: []const Terminal(V.IDENTIFIER) = ty.sep_items[0 .. ty.sep_items.len - 1];
+    //     const namespaced_rule = try self.namespacedIdentifierMatchesDeclaration(rule.Rule, namespace, .{ .sep_items = @constCast(sep_items) });
 
-        var term_index: usize = 0;
-        var inner_import: ?[]const u8 = null;
-        if (ty.sep_items.len == 3) {
-            term_index = 1;
-            inner_import = ty.sep_items[0].term_value.?;
-        }
+    //     var term_index: usize = 0;
+    //     var inner_import: ?[]const u8 = null;
+    //     if (ty.sep_items.len == 3) {
+    //         term_index = 1;
+    //         inner_import = ty.sep_items[0].term_value.?;
+    //     }
 
-        const term_value = ty.sep_items[term_index].term_value.?;
-        const term_location = ty.sep_items[term_index].location;
+    //     const term_value = ty.sep_items[term_index].term_value.?;
+    //     const term_location = ty.sep_items[term_index].location;
 
-        return .{
-            .item = .{ .name = term_value, .location = term_location, .namespace = namespaced_rule.namespace, .import = inner_import },
-        };
+    //     return .{
+    //         .item = .{ .name = term_value, .location = term_location, .namespace = namespaced_rule.namespace, .import = inner_import },
+    //     };
     } else {
         if (self.reporter) |reporter| {
             try reporter.preprocessorInvalidType(namespace, Location.range(ty.sep_items[0].location, ty.sep_items[ty.sep_items.len - 1].location));

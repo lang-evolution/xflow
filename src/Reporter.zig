@@ -102,8 +102,12 @@ pub fn preprocessorUndeclaredAttribute(self: *Reporter, file: Namespace, attribu
     try self.reportAtLocation(file, try allocPrint(self.allocator, "attribute {s} is not declared in a body clause", .{attribute.term_value.?}), attribute.location);
 }
 
+// pub fn preprocessorInvalidType(self: *Reporter, file: Namespace, location: Location) !void {
+//     try self.reportAtLocation(file, try allocPrint(self.allocator, "type must be 'Bool', 'Int', 'Float', 'String', 'Void', 'Id', 'Session', 'HTML' or <HeadClause>.Item", .{}), location);
+// }
+
 pub fn preprocessorInvalidType(self: *Reporter, file: Namespace, location: Location) !void {
-    try self.reportAtLocation(file, try allocPrint(self.allocator, "type must be 'Bool', 'Int', 'Float', 'String', 'Void', 'Id', 'Session', 'HTML' or <HeadClause>.Item", .{}), location);
+    try self.reportAtLocation(file, try allocPrint(self.allocator, "type must be 'Bool', 'Int', 'Float', 'String', 'Void', 'Id', 'Session' or 'HTML'", .{}), location);
 }
 
 pub fn preprocessorInvalidItemType(self: *Reporter, file: Namespace, location: Location, valid_item_types: []const []const u8) !void {
