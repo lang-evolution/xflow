@@ -4,9 +4,15 @@ Posts(session, id, title, contents) :-
     PostTitle(@session: Session, @id: Id, title: String),
     PostContents(@session: Session, @id: Id, contents: String).
 
-```Post(name: Posts.Item)
+// ```Post(id: Id)
+// <div .for=[post in Posts { id }]>
+//     "Post Title: " [id]
+// </div>
+// ```
+
+```Post(val: String)
 <div>
-    "Post Name: " [name]
+    "Post Title: " [val]
 </div>
 ```
 
@@ -34,7 +40,7 @@ Posts(session, id, title, contents) :-
     </div>
 
     <div style="background: orange; padding: 10px" .for=[post in Posts {}]>
-        <.Post(post)/>
+        <.Post("asdf")/>
     </div>
 
     <div style="background: red; padding: 10px">

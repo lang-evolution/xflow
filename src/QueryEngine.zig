@@ -188,13 +188,14 @@ fn performJoinsAndAggregations(self: *QueryEngine, namespaced_rule: Preprocessor
                                                     switch (arg_index) {
                                                         0 => {
                                                             // TODO - handle case where reduce removes items
-                                                            try var_context.variables.append(.{ .name = name, .value = .{ .boolean = true } });
+                                                            // try var_context.variables.append(.{ .name = name, .value = .{ .boolean = true } });
+                                                            try var_context.appendSimple(name, .{ .boolean = true });
                                                         },
                                                         1 => {
-                                                            try var_context.variables.append(.{ .name = name, .value = prev_value });
+                                                            try var_context.appendSimple(name, prev_value);
                                                         },
                                                         2 => {
-                                                            try var_context.variables.append(.{ .name = name, .value = next_value.? });
+                                                            try var_context.appendSimple(name, next_value.?);
                                                         },
                                                         else => {},
                                                     }
@@ -233,21 +234,15 @@ fn performJoinsAndAggregations(self: *QueryEngine, namespaced_rule: Preprocessor
                                 // _ = head_attribute_index;
                                 switch (head_attribute) {
                                     .body_property => |body_property| {
-                                        try var_context.variables.append(
-                                            .{ .name = body_property.term_value.?, .value = output.fields.buffer[head_attribute_index].? },
-                                        );
+                                        try var_context.appendSimple(body_property.term_value.?, output.fields.buffer[head_attribute_index].?);
                                     },
                                     .reduce => |reduce| {
-                                        try var_context.variables.append(
-                                            .{ .name = reduce.name.term_value.?, .value = output.fields.buffer[head_attribute_index].? },
-                                        );
+                                        try var_context.appendSimple(reduce.name.term_value.?, output.fields.buffer[head_attribute_index].?);
                                     },
                                     .value => |value| {
                                         const evaluated = try self.evaluator.evalValue(namespaced_rule.namespace, value.value, &var_context.variables);
                                         output.fields.buffer[head_attribute_index] = evaluated;
-                                        try var_context.variables.append(
-                                            .{ .name = value.name.term_value.?, .value = evaluated },
-                                        );
+                                        try var_context.appendSimple(value.name.term_value.?, evaluated);
                                     },
                                 }
                             }

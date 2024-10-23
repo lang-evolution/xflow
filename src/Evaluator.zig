@@ -20,6 +20,7 @@ const VarContexts = DoubleSlice(VarContext, 1024);
 const Variables = DoubleSlice(Variable, 128);
 pub const FailedTests = DoubleSlice(FailedTest, 256);
 const PrintedFailedTests = DoubleSlice([]const u8, 256);
+pub const VariableName = DoubleSlice([]const u8, 16);
 
 reporter: *Reporter,
 preprocessor: *Preprocessor,
@@ -30,10 +31,17 @@ inside_test: ?Terminal(V.QUOTED_TEXT),
 
 pub const VarContext = struct {
     variables: Variables,
+
+    pub fn appendSimple(self: *@This(), name: []const u8, value: BuiltinValue) !void {
+        var variable = try self.variables.create();
+        variable.name.reset();
+        try variable.name.append(name);
+        variable.value = value;
+    }
 };
 
 pub const Variable = struct {
-    name: []const u8,
+    name: VariableName,
     value: BuiltinValue,
 };
 
@@ -122,10 +130,11 @@ pub fn evalValue(self: *Evaluator, namespace: Namespace, value: expr.Value, vari
 
                                         if (optToOpt(inner_function.args)) |inner_function_args| {
                                             for (function_called_with, inner_function_args.sep_items) |called_with, function_arg| {
-                                                try new_context.variables.append(.{
-                                                    .name = function_arg.name.term_value.?,
-                                                    .value = try self.evalValue(namespace, called_with, variables),
-                                                });
+                                                var variable = try new_context.variables.create();
+                                                variable.name.reset();
+                                                try variable.name.append(function_arg.name.term_value.?);
+
+                                                variable.value = try self.evalValue(namespace, called_with, variables);
                                             }
                                         }
 
@@ -145,7 +154,7 @@ pub fn evalValue(self: *Evaluator, namespace: Namespace, value: expr.Value, vari
                     if (items.len == 1) {
                         const var_name = items[0].term_value.?;
                         for (variables.slicedBuffer()) |variable| {
-                            if (std.mem.eql(u8, variable.name, var_name)) {
+                            if (variable.name.used == 1 and std.mem.eql(u8, variable.name.buffer[0], var_name)) {
                                 return variable.value;
                             }
                         }
@@ -260,21 +269,7 @@ pub fn evalValue(self: *Evaluator, namespace: Namespace, value: expr.Value, vari
     }
 }
 
-const EvalErrors = error{
-    Overflow,
-    DoubleSliceOutOfMemory,
-    EvalIdInstanceNotHandled,
-    EvalPropOrCallTooManyItems,
-    EvalFailedToFindImportNamespace,
-    EvalFunctionNameNotFound,
-    EvalInvalidVariable,
-    EvalDotPropertyNotImplemented,
-    InvalidCharacter,
-    EvalInvalidMathOp,
-    EvalNonExistentBuiltinFunction,
-};
-
-pub fn evalStatements(self: *Evaluator, namespace: Namespace, statements: []const function.Statement, variables: *Variables) EvalErrors!?BuiltinValue {
+pub fn evalStatements(self: *Evaluator, namespace: Namespace, statements: []const function.Statement, variables: *Variables) anyerror!?BuiltinValue {
     for (statements) |statement| {
         switch (statement) {
             .if_statement => |if_statement| {
@@ -312,17 +307,18 @@ pub fn evalStatements(self: *Evaluator, namespace: Namespace, statements: []cons
                 }
             },
             .var_init_statement => |var_init_statement| {
-                try variables.append(.{
-                    .name = var_init_statement.name.term_value.?,
-                    .value = try self.evalValue(namespace, var_init_statement.value, variables),
-                });
+                var variable = try variables.create();
+                variable.name.reset();
+                try variable.name.append(var_init_statement.name.term_value.?);
+
+                variable.value = try self.evalValue(namespace, var_init_statement.value, variables);
             },
             .value_statement => |value_statement| {
                 _ = try self.evalValue(namespace, value_statement.value, variables);
             },
             .var_assign_statement => |var_assign_statement| {
                 for (variables.slicedBuffer()) |*variable| {
-                    if (std.mem.eql(u8, variable.name, var_assign_statement.name.term_value.?)) {
+                    if (variable.name.used == 1 and std.mem.eql(u8, variable.name.buffer[0], var_assign_statement.name.term_value.?)) {
                         variable.value = try self.evalValue(namespace, var_assign_statement.value, variables);
                         break;
                     }
@@ -390,6 +386,9 @@ pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Pr
     const var_contexts = try VarContexts.alloc(allocator);
     for (var_contexts.buffer) |*var_context| {
         var_context.variables = try Variables.alloc(allocator);
+        for (var_context.variables.buffer) |*variable| {
+            variable.name = try VariableName.alloc(allocator);
+        }
     }
 
     const failed_tests = try FailedTests.alloc(allocator);

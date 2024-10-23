@@ -121,7 +121,7 @@ pub fn renderAttribute(self: *Renderer, attribute: html.Attribute, ancestors: An
         },
         .keyword => |keyword| {
             _ = keyword;
-            std.debug.print("keyword attr not implemented", .{});
+            std.debug.print("keyword attr not implemented\n", .{});
         },
     }
 }
@@ -185,7 +185,7 @@ pub fn renderHtml(self: *Renderer, namespace: Namespace, session: Server.Session
             if (Parser.optToOpt(immediate_ref.args)) |args| {
                 for (args.sep_items, Parser.optToOpt(namespaced_template.value.args).?.sep_items) |arg_value, template_arg| {
                     const evaluated = try self.evaluator.evalValue(namespace, arg_value, @constCast(&var_context.variables));
-                    try fresh_context.variables.append(.{ .name = template_arg.name.term_value.?, .value = evaluated });
+                    try fresh_context.appendSimple(template_arg.name.term_value.?, evaluated);
                 }
             }
 
@@ -207,7 +207,7 @@ pub fn renderHtml(self: *Renderer, namespace: Namespace, session: Server.Session
                 if (Parser.optToOpt(delayed_ref.args)) |args| {
                     for (args.sep_items, template_args.sep_items[1..]) |arg_value, template_arg| {
                         const evaluated = try self.evaluator.evalValue(namespace, arg_value, @constCast(&var_context.variables));
-                        try fresh_context.variables.append(.{ .name = template_arg.name.term_value.?, .value = evaluated });
+                        try fresh_context.appendSimple(template_arg.name.term_value.?, evaluated);
                     }
                 }
 
@@ -215,7 +215,7 @@ pub fn renderHtml(self: *Renderer, namespace: Namespace, session: Server.Session
 
                 html_vars_index = self.html_vars.used - 1;
 
-                try fresh_context.variables.append(.{ .name = template_args.sep_items[0].name.term_value.?, .value = .{ .html = html_vars_index } });
+                try fresh_context.appendSimple(template_args.sep_items[0].name.term_value.?, .{ .html = html_vars_index });
             }
 
             try self.renderHtml(namespaced_template.namespace, session, namespaced_template.value.html, ancestors, descendant_index, fresh_context);
