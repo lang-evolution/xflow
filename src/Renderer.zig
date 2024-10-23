@@ -124,7 +124,6 @@ pub fn renderAttribute(self: *Renderer, attribute: html.Attribute, ancestors: An
 }
 
 pub fn renderHtml(self: *Renderer, namespace: Namespace, session: Server.Session, inner_html: html.HTML, ancestors: Ancestors, descendant: u32, var_context: *VarContext) !void {
-
     switch (inner_html) {
         .immediate_el => |immediate_el| {
             try self.dom_items.append(.{
@@ -192,22 +191,29 @@ pub fn renderHtml(self: *Renderer, namespace: Namespace, session: Server.Session
             try self.renderHtml(namespaced_template.namespace, session, namespaced_template.value.html, ancestors, descendant_index, fresh_context);
         },
         .delayed_ref => |delayed_ref| {
-            _ =delayed_ref;
-            // const namespaced_template = try self.preprocessor.namespacedIdentifierMatchesDeclaration(template.Template, namespace, immediate_ref.ref);
+            const namespaced_template = try self.preprocessor.namespacedIdentifierMatchesDeclaration(template.Template, namespace, delayed_ref.B_match_open);
 
-            // var fresh_context = try self.evaluator.var_contexts.create();
-            // fresh_context.variables.reset();
+            var fresh_context = try self.evaluator.var_contexts.create();
+            fresh_context.variables.reset();
 
-            // if (Parser.optToOpt(immediate_ref.args)) |args| {
-            //     for (args.sep_items, Parser.optToOpt(namespaced_template.value.args).?.sep_items) |arg_value, template_arg| {
-            //         const evaluated = try self.evaluator.evalValue(namespace, arg_value, @constCast(&var_context.variables));
-            //         try fresh_context.variables.append(.{ .name = template_arg.name.term_value.?, .value = evaluated });
-            //     }
-            // }
+            if (Parser.optToOpt(delayed_ref.args)) |args| {
+                const template_args = Parser.optToOpt(namespaced_template.value.args).?.sep_items;
+                for (args.sep_items, template_args[1..]) |arg_value, template_arg| {
+                    const evaluated = try self.evaluator.evalValue(namespace, arg_value, @constCast(&var_context.variables));
+                    try fresh_context.variables.append(.{ .name = template_arg.name.term_value.?, .value = evaluated });
+                }
+            }
 
-            // const descendant_index: u32 = 1;
+            var descendant_index: u32 = 1;
 
-            // try self.renderHtml(namespaced_template.namespace, session, namespaced_template.value.html, ancestors, descendant_index, fresh_context);
+            for (delayed_ref.children) |child| {
+                descendant_index += 1;
+                try self.renderHtml(namespaced_template.namespace, session, child, ancestors, descendant_index, var_context);
+            }
+
+            try fresh_context.variables.append(.{ .name = "children", .value = .{ .html = 1 } });
+
+            try self.renderHtml(namespaced_template.namespace, session, namespaced_template.value.html, ancestors, descendant_index, fresh_context);
         },
         .embedded_value => |embedded_value| {
             const evaluated = try self.evaluator.evalValue(namespace, embedded_value.value, @constCast(&var_context.variables));
@@ -227,6 +233,8 @@ pub fn render(self: *Renderer, session: Server.Session) ![DOMItems.as_bytes_size
 
     const var_context = try self.evaluator.var_contexts.create();
     var_context.variables.reset();
+
+    self.dom_items.reset();
 
     for (self.imported_items) |imported_item| {
         switch (imported_item.item) {
