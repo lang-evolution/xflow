@@ -5,12 +5,18 @@
 </div>
 ```
 
-```Comment(children: HTML, something: String)
+```Tag(inner: HTML)
+<div style="background: orange; padding: 20px; border-radius: 4px">
+    [inner]
+</div>
+```
+
+```Comment(inner: HTML, something: String)
 <div>
     "Comment: " [something]
 
     <div style="background: grey; padding: 5px">
-        [children]
+        "descendants:" [inner]
     </div>
 </div>
 ```
@@ -28,7 +34,16 @@
 
     <div style="background: red; padding: 10px">
         <.Comment("other")>
-            <a href="google.com">"Go to Google"</a>
+            <.Tag()>
+            "Plz"
+            </.Tag>
+        
+            <a href="http://google.com">"Go to Google"</a>
+            <div style="background: pink">"some more stuff"</div>
+            
+            <.Tag()>
+            "No Bugs"
+            </.Tag>
         </.Comment>
     </div>
 </div>

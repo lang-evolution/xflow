@@ -17,15 +17,18 @@ const Variable = Evaluator.Variable;
 const max_elements = 512;
 const max_ancestor_depth = 16;
 const max_variables = 1024;
+const max_html_vars = 1024;
 
 const Renderer = @This();
 pub const DOMItems = DoubleSlice(DOMItem, max_elements);
+pub const HtmlVars = DoubleSlice(Ancestors, max_html_vars);
 
 reporter: *Reporter,
 preprocessor: *Preprocessor,
 evaluator: *Evaluator,
 imported_items: []const Importer.ImportedItem,
 dom_items: DOMItems,
+html_vars: HtmlVars,
 
 pub const DOMElement = struct {
     name: BuiltinString,
@@ -196,34 +199,49 @@ pub fn renderHtml(self: *Renderer, namespace: Namespace, session: Server.Session
             var fresh_context = try self.evaluator.var_contexts.create();
             fresh_context.variables.reset();
 
-            if (Parser.optToOpt(delayed_ref.args)) |args| {
-                const template_args = Parser.optToOpt(namespaced_template.value.args).?.sep_items;
-                for (args.sep_items, template_args[1..]) |arg_value, template_arg| {
-                    const evaluated = try self.evaluator.evalValue(namespace, arg_value, @constCast(&var_context.variables));
-                    try fresh_context.variables.append(.{ .name = template_arg.name.term_value.?, .value = evaluated });
+            var descendant_index: u32 = 1;
+
+            var html_vars_index: u32 = 0;
+
+            if (Parser.optToOpt(namespaced_template.value.args)) |template_args| {
+                if (Parser.optToOpt(delayed_ref.args)) |args| {
+                    for (args.sep_items, template_args.sep_items[1..]) |arg_value, template_arg| {
+                        const evaluated = try self.evaluator.evalValue(namespace, arg_value, @constCast(&var_context.variables));
+                        try fresh_context.variables.append(.{ .name = template_arg.name.term_value.?, .value = evaluated });
+                    }
                 }
+
+                try self.html_vars.append(genAncestors(&.{}));
+
+                html_vars_index = self.html_vars.used - 1;
+
+                try fresh_context.variables.append(.{ .name = template_args.sep_items[0].name.term_value.?, .value = .{ .html = html_vars_index } });
             }
 
-            var descendant_index: u32 = 1;
+            try self.renderHtml(namespaced_template.namespace, session, namespaced_template.value.html, ancestors, descendant_index, fresh_context);
 
             for (delayed_ref.children) |child| {
                 descendant_index += 1;
-                try self.renderHtml(namespaced_template.namespace, session, child, ancestors, descendant_index, var_context);
+                try self.renderHtml(namespaced_template.namespace, session, child, self.html_vars.buffer[html_vars_index], descendant_index, var_context);
             }
-
-            try fresh_context.variables.append(.{ .name = "children", .value = .{ .html = 1 } });
-
-            try self.renderHtml(namespaced_template.namespace, session, namespaced_template.value.html, ancestors, descendant_index, fresh_context);
         },
         .embedded_value => |embedded_value| {
             const evaluated = try self.evaluator.evalValue(namespace, embedded_value.value, @constCast(&var_context.variables));
-            const evaluated_str = try evaluated.valueToBuiltinString();
 
-            try self.dom_items.append(.{
-                .ancestors = ancestors,
-                .id = 2,
-                .item_variant = .{ .text = .{ .value = evaluated_str } },
-            });
+            switch (evaluated) {
+                .html => |inner2_html| {
+                    self.html_vars.buffer[inner2_html] = ancestors;
+                },
+                else => {
+                    const evaluated_str = try evaluated.valueToBuiltinString();
+
+                    try self.dom_items.append(.{
+                        .ancestors = ancestors,
+                        .id = 2,
+                        .item_variant = .{ .text = .{ .value = evaluated_str } },
+                    });
+                },
+            }
         },
     }
 }
@@ -234,6 +252,7 @@ pub fn render(self: *Renderer, session: Server.Session) ![DOMItems.as_bytes_size
     const var_context = try self.evaluator.var_contexts.create();
     var_context.variables.reset();
 
+    self.html_vars.reset();
     self.dom_items.reset();
 
     for (self.imported_items) |imported_item| {
@@ -266,6 +285,7 @@ pub fn render(self: *Renderer, session: Server.Session) ![DOMItems.as_bytes_size
 pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Preprocessor, evaluator: *Evaluator, imported_items: []const Importer.ImportedItem) !*Renderer {
     const dom_items = try DOMItems.alloc(allocator);
     const renderer = try allocator.create(Renderer);
+    const html_vars = try HtmlVars.alloc(allocator);
 
     renderer.* = .{
         .reporter = reporter,
@@ -273,6 +293,7 @@ pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Pr
         .evaluator = evaluator,
         .dom_items = dom_items,
         .imported_items = imported_items,
+        .html_vars = html_vars,
     };
 
     return renderer;
