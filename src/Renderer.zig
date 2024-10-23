@@ -20,13 +20,11 @@ const max_variables = 1024;
 
 const Renderer = @This();
 pub const DOMItems = DoubleSlice(DOMItem, max_elements);
-pub const Variables = DoubleSlice(Variable, max_variables);
 
 reporter: *Reporter,
 preprocessor: *Preprocessor,
 evaluator: *Evaluator,
 imported_items: []const Importer.ImportedItem,
-variables: Variables,
 dom_items: DOMItems,
 
 pub const DOMElement = struct {
@@ -165,9 +163,20 @@ pub fn renderHtml(self: *Renderer, namespace: Namespace, session: Server.Session
         .immediate_ref => |immediate_ref| {
             const namespaced_template = try self.preprocessor.namespacedIdentifierMatchesDeclaration(template.Template, namespace, immediate_ref.ref);
 
+            var fresh_context = try self.evaluator.var_contexts.create();
+            fresh_context.variables.reset();
+
+            if (Parser.optToOpt(immediate_ref.args)) |args| {
+                for (args.sep_items, Parser.optToOpt(namespaced_template.value.args).?.sep_items) |arg_value, template_arg| {
+                    const evaluated = try self.evaluator.evalValue(namespace, arg_value, @constCast(&var_context.variables));
+                    try fresh_context.variables.append(.{ .name = template_arg.name.term_value.?, .value  = evaluated });
+                    
+                }
+            }
+
             const descendant_index: u32 = 1;
 
-            try self.renderHtml(namespaced_template.namespace, session, namespaced_template.value.html, ancestors, descendant_index, var_context);
+            try self.renderHtml(namespaced_template.namespace, session, namespaced_template.value.html, ancestors, descendant_index, fresh_context);
         },
         .embedded_value => |embedded_value| {
             const evaluated = try self.evaluator.evalValue(namespace, embedded_value.value, @constCast(&var_context.variables));
@@ -184,9 +193,6 @@ pub fn renderHtml(self: *Renderer, namespace: Namespace, session: Server.Session
 }
 
 pub fn render(self: *Renderer, session: Server.Session) ![DOMItems.as_bytes_size]u8 {
-    // find the home element
-
-    self.variables.reset();
     self.evaluator.var_contexts.reset();
 
     const var_context = try self.evaluator.var_contexts.create();
@@ -221,7 +227,6 @@ pub fn render(self: *Renderer, session: Server.Session) ![DOMItems.as_bytes_size
 
 pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Preprocessor, evaluator: *Evaluator, imported_items: []const Importer.ImportedItem) !*Renderer {
     const dom_items = try DOMItems.alloc(allocator);
-    const variables = try Variables.alloc(allocator);
     const renderer = try allocator.create(Renderer);
 
     renderer.* = .{
@@ -230,7 +235,6 @@ pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Pr
         .evaluator = evaluator,
         .dom_items = dom_items,
         .imported_items = imported_items,
-        .variables = variables,
     };
 
     return renderer;

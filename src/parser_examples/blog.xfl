@@ -1,13 +1,8 @@
-```Post()
+```Post(name: String)
 <div>
-    "Post Name: " // [name]
+    "Post Name: " [name]
 </div>
 ```
-// ```Post(name: String)
-// <div>
-//     "Post Name: " [name]
-// </div>
-// ```
 
 ```Root()
 <div style="padding: 30px">
@@ -16,7 +11,7 @@
     </div>
 
     <div style="background: orange; padding: 10px">
-        <.Post()/>
+        <.Post("asdf")/>
     </div>
 </div>
 ```
