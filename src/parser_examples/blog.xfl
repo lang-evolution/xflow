@@ -10,9 +10,9 @@ Posts(session, id, title, contents) :-
 // </div>
 // ```
 
-```Post(val: String)
-<div>
-    "Post Title: " [val]
+```Post(id: Id)
+<div .for=[post in Posts { id: id }]>
+    "Post Title: " [post.title]
 </div>
 ```
 
@@ -40,7 +40,7 @@ Posts(session, id, title, contents) :-
     </div>
 
     <div style="background: orange; padding: 10px" .for=[post in Posts {}]>
-        <.Post("asdf")/>
+        <.Post(post.id)/>
     </div>
 
     <div style="background: red; padding: 10px">

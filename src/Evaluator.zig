@@ -151,20 +151,31 @@ pub fn evalValue(self: *Evaluator, namespace: Namespace, value: expr.Value, vari
                         return error.EvalFunctionNameNotFound;
                     }
                 } else {
-                    if (items.len == 1) {
-                        const var_name = items[0].term_value.?;
-                        for (variables.slicedBuffer()) |variable| {
-                            if (variable.name.used == 1 and std.mem.eql(u8, variable.name.buffer[0], var_name)) {
+                    for (variables.slicedBuffer()) |variable| {
+                        if (variable.name.used == items.len) {
+                            var all_parts_match = true;
+                            for (variable.name.slicedBuffer(), items) |var_part, item_part| {
+                                if (!std.mem.eql(u8, var_part, item_part.term_value.?)) {
+                                    all_parts_match = false;
+                                    break;
+                                }
+                            }
+
+                            if (all_parts_match) {
                                 return variable.value;
                             }
                         }
-
-                        std.debug.print("Eval Failed - Undefined Variable: '{s}'\n", .{var_name});
-                        return error.EvalInvalidVariable;
-                    } else {
-                        // validate dot property
-                        return error.EvalDotPropertyNotImplemented;
                     }
+
+                    std.debug.print("Eval Failed - Undefined Variable: '", .{});
+                    for (items, 0..) |item, index| {
+                        if (index != 0) {
+                            std.debug.print(".", .{});
+                        }
+                        std.debug.print("{s}", .{item.term_value.?});
+                    }
+                    std.debug.print("'\n", .{});
+                    return error.EvalInvalidVariable;
                 }
             }
         },
