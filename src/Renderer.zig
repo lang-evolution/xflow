@@ -11,6 +11,8 @@ const template = @import("./Syntax/template.zig");
 const BuiltinString = Preprocessor.BuiltinString;
 const copyIntoBuiltinString = Preprocessor.copyIntoBuiltinString;
 const Namespace = Preprocessor.Namespace;
+const VarContext = Evaluator.VarContext;
+const Variable = Evaluator.Variable;
 
 const max_elements = 512;
 const max_ancestor_depth = 16;
@@ -26,11 +28,6 @@ evaluator: *Evaluator,
 imported_items: []const Importer.ImportedItem,
 variables: Variables,
 dom_items: DOMItems,
-
-pub const Variable = struct {
-    value: Preprocessor.BuiltinValue,
-    ancestors: Ancestors,
-};
 
 pub const DOMElement = struct {
     name: BuiltinString,
@@ -90,8 +87,8 @@ pub fn incrementAncestors(new: u32, existing: Ancestors) !Ancestors {
     return result;
 }
 
-pub fn renderTemplate(self: *Renderer, namespace: Namespace, session: Server.Session, inner_template: template.Template, ancestors: Ancestors) !void {
-    try self.renderHtml(namespace, session, inner_template.html, ancestors, 2);
+pub fn renderTemplate(self: *Renderer, namespace: Namespace, session: Server.Session, inner_template: template.Template, ancestors: Ancestors, var_context: *VarContext) !void {
+    try self.renderHtml(namespace, session, inner_template.html, ancestors, 2, var_context);
 }
 
 pub fn renderAttribute(self: *Renderer, attribute: html.Attribute, ancestors: Ancestors, descendant: u32) !void {
@@ -128,7 +125,7 @@ pub fn renderAttribute(self: *Renderer, attribute: html.Attribute, ancestors: An
     }
 }
 
-pub fn renderHtml(self: *Renderer, namespace: Namespace, session: Server.Session, inner_html: html.HTML, ancestors: Ancestors, descendant: u32) !void {
+pub fn renderHtml(self: *Renderer, namespace: Namespace, session: Server.Session, inner_html: html.HTML, ancestors: Ancestors, descendant: u32, var_context: *VarContext) !void {
 
     // for (inner_template.args) |arg| {
     //  TODO
@@ -154,7 +151,7 @@ pub fn renderHtml(self: *Renderer, namespace: Namespace, session: Server.Session
             }
 
             for (delayed_el.children) |child| {
-                try self.renderHtml(namespace, session, child, inner_ancestors, descendant_index);
+                try self.renderHtml(namespace, session, child, inner_ancestors, descendant_index, var_context);
                 descendant_index += 1;
             }
         },
@@ -170,7 +167,17 @@ pub fn renderHtml(self: *Renderer, namespace: Namespace, session: Server.Session
 
             const descendant_index: u32 = 1;
 
-            try self.renderHtml(namespaced_template.namespace, session, namespaced_template.value.html, ancestors, descendant_index);
+            try self.renderHtml(namespaced_template.namespace, session, namespaced_template.value.html, ancestors, descendant_index, var_context);
+        },
+        .embedded_value => |embedded_value| {
+            const evaluated = try self.evaluator.evalValue(namespace, embedded_value.value, @constCast(&var_context.variables));
+            const evaluated_str = try evaluated.valueToBuiltinString();
+            
+            try self.dom_items.append(.{
+                .ancestors = ancestors,
+                .id = 2,
+                .item_variant = .{ .text = .{ .value = evaluated_str } },
+            });
         },
         else => {},
     }
@@ -180,12 +187,16 @@ pub fn render(self: *Renderer, session: Server.Session) ![DOMItems.as_bytes_size
     // find the home element
 
     self.variables.reset();
+    self.evaluator.var_contexts.reset();
+
+    const var_context = try self.evaluator.var_contexts.create();
+    var_context.variables.reset();
 
     for (self.imported_items) |imported_item| {
         switch (imported_item.item) {
             .template => |inner_template| {
                 if (std.mem.eql(u8, inner_template.name.term_value.?, "Root")) {
-                    self.renderTemplate(imported_item.namespace, session, inner_template, genAncestors(&.{1})) catch |err| {
+                    self.renderTemplate(imported_item.namespace, session, inner_template, genAncestors(&.{1}), @constCast(var_context)) catch |err| {
                         self.dom_items.reset();
                         try self.dom_items.append(.{
                             .ancestors = genAncestors(&.{1}),

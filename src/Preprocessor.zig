@@ -276,6 +276,27 @@ pub const BuiltinValue = union(BuiltinValueType) {
         }
     }
 
+    pub fn valueToBuiltinString(self: @This()) !BuiltinString {
+        var str: BuiltinString = undefined;
+        @memset(&str, 0);
+
+        switch (self) {
+            .boolean => |value| _ = try std.fmt.bufPrint(&str, "{}", .{value}),
+            .session => |value| _ = try std.fmt.bufPrint(&str, "Session<{}>", .{value}),
+            .id => |value| _ = try std.fmt.bufPrint(&str, "Id<{}>", .{value}),
+            .string => |value| {
+                const sentinel_index = std.mem.indexOfSentinel(u8, 0, &value);
+                _ = try std.fmt.bufPrint(&str, "{s}", .{value[0..sentinel_index]});
+            },
+            .int => |value| _ = try std.fmt.bufPrint(&str, "{}", .{value}),
+            .float => |value| _ = try std.fmt.bufPrint(&str, "{}", .{value}),
+            .void => str = copyIntoBuiltinString("void"),
+            .html => |value| _ = try std.fmt.bufPrint(&str, "HTML<{}>", .{value}),
+        }
+
+        return str;
+    }
+
     pub fn intlikesToInt(self: @This()) @This() {
         return switch (self) {
             .session => |value| .{ .int = @intCast(value) },

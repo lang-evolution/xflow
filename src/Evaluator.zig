@@ -28,11 +28,11 @@ failed_tests: FailedTests,
 printed_failed_tests: PrintedFailedTests,
 inside_test: ?Terminal(V.QUOTED_TEXT),
 
-const VarContext = struct {
+pub const VarContext = struct {
     variables: Variables,
 };
 
-const Variable = struct {
+pub const Variable = struct {
     name: []const u8,
     value: BuiltinValue,
 };
