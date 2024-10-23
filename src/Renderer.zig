@@ -147,6 +147,16 @@ pub fn renderHtml(self: *Renderer, namespace: Namespace, session: Server.Session
             }
         },
         .delayed_el => |delayed_el| {
+
+            // var for_loop: ?html.ForExprPtr = null;
+            
+            // if (Parser.optToOpt(delayed_el.attributes)) |attributes| {
+            //     for (attributes) |attribute| {
+            //         switch(attribute) {
+            //         }
+            //     }
+            // }
+            
             try self.dom_items.append(.{
                 .ancestors = ancestors,
                 .id = descendant,

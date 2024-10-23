@@ -1,8 +1,11 @@
 
+NewPost(session, title, contents) :-
+    NewPostTitle(@session: Session, title: String),
+    NewPostContents(@session: Session, contents: String).
 
-Posts(session, id, title, contents) :-
-    PostTitle(@session: Session, @id: Id, title: String),
-    PostContents(@session: Session, @id: Id, contents: String).
+Posts(id, title, contents) :-
+    PostTitle(@id: Id, title: String),
+    PostContents(@id: Id, contents: String).
 
 // ```Post(id: Id)
 // <div .for=[post in Posts { id }]>
@@ -16,22 +19,6 @@ Posts(session, id, title, contents) :-
 </div>
 ```
 
-```Tag(inner: HTML)
-<div style="background: orange; padding: 20px; border-radius: 4px; margin: 10px">
-    [inner]
-</div>
-```
-
-```Comment(inner: HTML, something: String)
-<div>
-    "Comment: " [something]
-
-    <div style="background: grey; padding: 5px">
-        "descendants:" [inner]
-    </div>
-</div>
-```
-
 ```Root()
 <div style="padding: 30px">
     
@@ -39,23 +26,13 @@ Posts(session, id, title, contents) :-
         "Welcome to my blog!"
     </div>
 
-    <div style="background: orange; padding: 10px" .for=[post in Posts {}]>
-        <.Post(post.id)/>
-    </div>
+    <h2>"New Post"</h2>
 
-    <div style="background: red; padding: 10px">
-        <.Comment("other")>
-            <.Tag()>
-            "Plz"
-            </.Tag>
-        
-            <a href="http://google.com">"Go to Google"</a>
-            <div style="background: pink">"some more stuff"</div>
-            
-            <.Tag()>
-            "No Bugs"
-            </.Tag>
-        </.Comment>
-    </div>
+    <input placeholder="Title" style="padding: 10px; font-size: 1.5em; border: 1px solid orange; margin-top: 15px" />
+    <input placeholder="Contents" style="padding: 10px; font-size: 1.5em; border: 1px solid orange; margin-top: 15px; margin-left: 15px" />
+
+    <button .for=[new_post in NewPost { session }] .save=[PostTitle(&new, new_post.title), PostContents(&new, new_post.contents)]
+        style="cursor: pointer; padding: 10px; font-size: 1.5em; border: 1px solid orange; background: orange; margin-top: 15px; margin-left: 15px">
+            "Create Post"</button>
 </div>
 ```
