@@ -22,6 +22,7 @@ extern "for_zig" fn loadAncestors(ancestors_buffer_start: usize, ancestors_buffe
 extern "for_zig" fn renderFreeText(id: u32, buffer_start: usize, buffer_size: usize) void;
 extern "for_zig" fn renderElement(id: u32, buffer_start: usize, buffer_size: usize) void;
 extern "for_zig" fn renderPropOrAttribute(key_buffer_start: usize, key_buffer_size: usize, value_buffer_start: usize, value_buffer_size: usize, prop_or_attribute: bool) void;
+extern "for_zig" fn renderSave(save_index: u32) void;
 
 fn get(bytes: *[Renderer.DOMItems.as_bytes_size]u8) Renderer.DOMItems {
     var double_slice: Renderer.DOMItems = undefined;
@@ -57,6 +58,10 @@ export fn render() void {
                 renderPropOrAttribute(@intFromPtr(&prop_or_attribute_key_buffer[0]), str_len(prop_or_attribute_key_buffer),
                     @intFromPtr(&prop_or_attribute_value_buffer[0]), str_len(prop_or_attribute_value_buffer), prop_or_attribute.prop_or_attribute == .Prop);
             },
+            .save => |save_index| {
+                _ =save_index;
+                // renderSave(save_index);
+            }
         }
     }
 

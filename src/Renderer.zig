@@ -25,7 +25,7 @@ const max_save_params = 32;
 
 const Renderer = @This();
 pub const DOMItems = DoubleSlice(DOMItem, max_elements);
-pub const DOMSaves = DoubleSlice(DOMSave, max_saves);
+pub const StoredSaves = DoubleSlice(StoredSave, max_saves);
 pub const HtmlVars = DoubleSlice(Ancestors, max_html_vars);
 pub const SaveParams = DoubleSlice(SaveParam, max_save_params);
 
@@ -34,15 +34,20 @@ preprocessor: *Preprocessor,
 evaluator: *Evaluator,
 imported_items: []const Importer.ImportedItem,
 dom_items: DOMItems,
-dom_saves: DOMSaves,
+stored_saves: StoredSaves,
 html_vars: HtmlVars,
+
+pub const Ancestors = [max_ancestor_depth]u32;
 
 pub const SaveParam = union(enum) {
     fixed_input: Preprocessor.BuiltinValue,
     input_from_frontend: Preprocessor.BuiltinValueType,
 };
 
-pub const DOMSave = struct {
+pub const StoredSave = struct {
+    ancestors: Ancestors,
+    id: u32,
+
     session_id: u64,
     body_clause_hash: u64,
     params: SaveParams,
@@ -66,13 +71,14 @@ pub const DOMText = struct {
     value: BuiltinString,
 };
 
+pub const DOMSaveIndex = u32;
+
 pub const DOMItemVariant = union(enum) {
     element: DOMElement,
     prop_or_attribute: DOMPropOrAttribute,
     text: DOMText,
+    save: DOMSaveIndex,
 };
-
-pub const Ancestors = [max_ancestor_depth]u32;
 
 pub const DOMItem = struct {
     ancestors: Ancestors,
@@ -161,11 +167,19 @@ pub fn renderAttribute(self: *Renderer, namespace: Namespace, session: Server.Se
                             save_expr.namespaced_id,
                         );
 
-                        const dom_save = try self.dom_saves.create();
-                        dom_save.session_id = session.id;
-                        dom_save.body_clause_hash = hashNamespacedBodyClause(namespaced_body_clause);
-                        dom_save.params.reset();
-                        dom_save.active = true;
+                        const stored_save = try self.stored_saves.create();
+                        stored_save.ancestors = ancestors;
+                        stored_save.id = descendant;
+                        stored_save.session_id = session.id;
+                        stored_save.body_clause_hash = hashNamespacedBodyClause(namespaced_body_clause);
+                        stored_save.params.reset();
+                        stored_save.active = true;
+
+                        try self.dom_items.append(.{
+                            .ancestors = ancestors,
+                            .id = descendant,
+                            .item_variant = .{ .save = self.stored_saves.used - 1 },
+                        });
                     }
                 },
                 else => {
@@ -174,6 +188,12 @@ pub fn renderAttribute(self: *Renderer, namespace: Namespace, session: Server.Se
             }
         },
     }
+}
+
+pub fn triggerSave(self: *Renderer, save_index: u32, save_input: BuiltinString) !void {
+    _ = self;
+    _ = save_index;
+    _ = save_input;
 }
 
 pub fn renderHtml(self: *Renderer, namespace: Namespace, session: Server.Session, inner_html: html.HTML, ancestors: Ancestors, descendant: u32, var_context: *VarContext) !void {
@@ -343,20 +363,20 @@ pub fn render(self: *Renderer, session: Server.Session) ![DOMItems.as_bytes_size
 }
 
 pub fn disconnect_session(self: *Renderer, session: Server.Session) void {
-    for (self.dom_saves.slicedBuffer()) |*dom_save| {
-        if (dom_save.session_id == session.id) {
-            dom_save.active = false;
+    for (self.stored_saves.slicedBuffer()) |*stored_save| {
+        if (stored_save.session_id == session.id) {
+            stored_save.active = false;
         }
     }
 }
 
 pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Preprocessor, evaluator: *Evaluator, imported_items: []const Importer.ImportedItem) !*Renderer {
     const dom_items = try DOMItems.alloc(allocator);
-    const dom_saves = try DOMSaves.alloc(allocator);
+    const stored_saves = try StoredSaves.alloc(allocator);
 
-    for (dom_saves.buffer) |*dom_save| {
-        dom_save.params = try SaveParams.alloc(allocator);
-        dom_save.active = false;
+    for (stored_saves.buffer) |*stored_save| {
+        stored_save.params = try SaveParams.alloc(allocator);
+        stored_save.active = false;
     }
 
     const renderer = try allocator.create(Renderer);
@@ -367,7 +387,7 @@ pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Pr
         .preprocessor = preprocessor,
         .evaluator = evaluator,
         .dom_items = dom_items,
-        .dom_saves = dom_saves,
+        .stored_saves = stored_saves,
         .imported_items = imported_items,
         .html_vars = html_vars,
     };
