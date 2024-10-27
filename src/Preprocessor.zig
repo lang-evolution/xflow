@@ -1648,8 +1648,10 @@ fn validateAttributes(self: *Preprocessor, namespace: Namespace, attributes: Opt
     var new_variables = std.ArrayList(Variable).init(self.allocator);
     try new_variables.appendSlice(variables);
 
-    var bind_attributes = std.ArrayList(Location).init(self.allocator);
+    // disable_bind
+    // var bind_attributes = std.ArrayList(Location).init(self.allocator);
     var for_attributes = std.ArrayList(Location).init(self.allocator);
+    _ = children;
 
     switch (attributes) {
         .some => |inner_attributes| {
@@ -1658,17 +1660,18 @@ fn validateAttributes(self: *Preprocessor, namespace: Namespace, attributes: Opt
                     .basic => {},
                     .keyword => |keyword_attribute| {
                         switch (keyword_attribute) {
-                            .bind_attr => |bind_attribute| {
-                                if (children) {
-                                    if (self.reporter) |reporter| {
-                                        try reporter.preprocessorBindWithChildren(namespace, bind_attribute._0.location);
-                                    }
-                                    return error.PreprocessorBindWithChildren;
-                                } else {
-                                    _ = try self.validateValue(namespace, bind_attribute.bind_expr, new_variables.items, .template);
-                                    try bind_attributes.append(bind_attribute._0.location);
-                                }
-                            },
+                            // disable_bind
+                            // .bind_attr => |bind_attribute| {
+                            //     if (children) {
+                            //         if (self.reporter) |reporter| {
+                            //             try reporter.preprocessorBindWithChildren(namespace, bind_attribute._0.location);
+                            //         }
+                            //         return error.PreprocessorBindWithChildren;
+                            //     } else {
+                            //         _ = try self.validateValue(namespace, bind_attribute.bind_expr, new_variables.items, .template);
+                            //         try bind_attributes.append(bind_attribute._0.location);
+                            //     }
+                            // },
                             // .init_attr => |init_attribute| {
                             //     for (init_attribute.bind_expr.sep_items) |init_as| {
                             //         const ty = try self.validateValue(init_as.value, new_variables.items);
@@ -1768,12 +1771,13 @@ fn validateAttributes(self: *Preprocessor, namespace: Namespace, attributes: Opt
         .none => {},
     }
 
-    if (bind_attributes.items.len > 1) {
-        if (self.reporter) |reporter| {
-            try reporter.preprocessorDuplicateAttribute(namespace, "bind", bind_attributes.items[1]);
-        }
-        return error.PreprocessorDuplicateAttribute;
-    }
+    // disable_bind
+    // if (bind_attributes.items.len > 1) {
+    //     if (self.reporter) |reporter| {
+    //         try reporter.preprocessorDuplicateAttribute(namespace, "bind", bind_attributes.items[1]);
+    //     }
+    //     return error.PreprocessorDuplicateAttribute;
+    // }
 
     if (for_attributes.items.len > 1) {
         if (self.reporter) |reporter| {
@@ -1782,12 +1786,13 @@ fn validateAttributes(self: *Preprocessor, namespace: Namespace, attributes: Opt
         return error.PreprocessorDuplicateAttribute;
     }
 
-    if (for_attributes.items.len > 0 and bind_attributes.items.len > 0) {
-        if (self.reporter) |reporter| {
-            try reporter.preprocessorBindAndFor(namespace, for_attributes.items[0], bind_attributes.items[0]);
-        }
-        return error.PreprocessorBindAndFor;
-    }
+    // disable_bind
+    // if (for_attributes.items.len > 0 and bind_attributes.items.len > 0) {
+    //     if (self.reporter) |reporter| {
+    //         try reporter.preprocessorBindAndFor(namespace, for_attributes.items[0], bind_attributes.items[0]);
+    //     }
+    //     return error.PreprocessorBindAndFor;
+    // }
 
     return new_variables.items;
 }

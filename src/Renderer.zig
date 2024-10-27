@@ -197,7 +197,7 @@ pub fn triggerSave(self: *Renderer, session_id: u64, message: []const u8) !void 
         if (stored_save.active and stored_save.session_id == session_id) {
             const input = Preprocessor.copyIntoBuiltinString(message[@sizeOf(u32)..]);
             
-            std.debug.print("got save index: {}, input: {s}", .{saveIndex, input});
+            std.debug.print("got save index: {}, input: {s}\n", .{saveIndex, input});
         }
     }
 }

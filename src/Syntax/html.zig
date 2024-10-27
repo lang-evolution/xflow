@@ -24,7 +24,7 @@ pub fn MakeKeywordAttribute(keyword: V, expression_type: type) type {
 }
 
 pub const KeywordAttribute = union(enum) {
-    bind_attr: MakeKeywordAttribute(V.DOT_KEYWORD_BIND, expr.BindExpr),
+    // bind_attr: MakeKeywordAttribute(V.DOT_KEYWORD_BIND, expr.BindExpr),
     // delete_attr: MakeKeywordAttribute(V.DOT_KEYWORD_DELETE, expr.DeleteExpr),
     // init_attr: MakeKeywordAttribute(V.DOT_KEYWORD_INIT, expr.InitExpr),
     for_attr: MakeKeywordAttribute(V.DOT_KEYWORD_FOR, expr.ForExpr),
