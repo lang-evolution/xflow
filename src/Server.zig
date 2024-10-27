@@ -44,6 +44,8 @@ fn onOpenWebSocket(session: ?*Session, handle: WebSockets.WsHandle) void {
 fn onCloseWebSocket(session: ?*Session, uuid: isize) void {
     _ = uuid;
     _ = sessions.?.deleteValue(session.?.*);
+
+    renderer.?.disconnect_session(session.?.*);
 }
 
 fn onWebSocketMessage(session: ?*Session, handle: WebSockets.WsHandle, message: []const u8, is_text: bool) void {

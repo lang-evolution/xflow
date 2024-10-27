@@ -7,10 +7,12 @@ const Parser = @import("./Parser.zig");
 const Importer = @import("./Importer.zig");
 const DoubleSlice = @import("./double_slice.zig").DoubleSlice;
 const html = @import("./Syntax/html.zig");
+const rule = @import("./Syntax/rule.zig");
 const template = @import("./Syntax/template.zig");
 const BuiltinString = Preprocessor.BuiltinString;
 const copyIntoBuiltinString = Preprocessor.copyIntoBuiltinString;
 const Namespace = Preprocessor.Namespace;
+const Namespaced = Preprocessor.Namespaced;
 const VarContext = Evaluator.VarContext;
 const Variable = Evaluator.Variable;
 
@@ -18,17 +20,34 @@ const max_elements = 512;
 const max_ancestor_depth = 16;
 const max_variables = 1024;
 const max_html_vars = 1024;
+const max_saves = 1024 * 8;
+const max_save_params = 32;
 
 const Renderer = @This();
 pub const DOMItems = DoubleSlice(DOMItem, max_elements);
+pub const DOMSaves = DoubleSlice(DOMSave, max_saves);
 pub const HtmlVars = DoubleSlice(Ancestors, max_html_vars);
+pub const SaveParams = DoubleSlice(SaveParam, max_save_params);
 
 reporter: *Reporter,
 preprocessor: *Preprocessor,
 evaluator: *Evaluator,
 imported_items: []const Importer.ImportedItem,
 dom_items: DOMItems,
+dom_saves: DOMSaves,
 html_vars: HtmlVars,
+
+pub const SaveParam = union(enum) {
+    fixed_input: Preprocessor.BuiltinValue,
+    input_from_frontend: Preprocessor.BuiltinValueType,
+};
+
+pub const DOMSave = struct {
+    session_id: u64,
+    body_clause_hash: u64,
+    params: SaveParams,
+    active: bool,
+};
 
 pub const DOMElement = struct {
     name: BuiltinString,
@@ -92,7 +111,18 @@ pub fn renderTemplate(self: *Renderer, namespace: Namespace, session: Server.Ses
     try self.renderHtml(namespace, session, inner_template.html, ancestors, 2, var_context);
 }
 
-pub fn renderAttribute(self: *Renderer, attribute: html.Attribute, ancestors: Ancestors, descendant: u32) !void {
+pub fn hashNamespacedBodyClause(namespaced_body_clause: Namespaced(rule.BodyClause)) u64 {
+    const key = [_]u8{0} ** 16;
+    var sip_hash = std.hash.SipHash64(4, 8).init(&key);
+    sip_hash.update(std.mem.asBytes(&namespaced_body_clause.namespace.hash));
+    for (namespaced_body_clause.value.namespaced_ident.sep_items) |sep_item| {
+        sip_hash.update(sep_item.term_value.?);
+    }
+
+    return sip_hash.finalInt();
+}
+
+pub fn renderAttribute(self: *Renderer, namespace: Namespace, session: Server.Session, attribute: html.Attribute, ancestors: Ancestors, descendant: u32) !void {
     switch (attribute) {
         .basic => |basic| {
             var value: []const u8 = "";
@@ -120,8 +150,28 @@ pub fn renderAttribute(self: *Renderer, attribute: html.Attribute, ancestors: An
             });
         },
         .keyword => |keyword| {
-            _ = keyword;
-            std.debug.print("keyword attr not implemented\n", .{});
+            switch (keyword) {
+                .save_attr => |save_attr| {
+                    for (save_attr.bind_expr.ptr.sep_items) |save_expr_str| {
+                        const save_expr = save_expr_str.str;
+
+                        const namespaced_body_clause = try self.preprocessor.namespacedIdentifierMatchesDeclaration(
+                            rule.BodyClause,
+                            namespace,
+                            save_expr.namespaced_id,
+                        );
+
+                        const dom_save = try self.dom_saves.create();
+                        dom_save.session_id = session.id;
+                        dom_save.body_clause_hash = hashNamespacedBodyClause(namespaced_body_clause);
+                        dom_save.params.reset();
+                        dom_save.active = true;
+                    }
+                },
+                else => {
+                    std.debug.print("keyword attr not implemented\n", .{});
+                },
+            }
         },
     }
 }
@@ -141,7 +191,7 @@ pub fn renderHtml(self: *Renderer, namespace: Namespace, session: Server.Session
 
             if (Parser.optToOpt(immediate_el.attributes)) |attributes| {
                 for (attributes) |attribute| {
-                    try self.renderAttribute(attribute, inner_ancestors, descendant_index);
+                    try self.renderAttribute(namespace, session, attribute, inner_ancestors, descendant_index);
                     descendant_index += 1;
                 }
             }
@@ -149,14 +199,14 @@ pub fn renderHtml(self: *Renderer, namespace: Namespace, session: Server.Session
         .delayed_el => |delayed_el| {
 
             // var for_loop: ?html.ForExprPtr = null;
-            
+
             // if (Parser.optToOpt(delayed_el.attributes)) |attributes| {
             //     for (attributes) |attribute| {
             //         switch(attribute) {
             //         }
             //     }
             // }
-            
+
             try self.dom_items.append(.{
                 .ancestors = ancestors,
                 .id = descendant,
@@ -169,7 +219,7 @@ pub fn renderHtml(self: *Renderer, namespace: Namespace, session: Server.Session
 
             if (Parser.optToOpt(delayed_el.attributes)) |attributes| {
                 for (attributes) |attribute| {
-                    try self.renderAttribute(attribute, inner_ancestors, descendant_index);
+                    try self.renderAttribute(namespace, session, attribute, inner_ancestors, descendant_index);
                     descendant_index += 1;
                 }
             }
@@ -292,8 +342,23 @@ pub fn render(self: *Renderer, session: Server.Session) ![DOMItems.as_bytes_size
     return self.dom_items.toBytes();
 }
 
+pub fn disconnect_session(self: *Renderer, session: Server.Session) void {
+    for (self.dom_saves.slicedBuffer()) |*dom_save| {
+        if (dom_save.session_id == session.id) {
+            dom_save.active = false;
+        }
+    }
+}
+
 pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Preprocessor, evaluator: *Evaluator, imported_items: []const Importer.ImportedItem) !*Renderer {
     const dom_items = try DOMItems.alloc(allocator);
+    const dom_saves = try DOMSaves.alloc(allocator);
+
+    for (dom_saves.buffer) |*dom_save| {
+        dom_save.params = try SaveParams.alloc(allocator);
+        dom_save.active = false;
+    }
+
     const renderer = try allocator.create(Renderer);
     const html_vars = try HtmlVars.alloc(allocator);
 
@@ -302,6 +367,7 @@ pub fn init(allocator: std.mem.Allocator, reporter: *Reporter, preprocessor: *Pr
         .preprocessor = preprocessor,
         .evaluator = evaluator,
         .dom_items = dom_items,
+        .dom_saves = dom_saves,
         .imported_items = imported_items,
         .html_vars = html_vars,
     };
