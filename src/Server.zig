@@ -37,6 +37,13 @@ fn renderSession(session: Session, handle: WebSockets.WsHandle) void {
     WebSocketHandler.write(handle, &render_result, false) catch {};
 }
 
+fn renderSave(session: Session, message: []const u8) void {
+    renderer.?.triggerSave(session.id, message) catch |err| {
+        std.log.warn("Render Error: {}", .{err});
+        return;
+    };
+}
+
 fn onOpenWebSocket(session: ?*Session, handle: WebSockets.WsHandle) void {
     renderSession(session.?.*, handle);
 }
@@ -49,11 +56,16 @@ fn onCloseWebSocket(session: ?*Session, uuid: isize) void {
 }
 
 fn onWebSocketMessage(session: ?*Session, handle: WebSockets.WsHandle, message: []const u8, is_text: bool) void {
-    _ = is_text;
-    query_engine.?.addInputs(message) catch |err| {
-        std.log.err("Failed to load additional inputs into the DB: {}", .{err});
-    };
-    renderSession(session.?.*, handle);
+    if (is_text) {
+        std.log.err("Got a text websocket message. This should never happen -- Ignoring", .{});
+    } else {
+        query_engine.?.addInputs(message) catch |err| {
+            std.log.err("Failed to load additional inputs into the DB: {}", .{err});
+        };
+        
+        renderSave(session.?.*, message);
+        renderSession(session.?.*, handle);
+    }
 }
 
 fn onUpgrade(request: zap.Request, target_protocol: []const u8) void {

@@ -190,10 +190,16 @@ pub fn renderAttribute(self: *Renderer, namespace: Namespace, session: Server.Se
     }
 }
 
-pub fn triggerSave(self: *Renderer, save_index: u32, save_input: BuiltinString) !void {
-    _ = self;
-    _ = save_index;
-    _ = save_input;
+pub fn triggerSave(self: *Renderer, session_id: u64, message: []const u8) !void {
+    const saveIndex = std.mem.bytesToValue(u32, message[0..@sizeOf(u32)]);
+
+    for (self.stored_saves.slicedBuffer()) |*stored_save| {
+        if (stored_save.active and stored_save.session_id == session_id) {
+            const input = Preprocessor.copyIntoBuiltinString(message[@sizeOf(u32)..]);
+            
+            std.debug.print("got save index: {}, input: {s}", .{saveIndex, input});
+        }
+    }
 }
 
 pub fn renderHtml(self: *Renderer, namespace: Namespace, session: Server.Session, inner_html: html.HTML, ancestors: Ancestors, descendant: u32, var_context: *VarContext) !void {
