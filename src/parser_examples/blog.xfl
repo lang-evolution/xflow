@@ -3,6 +3,10 @@ NewPost(session, title, contents) :-
     NewPostTitle(@session: Session, title: String),
     NewPostContents(@session: Session, contents: String).
 
+// NewPostIsValid(session, validTitle: reduce(notEmpty, title, true), validContents: reduce(notEmpty, contents, true)) :- 
+//     NewPostTitle(@session: Session, title: String),
+//     NewPostContents(@session: Session, contents: String).
+
 Posts(id, title, contents) :-
     PostTitle(@id: Id, title: String),
     PostContents(@id: Id, contents: String).
@@ -13,6 +17,18 @@ Posts(id, title, contents) :-
 </div>
 ```
 
+// fn notEmpty(_add: bool, 
+
+fn isValidPost(session: Session, title: String, contents: String) Session {
+    if (title != "") {
+        if (contents != "") {
+            return session;
+        }
+    }
+    
+    return bi.invalidSession();
+}
+
 ```Root()
 <div style="padding: 30px">
     
@@ -22,15 +38,22 @@ Posts(id, title, contents) :-
 
     <h2>"New Post"</h2>
 
-    <form .for=[new_post in NewPost { session }] .save=[PostTitle(&new, new_post.title), PostContents(&new, new_post.contents)]>
-    // <form>
+    <form .for=[new_post in NewPost { session, title: "", contents: "" }] .save=[PostTitle(&new, new_post.title), PostContents(&new, new_post.contents)]>
         <input placeholder="Title" .save=[NewPostTitle(session, save_string)]
             style="padding: 10px; font-size: 1.5em; border: 1px solid orange; margin-top: 15px" />
         <input placeholder="Contents" .save=[NewPostContents(session, save_string)]
             style="padding: 10px; font-size: 1.5em; border: 1px solid orange; margin-top: 15px; margin-left: 15px" />
-        <button type="submit"
-            style="cursor: pointer; padding: 10px; font-size: 1.5em; border: 1px solid orange; background: linear-gradient(white, white, orange); margin-top: 15px; margin-left: 15px">
-                "Create Post"</button>
+
+        <div .for=[new_post in NewPost { session: isValidPost(session, new_post.title, new_post.contents) }]>
+            <button type="submit" disabled
+                style="cursor: pointer; padding: 10px; font-size: 1.5em; border: 1px solid orange; background: linear-gradient(white, white, orange); margin-top: 15px; margin-left: 15px">
+                    "Create Post"</button>
+        </div>
+        <div>
+            <button type="submit"
+                style="cursor: pointer; padding: 10px; font-size: 1.5em; border: 1px solid orange; background: linear-gradient(white, white, orange); margin-top: 15px; margin-left: 15px">
+                    "Create Post"</button>
+        </div>
     </form>
 </div>
 ```

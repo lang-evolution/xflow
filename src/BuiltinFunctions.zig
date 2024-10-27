@@ -71,6 +71,11 @@ fn builtinExpect(context: CallContext) BuiltinValue {
     return .void;
 }
 
+fn builtinInvalidSession(context: CallContext) BuiltinValue {
+    _ = context;
+    return .{ .session = 0 };
+}
+
 pub fn init(allocator: std.mem.Allocator) !*BuiltinFunctions {
     const builtin_functions = try allocator.create(BuiltinFunctions);
     builtin_functions.* = .{
@@ -81,6 +86,7 @@ pub fn init(allocator: std.mem.Allocator) !*BuiltinFunctions {
             .{ .name = "floatExpect", .arg_tys = &.{ .float, .float }, .return_ty = .void, .call = builtinExpect, .expect = true },
             .{ .name = "boolExpect", .arg_tys = &.{ .boolean, .boolean }, .return_ty = .void, .call = builtinExpect, .expect = true },
             .{ .name = "stringExpect", .arg_tys = &.{ .string, .string }, .return_ty = .void, .call = builtinExpect, .expect = true },
+            .{ .name = "invalidSession", .arg_tys = &.{}, .return_ty = .session, .call = builtinInvalidSession },
         },
     };
     return builtin_functions;
