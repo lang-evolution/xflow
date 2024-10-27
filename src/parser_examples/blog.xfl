@@ -22,13 +22,15 @@ Posts(id, title, contents) :-
 
     <h2>"New Post"</h2>
 
-    <input placeholder="Title" .save=[NewPostTitle(session, save_string)]
-        style="padding: 10px; font-size: 1.5em; border: 1px solid orange; margin-top: 15px" />
-    <input placeholder="Contents" save=[NewPostContents(session, save_string)]
-        style="padding: 10px; font-size: 1.5em; border: 1px solid orange; margin-top: 15px; margin-left: 15px" />
-
-    <button .for=[new_post in NewPost { session }] .save=[PostTitle(&new, new_post.title), PostContents(&new, new_post.contents)]
-        style="cursor: pointer; padding: 10px; font-size: 1.5em; border: 1px solid orange; background: linear-gradient(white, white, orange); margin-top: 15px; margin-left: 15px">
-            "Create Post"</button>
+    <form .for=[new_post in NewPost { session }] .save=[PostTitle(&new, new_post.title), PostContents(&new, new_post.contents)]>
+    // <form>
+        <input placeholder="Title" .save=[NewPostTitle(session, save_string)]
+            style="padding: 10px; font-size: 1.5em; border: 1px solid orange; margin-top: 15px" />
+        <input placeholder="Contents" .save=[NewPostContents(session, save_string)]
+            style="padding: 10px; font-size: 1.5em; border: 1px solid orange; margin-top: 15px; margin-left: 15px" />
+        <button type="submit"
+            style="cursor: pointer; padding: 10px; font-size: 1.5em; border: 1px solid orange; background: linear-gradient(white, white, orange); margin-top: 15px; margin-left: 15px">
+                "Create Post"</button>
+    </form>
 </div>
 ```

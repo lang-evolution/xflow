@@ -32,9 +32,8 @@ fn get(bytes: *[Renderer.DOMItems.as_bytes_size]u8) Renderer.DOMItems {
 }
 
 export fn render() void {
-
     const dom_items = Renderer.DOMItems.fromBytes(&render_buffer);
-    
+
     const ancestors_buffer_start = @intFromPtr(&ancestors_buffer[0]);
     const ancestors_buffer_size = @sizeOf(Renderer.Ancestors);
 
@@ -55,17 +54,19 @@ export fn render() void {
             .prop_or_attribute => |prop_or_attribute| {
                 prop_or_attribute_key_buffer = prop_or_attribute.key;
                 prop_or_attribute_value_buffer = prop_or_attribute.value;
-                renderPropOrAttribute(@intFromPtr(&prop_or_attribute_key_buffer[0]), str_len(prop_or_attribute_key_buffer),
-                    @intFromPtr(&prop_or_attribute_value_buffer[0]), str_len(prop_or_attribute_value_buffer), prop_or_attribute.prop_or_attribute == .Prop);
+                renderPropOrAttribute(@intFromPtr(&prop_or_attribute_key_buffer[0]), str_len(prop_or_attribute_key_buffer), @intFromPtr(&prop_or_attribute_value_buffer[0]), str_len(prop_or_attribute_value_buffer), prop_or_attribute.prop_or_attribute == .Prop);
             },
             .save => |save_index| {
-                _ =save_index;
-                // renderSave(save_index);
-            }
+                renderSave(save_index);
+            },
         }
     }
 
     std.debug.print("used: {}\n", .{dom_items.used});
+}
+
+export fn builtinStringLen() usize {
+    return @sizeOf(Preprocessor.BuiltinString);
 }
 
 pub fn str_len(input: anytype) usize {
@@ -106,16 +107,6 @@ pub fn str_len(input: anytype) usize {
 //     for (render_payload.delete_actions.buffer) |delete_action| {
 //         addDeleteHandler(delete_action.parent_id, delete_action.render_context_delete_index);
 //     }
-// }
-
-// var save_input_buffer: [Preprocessor.builtin_string_len]u8 = undefined;
-
-// export fn saveInputBufferStart() usize {
-//     return @intFromPtr(&save_input_buffer[0]);
-// }
-
-// export fn saveInputBufferSize() usize {
-//     return Preprocessor.builtin_string_len;
 // }
 
 // export fn saveInputRecieved(render_context_save_index: usize) void {

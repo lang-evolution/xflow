@@ -55,6 +55,22 @@ async function init() {
                     target.setAttribute(key, value);
                 }
             },
+            renderSave(saveIndex) {
+                let target = idMap[ancestorId];
+                console.log('onsave', saveIndex, target, target.tagName);
+                if (target.tagName === 'FORM') {
+                    target.onsubmit = () => {
+                        sendSave(saveIndex, "");
+
+                        // prevent submit action
+                        return false;
+                    }
+                } else {
+                    target.onkeyup = () => {
+                        sendSave(saveIndex, target.value);
+                    }
+                }
+            }
 
             // sendActionPayload(payloadPtr, payloadLen) {
             //     const payload = new Uint8Array(memory.buffer, payloadPtr, payloadLen);
@@ -63,6 +79,45 @@ async function init() {
         },
     };
 
+    const debounceTimer = 200;
+    let debounceCount = 0;
+
+    function u32ToBuffer(num) {
+        const buffer = new ArrayBuffer(4);
+        const view = new DataView(buffer);
+        view.setUint32(0, num, true);
+        return new Uint8Array(buffer);
+    }
+
+    function sendSave(saveIndex, input) {
+        debounceCount += 1;
+        let currentDebounceCount = debounceCount;
+        setTimeout(() => {
+            if (currentDebounceCount === debounceCount) {
+
+                const encoder = new TextEncoder();
+                const inputBytes = encoder.encode(input).slice(0, builtinStringLen());
+
+                const saveIndexBytes = u32ToBuffer(saveIndex);
+
+                const payload = new Uint8Array(saveIndexBytes.length + inputBytes.length);
+                
+                payload.set(saveIndexBytes, 0);
+                payload.set(inputBytes, saveIndexBytes.length);
+
+                if (inputBytes.length > builtinStringLen()) {
+                    console.error(`inputBytes buffer (${inputBytes.length}) is longer than builtin string (${builtinStringLen()})\nTruncating`);
+                }
+                ws.send(payload);
+                
+                console.log(payload);
+                
+                console.log('todo send save', saveIndex, input);
+
+            }
+        }, debounceTimer);
+    }
+
     const context = await WebAssembly.instantiateStreaming(fetch("/path/doesnt/matter/xflow-front.wasm"), importObject);
     wasi.start(context.instance);
 
@@ -70,6 +125,7 @@ async function init() {
         renderBufferStart,
         render,
         memory,
+        builtinStringLen,
     } = context.instance.exports;
 
     function getStr(ptr, len) {
